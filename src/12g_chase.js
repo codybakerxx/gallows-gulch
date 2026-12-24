@@ -123,7 +123,7 @@ function buildTrailRibbon() { // three horse trails down the three lanes the hor
 }
 // the things in the way: rocks, cactus, wagons and broken fences, kept in a pool and set out row by row ahead of you
 function buildObstacles() { // rocks and cactus at the edges of the trail, and what the horse swerves round in the fight (the run's own things to hit are in 12h)
-  const P = CHASE.pool = { rock: [], cactus: [] }, rg = [rockGeo(3), rockGeo(9), rockGeo(21)], cg = [cactusGeo(5), cactusGeo(17), cactusGeo(41)];
+  const P = CHASE.pool = { rock: [], cactus: [] }, rg = [rockGeo(3), rockGeo(9), rockGeo(21)], cg = [saguaroGeo(5), saguaroGeo(17), saguaroGeo(41)];
   const cMat = runCactusMat();
   const finish = (o, kind, half, depth) => { o.visible = false; o.traverse(q => { if (q.isMesh) { q.castShadow = true; q.receiveShadow = true; q.userData.dyn = true; } }); R.scene.add(o); return { o, kind, half, depth, used: false }; };
   for (let i = 0; i < 16; i++) { const m = new THREE.Mesh(rg[i % 3], MAT.rock); const g = new THREE.Group(); g.add(m); P.rock.push(finish(g, "rock", 0.8, 0.8)); }

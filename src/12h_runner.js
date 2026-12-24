@@ -26,42 +26,28 @@ function mergeLocal(g) { // a group of meshes → the same, merged by material, 
   const meshes = []; g.traverse(o => { if (o.isMesh) meshes.push(o); }); const out = new THREE.Group();
   for (const m of bakeStatic(meshes)) out.add(m); return out;
 }
-// a boulder: a lumpy sphere cut by a few planes into the faces and edges of broken rock, settled on a flat-ish base, smooth-shaded
-function boulderGeo(seed) {
-  const r = rng(seed), g0 = new THREE.IcosahedronGeometry(1, 3), p = g0.attributes.position, v = new THREE.Vector3(), cuts = [];
-  for (let i = 0; i < 8; i++) cuts.push([V3(r() * 2 - 1, r() * 1.6 - 0.5, r() * 2 - 1).normalize(), 0.58 + r() * 0.3]);
-  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); v.multiplyScalar(1 + 0.1 * tfbm(v.x * 2.2 + seed, v.y * 2.2 + v.z * 1.3, 4));
-    for (const [n, d] of cuts) { const t = v.dot(n); if (t > d) v.addScaledVector(n, -(t - d) * 0.92); }
-    v.y += 0.03 * tfbm(v.x * 9 + seed, v.z * 9, 2); if (v.y < -0.25) v.y = -0.25 + (v.y + 0.25) * 0.25; p.setXYZ(i, v.x, v.y, v.z); }
-  const g = weldMorph(g0); g.morphAttributes = {}; g.computeVertexNormals(); return g; // (welded for smooth shading; no morph targets, so three mustn't look for any)
-}
 function runModel(kind, i) {
   const g = new THREE.Group(), r = rng(1000 + i * 17 + kind.length * 131), add = (m, x, y, z) => { m.position.set(x, y, z); g.add(m); return m; };
   if (kind === "boulder") { // a big boulder broken off the mesas, a smaller one beside it: chest high on a horse and more
-    const mat = runRockMat();
+    const mat = MAT.rock;
     const a = new THREE.Mesh(boulderGeo(3 + i * 7), mat); a.scale.set(1.0 + r() * 0.12, 1.15 + r() * 0.3, 0.8 + r() * 0.15); a.rotation.y = r() * 6; add(a, (r() - 0.5) * 0.2, 0.42, 0);
     const b = new THREE.Mesh(boulderGeo(5 + i * 3), mat); b.scale.set(0.5, 0.45, 0.45); b.rotation.y = r() * 6; add(b, (r() < 0.5 ? -1 : 1) * 0.75, 0.15, 0.3); }
   else if (kind === "cactus") { // a stand of saguaro with a barrel cactus at their feet
     const mat = runCactusMat();
-    for (const [x, z, s] of [[-0.45, 0.1, 0.62 + r() * 0.15], [0.5, -0.15, 0.48 + r() * 0.15]]) { const c = new THREE.Mesh(cactusGeo(7 + i * 5 + (x > 0 ? 3 : 0)), mat); c.scale.setScalar(s); c.rotation.y = r() * 6; add(c, x, -0.05, z); }
-    const bc = new THREE.SphereGeometry(0.32, 16, 10); { const p = bc.attributes.position; for (let k = 0; k < p.count; k++) { const x = p.getX(k), z = p.getZ(k), a = Math.atan2(z, x), f = 1 + 0.08 * Math.cos(a * 14); p.setX(k, x * f); p.setZ(k, z * f); p.setY(k, p.getY(k) * 1.15); } bc.computeVertexNormals(); }
-    add(new THREE.Mesh(bc, mat), 0.05 + (r() - 0.5) * 0.4, 0.28, 0.35); }
+    for (const [x, z, s] of [[-0.45, 0.1, 0.62 + r() * 0.15], [0.5, -0.15, 0.48 + r() * 0.15]]) { const c = new THREE.Mesh(saguaroGeo(7 + i * 5 + (x > 0 ? 3 : 0)), mat); c.scale.setScalar(s); c.rotation.y = r() * 6; add(c, x, -0.05, z); }
+    add(new THREE.Mesh(barrelCactusGeo(i + 2), mat), 0.05 + (r() - 0.5) * 0.4, 0, 0.35); }
   else if (kind === "crates") { // freight off a wagon: crates two high and a barrel
-    for (const [x, y, z, s] of [[-0.5, 0, 0, 0.85], [0.42, 0, 0.05, 0.8], [-0.35, 0.85, 0.02, 0.75], [0.35, 0.8, -0.05, 0.6]]) { const c = woodBox(s, s, s, MAT.woodDark); c.rotation.y = (r() - 0.5) * 0.4; add(c, x, y + s / 2, z); }
-    const bar = new THREE.CylinderGeometry(0.29, 0.29, 0.86, 18, 4); { const p = bar.attributes.position; for (let k = 0; k < p.count; k++) { const y = p.getY(k), f = 1 + 0.13 * (1 - Math.pow(y / 0.43, 2)); p.setX(k, p.getX(k) * f); p.setZ(k, p.getZ(k) * f); } bar.computeVertexNormals(); }
-    add(new THREE.Mesh(bar, MAT.wood), 0.95, 0.43, 0.25); }
+    for (const [x, y, z, s] of [[-0.5, 0, 0, 0.85], [0.42, 0, 0.05, 0.8], [-0.35, 0.85, 0.02, 0.75], [0.35, 0.8, -0.05, 0.6]]) { const c = crateBox(s, s, s, MAT.woodDark); c.rotation.y = (r() - 0.5) * 0.4; add(c, x, y + s / 2, z); }
+    add(barrelMesh(), 0.95, 0, 0.25); }
   else if (kind === "wagon") { const wg = new THREE.Group(), add0 = R.scene.add.bind(R.scene); R.scene.add = o => wg.add(o); try { wagon(0, 0, 0, i % 2 === 0); } finally { R.scene.add = add0; }
     const w = wg.children[0]; w.position.set(0, 0, 0); w.rotation.set(0, 0, (r() - 0.5) * 0.06); g.add(w); } // (along the lane: it fills it for a wagon's length)
   else if (kind === "log") { // a dead cottonwood trunk across the lane, a broken limb sticking up
-    const lg = new THREE.CylinderGeometry(0.3, 0.34, 2.3, 14, 3); lg.rotateZ(Math.PI / 2); { const p = lg.attributes.position; for (let k = 0; k < p.count; k++) { const x = p.getX(k); p.setY(k, p.getY(k) * (1 + 0.06 * Math.sin(x * 5 + i))); } lg.computeVertexNormals(); }
-    const uv = lg.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * 2.2, uv.getY(k) * 2.3);
-    add(new THREE.Mesh(lg, MAT.woodDark), 0, 0.31, 0); const limb = woodBox(0.12, 0.7, 0.12, MAT.woodDark); limb.rotation.set(0.3, 0, (r() < 0.5 ? -1 : 1) * 0.5); add(limb, (r() - 0.5) * 1.2, 0.75, 0); }
+    add(logMesh(i), 0, 0.31, 0); }
   else if (kind === "bales") { for (const [x, y, z, ry] of [[-0.55, 0.25, 0, 0.05], [0.55, 0.25, 0.04, -0.06], [0.0, 0.74, 0.02, 0.1]]) { const b = woodBox(1.05, 0.48, 0.6, MAT.hay); b.rotation.y = ry; add(b, x, y, z); } }
   else if (kind === "fence") { // a lane's width of post-and-rail fence
-    for (const x of [-1.12, 1.12]) add(woodBox(0.14, 1.25, 0.14, MAT.woodDark), x, 0.6, 0);
-    for (const y of [1.02, 0.6]) add(woodBox(2.36, 0.1, 0.07, MAT.wood, true), 0, y, 0.03); }
-  else if (kind === "trough") { const t = woodBox(2.0, 0.62, 0.62, MAT.woodDark); add(t, 0, 0.31, 0); const w = new THREE.Mesh(new THREE.PlaneGeometry(1.86, 0.5), RUN.waterMat || (RUN.waterMat = new THREE.MeshStandardMaterial({ color: 0x1c2428, roughness: 0.05, metalness: 0.1 })));
-    w.rotation.x = -Math.PI / 2; add(w, 0, 0.58, 0); }
+    for (const x of [-1.12, 1.12]) add(poleMesh(0.082, 0.07, 1.27, MAT.woodDark), x, -0.03, 0);
+    for (const [y, k] of [[1.0, 1], [0.58, -1]]) { const p = poleMesh(0.056, 0.046, 2.5, MAT.wood); p.rotation.z = k * Math.PI / 2 + (r() - 0.5) * 0.03; add(p, k * 1.25, y, 0.085); } }
+  else if (kind === "trough") g.add(troughMesh(2.0, 0.62, 0.62));
   const out = mergeLocal(g); out.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.userData.dyn = true; } }); return out;
 }
 function buildRunObstacles() {
@@ -71,19 +57,17 @@ function buildRunObstacles() {
 // the desert either side of the trail, all the way along: sage, dry grass, rocks and cactus, in chunks so what's behind you isn't drawn
 function buildRunScenery() {
   const T = TRAIL; if (!T.x) buildTrail(); const r = rng(808), chunk = 160, out = [];
-  const sageMat = swayMat(new THREE.MeshStandardMaterial({ map: TEX.sage, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.95, color: 0xc8c2a8 }), 0.16);
-  const grassMat = swayMat(new THREE.MeshStandardMaterial({ map: TEX.grass, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.95, color: 0xd8c79a }), 0.32);
-  const cross = new THREE.PlaneGeometry(1, 1); cross.translate(0, 0.5, 0); const c2 = cross.clone(); c2.rotateY(Math.PI / 2); const bush = mergeGeos([{ geo: cross.toNonIndexed() }, { geo: c2.toNonIndexed() }]); bush.clearGroups();
-  const cMat = runCactusMat(), rMat = runRockMat(), KC = TIERS[R.tier].clutter;
-  const snagMat = weatherWood(stdMat(TEX.wood, 0xb8b0a4, null, { normalScale: new THREE.Vector2(1.2, 1.2) })), ocoMat = new THREE.MeshStandardMaterial({ color: 0x6a6448, roughness: 0.85, normalMap: TEX.fabric.normalMap, normalScale: new THREE.Vector2(0.6, 0.6) });
-  const pebble = new THREE.IcosahedronGeometry(1, 0); { const p = pebble.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) * 0.55); pebble.computeVertexNormals(); }
-  const slab = boulderGeo(47); slab.scale(1.6, 0.32, 1.1); // (a flat ledge of rock breaking the surface)
-  const kinds = [{ geo: bush, mat: sageMat, n: 55, lat: [5.6, 70], s: [0.4, 1.05], shadow: false }, { geo: bush, mat: grassMat, n: 170, lat: [5.0, 45], s: [0.35, 0.8], shadow: false, more: [{ n: 90, lat: [0.85, 1.45], s: [0.15, 0.32] }, { n: 70, lat: [3.15, 5.0], s: [0.18, 0.42] }] }, // (and low tufts between the three trails, and along their outer edges)
+  const K8 = plantKit(), G = K8.geo, KC = TIERS[R.tier].clutter, cMat = runCactusMat(), rMat = MAT.rock, dg = Math.min(1.25, TIERS[R.tier].grass || 1), pn = n => Math.max(2, Math.round(n * dg));
+  const snagMat = timberSilver(), ocoMat = new THREE.MeshStandardMaterial({ color: 0x4a4030, roughness: 0.9, normalMap: TEX.fabric.normalMap, normalScale: new THREE.Vector2(0.8, 0.8) });
+  const pebble = rockGeo(17, 1), slab = boulderGeo(47); slab.scale(1.6, 0.32, 1.1); // (a flat ledge of rock breaking the surface)
+  const kinds = [{ geo: G.sageA, mat: K8.mat, plant: 1, n: pn(24), lat: [5.6, 70], s: [0.7, 1.5] }, { geo: G.sageB, mat: K8.mat, plant: 1, n: pn(18), lat: [5.6, 70], s: [0.7, 1.5] }, { geo: G.creosote, mat: K8.mat, plant: 1, n: pn(9), lat: [6.5, 80], s: [0.8, 1.4] }, { geo: G.brush, mat: K8.mat, plant: 1, n: pn(12), lat: [5.4, 60], s: [0.6, 1.3] },
+    { geo: G.bunchA, mat: K8.soft, plant: 1, n: pn(60), lat: [5.0, 45], s: [0.6, 1.25], more: [{ n: pn(26), lat: [3.3, 5.0], s: [0.3, 0.7] }] }, { geo: G.seed, mat: K8.soft, plant: 1, n: pn(30), lat: [5.0, 40], s: [0.6, 1.2] },
+    { geo: G.bunchB, mat: K8.soft, plant: 1, n: pn(70), lat: [5.0, 45], s: [0.6, 1.3], more: [{ n: pn(90), lat: [0.85, 1.45], s: [0.28, 0.6] }, { n: pn(44), lat: [3.15, 5.0], s: [0.35, 0.8] }] }, // (and low tufts between the three trails, and along their outer edges)
     { geo: boulderGeo(41), mat: rMat, n: 26, lat: [6, 90], s: [0.2, 1.3], shadow: true, sink: 0.12 }, { geo: boulderGeo(43), mat: rMat, n: 18, lat: [6.5, 90], s: [0.3, 2.2], shadow: true, sink: 0.15 },
-    { geo: cactusGeo(53), mat: cMat, n: 5, lat: [7, 80], s: [0.7, 1.15], shadow: true }, { geo: cactusGeo(59), mat: cMat, n: 4, lat: [7, 80], s: [0.7, 1.1], shadow: true }];
+    { geo: saguaroGeo(53), mat: cMat, n: 5, lat: [7, 80], s: [0.7, 1.15], shadow: true }, { geo: saguaroGeo(59), mat: cMat, n: 4, lat: [7, 80], s: [0.7, 1.1], shadow: true }];
   if (KC) kinds.push( // (v33: more of the desert, as the tier allows: dead trees, ocotillo, flat ledges of rock, and loose stones by the trail)
     { geo: snagGeo(61), mat: snagMat, n: Math.round(3 * KC), lat: [7, 70], s: [0.8, 1.4], shadow: true }, { geo: snagGeo(67), mat: snagMat, n: Math.round(2 * KC), lat: [9, 90], s: [0.9, 1.6], shadow: true },
-    { geo: ocotilloGeo(71), mat: ocoMat, n: Math.round(5 * KC), lat: [6.5, 60], s: [0.75, 1.2], shadow: true },
+    { geo: ocotilloGeo(71), mat: ocoMat, n: Math.round(5 * KC), lat: [6.5, 60], s: [0.75, 1.2], shadow: true }, { geo: barrelCactusGeo(5), mat: cMat, n: Math.round(6 * KC), lat: [5.6, 40], s: [0.6, 1.1], shadow: true },
     { geo: slab, mat: rMat, n: Math.round(8 * KC), lat: [6, 80], s: [0.6, 2.2], shadow: true, sink: 0.12 },
     { geo: pebble, mat: rMat, n: Math.round(240 * KC), lat: [3.2, 12], s: [0.03, 0.15], shadow: false, sink: 0.2 });
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
@@ -91,8 +75,8 @@ function buildRunScenery() {
     const pts = []; for (const B of [K, ...(K.more || [])]) for (let i = 0; i < B.n; i++) { const s = s0 + r() * chunk, side = r() < 0.5 ? -1 : 1, lat = side * lerp(B.lat[0], B.lat[1], Math.pow(r(), 1.6)), p = trailAt(s, lat, {});
       if (inPlayArea(p.x, p.z) && s < 140) continue; pts.push([p.x, p.z, lerp(B.s[0], B.s[1], Math.pow(r(), 2)), r() * TAU]); }
     if (!pts.length) continue; const im = new THREE.InstancedMesh(K.geo, K.mat, pts.length);
-    pts.forEach(([x, z, sc, a], i) => { q.setFromEuler(e.set(0, a, 0)); m4.compose(V3(x, groundVis(x, z) - (K.sink || 0.05) * sc, z), q, V3(sc * (K.geo === bush ? 1.3 : 1), sc, sc * (K.geo === bush ? 1.3 : 1))); im.setMatrixAt(i, m4); });
-    im.castShadow = K.shadow; im.receiveShadow = true; im.frustumCulled = false; im.userData.s0 = s0; im.visible = false; R.scene.add(im); out.push(im); } // (three culls an instanced mesh by its one geometry: these go by distance along the trail instead)
+    pts.forEach(([x, z, sc, a], i) => { q.setFromEuler(e.set(0, a, 0)); m4.compose(V3(x, groundVis(x, z) - (K.sink || 0.05) * sc, z), q, V3(sc, sc, sc)); im.setMatrixAt(i, m4); if (K.plant) { const t = 0.82 + 0.36 * ((a * 3.1) % 1); im.setColorAt(i, new THREE.Color(t, t, t * 0.97)); } });
+    im.castShadow = !!K.shadow; im.receiveShadow = true; im.frustumCulled = false; im.userData.s0 = s0; im.visible = false; R.scene.add(im); out.push(im); } // (three culls an instanced mesh by its one geometry: these go by distance along the trail instead)
   CHASE.scenery = out;
 }
 // a dead tree: a twisted grey trunk forking into bare limbs that thin to twigs (recursive tubes, merged)
@@ -117,7 +101,7 @@ function ocotilloGeo(seed) {
   for (const p of parts) for (const k of Object.keys(p.geo.attributes)) if (!["position", "normal", "uv"].includes(k)) p.geo.deleteAttribute(k);
   const g = mergeGeos(parts); g.clearGroups(); g.computeVertexNormals(); return g;
 }
-function runCactusMat() { return RUN.cactusMat || (RUN.cactusMat = new THREE.MeshStandardMaterial({ color: 0x46553a, roughness: 0.82, normalMap: TEX.fabric.normalMap, normalScale: new THREE.Vector2(0.4, 0.4) })); } // (saguaro: a dusty grey-green, not lit up like paint)
+function runCactusMat() { return RUN.cactusMat || (RUN.cactusMat = saguaroMat()); }
 // weathered stone for boulders: a grainy, dull tan-grey with cracks, pits, and the odd crust of lichen; no bands (those are for cliffs)
 function stoneTex() {
   if (TEX.stone) return TEX.stone; const N = Math.max(128, TEXQ >> 1);
@@ -154,7 +138,7 @@ function trailTex() {
     o.ro = 0.96 - 0.14 * pack + 0.04 * bank - 0.06 * peb; o.ao = 1 - 0.55 * dn; }, 3.2);
   return TEX.trail;
 }
-function runRockMat() { return RUN.rockMat || (RUN.rockMat = gritWorld(stdMat(stoneTex(), 0xffffff, [1.6, 1.6], { normalScale: new THREE.Vector2(1.2, 1.2) }), 1.1, 0.008, 0.4)); }
+function runRockMat() { return RUN.rockMat || (RUN.rockMat = photoMat(PH.stone, 0xffffff, { normalScale: new THREE.Vector2(1.3, 1.3) })); } // (for stones that tumble: laid on by UVs, so it turns with them)
 function runSceneryShow(on) { CHASE.sceneryOn = on; for (const m of CHASE.scenery || []) m.visible = on && runSceneryNear(m); }
 const runSceneryNear = m => { const C = CHASE, d = m.userData.s0 - C.s, back = C.state === "ride" || C.state === "mount" ? 60 : 420; return d > -back - 160 && d < 520; }; // (a chunk is 160 m long; facing back in the fight, the trail behind shows)
 function runSceneryUpdate() { if (!CHASE.sceneryOn) return; for (const m of CHASE.scenery || []) m.visible = runSceneryNear(m); for (const m of CHASE.ribbon ? CHASE.ribbon.children : []) m.visible = runSceneryNear(m); } // (the trails too: 12g)

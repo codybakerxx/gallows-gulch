@@ -3,9 +3,9 @@ const R = { renderer: null, scene: null, camera: null, composer: null, bloom: nu
 // detail: close-up detail textures layered over ground, wood and stone (0 off, 1 on, 2 with a second, finer octave); clutter: how much
 // small stuff lies about the town and the desert (stones, debris, tumbleweeds, porch props), 0-1.5
 const TIERS = {
-  ultra: { dpr: 2.5, shadow: 4096, bloom: true, msaa: 4, tex: 1024, crowd: 12, grass: 1.6, ao: 16, shafts: 48, pcss: true, vol: 28, sss: 20, detail: 2, clutter: 1.5 },
-  high: { dpr: 2, shadow: 2048, bloom: true, msaa: 4, tex: 512, crowd: 12, grass: 1.2, ao: 12, shafts: 40, pcss: true, vol: 20, sss: 16, detail: 2, clutter: 1.2 },
-  medium: { dpr: 1.5, shadow: 1024, bloom: true, msaa: 2, tex: 512, crowd: 6, grass: 0.7, ao: 8, shafts: 24, pcss: true, vol: 0, sss: 10, detail: 1, clutter: 0.8 },
+  ultra: { dpr: 2.5, shadow: 4096, bloom: true, msaa: 4, tex: 1024, crowd: 12, grass: 1.6, ao: 16, shafts: 48, pcss: true, vol: 28, sss: 20, detail: 2, clutter: 1.5, cham: true },
+  high: { dpr: 2, shadow: 2048, bloom: true, msaa: 4, tex: 512, crowd: 12, grass: 1.2, ao: 12, shafts: 40, pcss: true, vol: 20, sss: 16, detail: 2, clutter: 1.2, cham: true },
+  medium: { dpr: 1.5, shadow: 1024, bloom: true, msaa: 2, tex: 512, crowd: 6, grass: 0.7, ao: 8, shafts: 24, pcss: true, vol: 0, sss: 10, detail: 1, clutter: 0.8, cham: true },
   low: { dpr: 1.25, shadow: 1024, bloom: false, msaa: 2, tex: 256, crowd: 3, grass: 0.35, ao: 0, shafts: 0, sss: 0, detail: 0, clutter: 0.4 }
 };
 const TIER_ORDER = ["ultra", "high", "medium", "low"];
@@ -125,12 +125,13 @@ const PostShader = {
       if (aoStrength > 0.001) {
         float z0 = lzd(d0), acc = 0.0, ws = 0.0;
         for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-          vec2 uv = vUv + vec2(float(i), float(j)) * 1.25 / aoRes;
-          float w = 1.0 / (0.002 + abs(lzd(texture2D(tDepth, uv).x) - z0) / z0);
+          vec2 uv = vUv + vec2(float(i), float(j)) * 1.34 / aoRes;
+          float w = 1.0 / (0.003 + abs(lzd(texture2D(tDepth, uv).x) - z0) / z0);
           acc += texture2D(tAO, uv).r * w; ws += w;
         }
-        float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
-        col *= mix(1.0, acc / ws, aoStrength * (1.0 - 0.45 * smoothstep(0.6, 2.5, l)));
+        // light that bounces out of a corner carries the colour of what is there: pale and warm things never go as black as dark ones
+        float l = dot(col, vec3(0.2126, 0.7152, 0.0722)), ao = acc / ws; vec3 alb = clamp(col / max(max(col.r, max(col.g, col.b)), 1e-4), 0.0, 1.0) * 0.55, m = max(vec3(ao), ((ao * (2.0404 * alb - 0.3324) + (-4.7951 * alb + 0.6417)) * ao + (2.7552 * alb + 0.6903)) * ao);
+        col *= mix(vec3(1.0), m, aoStrength * (1.0 - 0.6 * smoothstep(0.35, 1.8, l))); // (and the sun reaches into a corner that the sky doesn't)
       }
       if (volAmt > 0.001) { // depth-aware upsample of the half-res light shafts
         float z0 = lzd(d0); vec4 acc = vec4(0.0); float ws = 0.0;
@@ -191,36 +192,45 @@ function patchShadows(tier, ext = 30, depth = 159) {
       `;
   C.shadowmap_pars_fragment = src.slice(0, a) + pcss + src.slice(b);
 }
-// screen-space ambient occlusion from the scene depth: half-res estimate, depth-aware upsample, darkens what the sky can't reach
+// ground-truth style ambient occlusion from the scene depth: in a few slices round the view ray, find how far the horizon rises on
+// each side and integrate the sky left between them, cosine weighted. Half-res; the post pass blurs it by depth and applies it
 class AOPass extends THREE.Pass {
   constructor(samples) {
     super(); this.needsSwap = false; this.strength = 0.85;
     this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.UnsignedByteType, depthBuffer: false });
     const vs = "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }";
-    this.aoMat = new THREE.ShaderMaterial({ uniforms: { tDepth: { value: null }, projInv: { value: new THREE.Matrix4() }, aoRes: { value: new THREE.Vector2(1, 1) }, projScale: { value: 1 }, radius: { value: 0.8 } },
-      vertexShader: vs, defines: { SAMPLES: samples },
-      fragmentShader: `uniform sampler2D tDepth; uniform mat4 projInv; uniform vec2 aoRes; uniform float projScale, radius; varying vec2 vUv;
-        vec3 vpos(vec2 uv) { float d = texture2D(tDepth, uv).x; vec4 p = projInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
+    this.aoMat = new THREE.ShaderMaterial({ uniforms: { tDepth: { value: null }, projInv: { value: new THREE.Matrix4() }, aoRes: { value: new THREE.Vector2(1, 1) }, fullRes: { value: new THREE.Vector2(1, 1) }, projScale: { value: 1 }, radius: { value: 0.9 } },
+      vertexShader: vs, defines: { SLICES: samples > 14 ? 3 : 2, STEPS: samples > 14 ? 5 : samples > 10 ? 5 : 3 },
+      fragmentShader: `uniform sampler2D tDepth; uniform mat4 projInv; uniform vec2 aoRes, fullRes; uniform float projScale, radius; varying vec2 vUv;
+        vec3 vpos(vec2 uv) { uv = (floor(clamp(uv, 0.0, 0.9999) * fullRes) + 0.5) / fullRes; float d = texture2D(tDepth, uv).x; vec4 p = projInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); return p.xyz / p.w; } // (from the centre of a real depth texel: between two, the pick flips and leaves bands)
         void main() {
-          if (texture2D(tDepth, vUv).x > 0.99995) { gl_FragColor = vec4(1.0); return; }
-          vec3 P = vpos(vUv); vec2 tx = 1.0 / aoRes;
-          vec3 pr = vpos(vUv + vec2(tx.x, 0.0)), pl = vpos(vUv - vec2(tx.x, 0.0)), pu = vpos(vUv + vec2(0.0, tx.y)), pd = vpos(vUv - vec2(0.0, tx.y));
+          vec2 tx = 1.0 / fullRes, u0 = (floor(vUv * fullRes) + 0.5) / fullRes;
+          if (texture2D(tDepth, u0).x > 0.99995) { gl_FragColor = vec4(1.0); return; }
+          vec3 P = vpos(u0);
+          vec3 pr = vpos(u0 + vec2(tx.x, 0.0)), pl = vpos(u0 - vec2(tx.x, 0.0)), pu = vpos(u0 + vec2(0.0, tx.y)), pd = vpos(u0 - vec2(0.0, tx.y));
           vec3 dx = abs(pr.z - P.z) < abs(P.z - pl.z) ? pr - P : P - pl, dy = abs(pu.z - P.z) < abs(P.z - pd.z) ? pu - P : P - pd;
-          vec3 N = normalize(cross(dx, dy));
-          float rpx = min(radius * projScale / -P.z, 48.0), a0 = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 6.2832, ao = 0.0, r2 = radius * radius;
-          for (int i = 0; i < SAMPLES; i++) {
-            float fi = (float(i) + 0.5) / float(SAMPLES), a = a0 + float(i) * 2.39996;
-            vec3 v = vpos(vUv + vec2(cos(a), sin(a)) * rpx * (0.12 + 0.88 * fi) * tx) - P;
-            float vv = dot(v, v);
-            ao += max(0.0, dot(v, N) - 0.015 + P.z * 0.004) / (vv + 0.02 * r2) * smoothstep(r2 * 4.0, r2 * 0.5, vv);
+          vec3 N = normalize(cross(dx, dy)), V = normalize(-P); P *= 0.9985;
+          float rpx = min(radius * projScale / -P.z, 72.0), ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), jit = fract(ign * 7.31 + 0.37), vis = 0.0;
+          if (rpx < 1.2) { gl_FragColor = vec4(1.0); return; }
+          for (int s = 0; s < SLICES; s++) {
+            float phi = (float(s) + ign) / float(SLICES) * 3.14159265; vec2 dir = vec2(cos(phi), sin(phi));
+            vec3 D = vec3(dir, 0.0), O = D - dot(D, V) * V, A = normalize(cross(O, V)), PN = N - A * dot(N, A); float ln = max(length(PN), 1e-4), n = sign(dot(O, PN)) * acos(clamp(dot(PN, V) / ln, 0.0, 1.0));
+            for (int e = 0; e < 2; e++) {
+              float sg = e == 0 ? -1.0 : 1.0, low = cos(n + sg * 1.5707963), hc = low;
+              for (int k = 0; k < STEPS; k++) {
+                float t = (float(k) + jit) / float(STEPS); t = t * t * 0.94 + 0.06; vec3 d = vpos(u0 + sg * dir * max(rpx * t, 1.2) / aoRes) - P; float l2 = dot(d, d), l = sqrt(l2);
+                float w = clamp(1.35 - 1.35 * l2 / (radius * radius), 0.0, 1.0); hc = max(hc, mix(low, dot(d / l, V), w)); // (what is farther off than the radius lets go)
+              }
+              float h = sg * acos(clamp(hc, -1.0, 1.0)); h = n + clamp(h - n, -1.5707963, 1.5707963);
+              vis += ln * 0.25 * (-cos(2.0 * h - n) + cos(n) + 2.0 * h * sin(n));
+            }
           }
-          ao = clamp(1.0 - radius * 3.0 * ao / float(SAMPLES), 0.0, 1.0);
-          gl_FragColor = vec4(vec3(ao * ao), 1.0);
+          gl_FragColor = vec4(vec3(clamp(vis / float(SLICES), 0.0, 1.0)), 1.0);
         }` });
     this.aoMat.depthTest = false; this.aoMat.depthWrite = false;
     this.quad = new THREE.FullScreenQuad(null);
   }
-  setSize(w, h) { const a = Math.max(1, w >> 1), b = Math.max(1, h >> 1); this.rt.setSize(a, b); this.aoMat.uniforms.aoRes.value.set(a, b); if (R.post) R.post.uniforms.aoRes.value.set(a, b); }
+  setSize(w, h) { const a = Math.max(1, w >> 1), b = Math.max(1, h >> 1); this.rt.setSize(a, b); this.aoMat.uniforms.aoRes.value.set(a, b); this.aoMat.uniforms.fullRes.value.set(Math.max(1, w), Math.max(1, h)); if (R.post) R.post.uniforms.aoRes.value.set(a, b); }
   render(renderer) { // writes only its own half-res target; the post pass applies it
     const cam = R.camera, A = this.aoMat.uniforms;
     A.tDepth.value = R.sceneDepth; A.projInv.value.copy(cam.projectionMatrixInverse); A.projScale.value = A.aoRes.value.y / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2));

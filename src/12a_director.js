@@ -60,8 +60,8 @@ function updateCamera(rdt, t, sdt) { // sdt: scene time, so camera moves keep pa
     D.amount.value += ((close && R.tier !== "low" || cineDof ? 1 : 0) - D.amount.value) * k;
     if (cineDof) { D.focus.value = CAM.dof.focus; D.aperture.value = CAM.dof.ap; } else { D.aperture.value = 2.0; if (D.amount.value > 0.02) { MAN.ch.eyes[0].getWorldPosition(A1); D.focus.value = A1.distanceTo(R.camera.position); } }
     D.near.value = R.camera.near; D.far.value = R.camera.far;
-    if (R.ao) { const cd = CAM.pos.distanceTo(CAM.tgt), far = smoothstep(2.5, 6.0, cd); R.ao.strength += ((close || R.lite || !TIERS[R.tier].ao ? 0 : 0.8 * far) - R.ao.strength) * k; R.ao.enabled = R.ao.strength > 0.02; D.aoStrength.value = R.ao.enabled ? R.ao.strength : 0;
-      R.ao.aoMat.uniforms.radius.value = 0.6 * clamp(cd / 8, 0.35, 1); }
+    if (R.ao) { const cd = CAM.pos.distanceTo(CAM.tgt), far = smoothstep(2.5, 6.0, cd); R.ao.strength += ((R.lite || !TIERS[R.tier].ao ? 0 : close ? 0.5 : 0.95 * lerp(0.6, 1, far)) - R.ao.strength) * k; R.ao.enabled = R.ao.strength > 0.02; D.aoStrength.value = R.ao.enabled ? R.ao.strength : 0;
+      R.ao.aoMat.uniforms.radius.value = close ? 0.16 : 1.05 * clamp(cd / 8, 0.3, 1); }
     const sh = updateShafts(SKY.dusk);
     D.sssAmt.value = TIERS[R.tier].sss && !R.lite ? (tierAtLeast("high") ? 0.7 : 0.55) : 0; D.projScale.value = D.res.value.y / (2 * Math.tan(THREE.MathUtils.degToRad(R.camera.fov) / 2));
     R.post.enabled = D.amount.value > 0.02 || D.aoStrength.value > 0.001 || sh > 0.001 || D.sssAmt.value > 0; }

@@ -30,47 +30,13 @@ function buildSet(w, h, fn, nStrength, ormOnly) {
 
 function buildTextures() {
   const N = TEXQ, n2 = Math.max(128, N >> 1);
-  // desert ground: sand, dry cracked mud patches, pebbles, organic specks
-  TEX.ground = buildSet(N, N, (u, v, o) => {
-    const base = fbm(u * 6, v * 6, 6, 6, 4, 1), det = fbm(u * 40, v * 40, 40, 40, 2, 9);
-    const cm = smoothstep(0.05, 0.3, fbm(u * 3, v * 3, 3, 3, 2, 21));
-    let w = worley(u * 13, v * 13, 13, 13, 5); const crack = smoothstep(0.05, 0.0, w.f2 - w.f1) * cm * 0.7;
-    w = worley(u * 36, v * 36, 36, 36, 77); const pk = (w.id & 255) / 255, peb = pk > 0.78 ? smoothstep(0.3, 0.12, w.f1) : 0;
-    const speck = ((ihash((u * N) | 0, (v * N) | 0, 3) & 4095) < 5) ? 1 : 0;
-    o.h = 0.35 * base + 0.18 * det - 0.7 * crack + 0.65 * peb;
-    const t = 0.5 + 0.5 * base;
-    o.r = lerp(0.50, 0.70, t); o.g = lerp(0.37, 0.53, t); o.b = lerp(0.26, 0.38, t);
-    const dk = 1 - 0.1 * det - 0.45 * crack; o.r *= dk; o.g *= dk; o.b *= dk;
-    if (peb > 0.05) { const pc = 0.42 + 0.18 * ((w.id >>> 8) & 255) / 255; o.r = lerp(o.r, pc * 1.02, peb); o.g = lerp(o.g, pc * 0.95, peb); o.b = lerp(o.b, pc * 0.86, peb); }
-    if (speck) { o.r *= 0.45; o.g *= 0.42; o.b *= 0.4; }
-    o.ro = 0.96 - 0.25 * peb; o.ao = 1 - 0.5 * crack;
-  }, 2.2);
+  // the ground, timber and rock are photographs now (02b)
+  TEX.ground = PH.dirt; TEX.wood = PH.wood; TEX.rock = PH.stone;
   // low-frequency variation for breaking tiling
   { const M = 256, d = new Uint8Array(M * M * 4);
     for (let y = 0; y < M; y++) for (let x = 0; x < M; x++) { const i = (y * M + x) * 4, a = fbm(x / M * 4, y / M * 4, 4, 4, 4, 41), b = fbm(x / M * 9, y / M * 9, 9, 9, 3, 43);
       d[i] = (0.5 + 0.5 * a) * 255; d[i + 1] = (0.5 + 0.5 * b) * 255; d[i + 2] = 128; d[i + 3] = 255; }
     TEX.macro = dataTex(M, M, d, false); }
-  // weathered timber (u across the grain, v along it; 1 unit = 1 m): wandering ring spacing, knots the grain bends around,
-  // checks along the grain, silvered grey surface with patches of the old brown; every noise is periodic so it tiles
-  TEX.wood = buildSet(N, N, (u, v, o) => {
-    const lo = fbm(u * 2, v * 2, 2, 2, 3, 61);
-    const warp = lo * 1.3 + 3.2 * fbm(u * 2, v, 2, 1, 2, 66) + 0.7 * Math.sin(v * TAU * 2 + lo * 2.5) * smoothstep(0.1, 0.6, fbm(u * 2, v, 2, 1, 2, 64) + 0.3);
-    const kn = worley(u * 4, v * 2, 4, 2, 67), isK = (kn.id & 7) === 0, kr = kn.f1;
-    const knot = isK ? smoothstep(0.12, 0.045, kr) : 0, knotFlow = isK ? 1 - smoothstep(0.0, 0.4, kr) : 0;
-    const g = u * 30 + warp + knotFlow * knotFlow * 2.6 * (((kn.id >>> 4) & 1) ? 1 : -1), fr = g - Math.floor(g);
-    const late = smoothstep(0.2, 0.0, fr) + smoothstep(0.88, 1.0, fr) * 0.7, early = smoothstep(0.18, 0.5, fr) * smoothstep(0.92, 0.6, fr);
-    const fib = gnoise(u * N / 2, v * 5, N / 2, 5, 63) * 0.6 + gnoise(u * N, v * 9, N, 9, 65) * 0.4;
-    const cu = u * 7 + lo * 0.1, cf = cu - Math.floor(cu), cid = ((Math.floor(cu) % 7) + 7) % 7;
-    const run = smoothstep(0.3, 0.6, gnoise(cid * 3, v * 3, 21, 3, 71) * 0.5 + 0.5);
-    const check = smoothstep(0.02, 0.0, Math.abs(cf - 0.5)) * run * ((((cid * 2654435761) >>> 0) % 3) === 0 ? 1 : 0);
-    const pat = fbm(u * 3, v, 3, 1, 4, 73), gray = smoothstep(-0.5, 0.15, pat), mild = smoothstep(0.35, 0.75, fbm(u * 6, v * 3, 6, 3, 3, 75));
-    o.h = 0.32 * late - 0.26 * early + 0.2 * fib - 1.1 * check - 0.5 * knot;
-    let r = 0.5 + 0.07 * fib - 0.085 * late + 0.02 * early, gg = r * 0.87, b = r * 0.76;
-    r = lerp(0.5 - 0.09 * late + 0.06 * fib, r, gray); gg = lerp(0.35 - 0.07 * late + 0.04 * fib, gg, gray); b = lerp(0.23 - 0.05 * late + 0.03 * fib, b, gray);
-    const dk = (1 - 0.62 * knot) * (1 - 0.7 * check) * (1 - 0.16 * mild);
-    o.r = r * dk; o.g = gg * dk; o.b = b * dk;
-    o.ro = 0.8 + 0.12 * gray + 0.08 * check; o.ao = 1 - 0.5 * check - 0.2 * knot;
-  }, 0.8);
   // fabric weave (tinted by material color)
   TEX.fabric = buildSet(n2, n2, (u, v, o) => {
     const a = Math.sin(u * 48 * TAU), b = Math.sin(v * 48 * TAU), top = (Math.floor(u * 48) + Math.floor(v * 48)) & 1;
@@ -91,12 +57,6 @@ function buildTextures() {
     o.h = Math.pow(s, 0.6) + 0.25 * fi; const t = 0.55 + 0.45 * Math.pow(s, 0.5) + 0.06 * fi;
     o.r = 0.66 * t + 0.03 * lay; o.g = 0.55 * t; o.b = 0.37 * t; o.ro = 0.9; o.ao = 0.5 + 0.5 * s;
   }, 2.5);
-  // sandstone rock
-  TEX.rock = buildSet(n2, n2, (u, v, o) => {
-    const f = fbm(u * 5, v * 5, 5, 5, 5, 121), st = Math.sin((v * 14 + f * 1.2) * TAU), w = worley(u * 6, v * 6, 6, 6, 123);
-    o.h = 0.5 * f + 0.15 * st + 0.4 * w.f1; const t = 0.5 + 0.5 * f;
-    o.r = lerp(0.48, 0.70, t) * (0.92 + 0.08 * st); o.g = lerp(0.28, 0.42, t) * (0.92 + 0.08 * st); o.b = lerp(0.18, 0.28, t); o.ro = 0.9;
-  }, 2.0);
   // skin micro-detail: pores (pits) + fine wrinkle noise, tiled over the face
   { const S = 256, H = new Float32Array(S * S);
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const u = x / S, v = y / S, w = worley(u * 26, v * 26, 26, 26, 131), pit = smoothstep(0.24, 0.03, w.f1) * (0.45 + 0.55 * ((w.id >>> 4) & 255) / 255);
@@ -187,54 +147,21 @@ function stdMat(set, color, rep, extra) {
   if (rep) for (const k of ["map", "normalMap", "roughnessMap"]) if (m[k]) { m[k] = m[k].clone(); m[k].repeat.set(rep[0], rep[1]); m[k].needsUpdate = true; }
   return m;
 }
-// vertical board siding: seams with a shadowed groove, per-board tone, nail heads, weather staining toward the ground
-function sidingMat(base, bw = 0.19) {
-  const m = base.clone();
-  const sid = sh => {
-    sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
-      float bx = vUv.x / ${bw.toFixed(3)}, bi = floor(bx), bf = fract(bx), bh = fract(sin(bi * 91.7 + 3.1) * 4375.85);
-      float seam = smoothstep(0.05, 0.0, bf) + smoothstep(0.95, 1.0, bf);
-      float nail = smoothstep(0.028, 0.012, length(vec2((bf - 0.5) * ${bw.toFixed(3)}, mod(vUv.y + bh * 0.3, 0.85) - 0.42)));
-      diffuseColor.rgb *= (0.84 + 0.26 * bh) * (1.0 - 0.6 * seam) * (1.0 - 0.45 * nail);
-      diffuseColor.rgb *= 1.0 - 0.18 * smoothstep(0.9, 0.0, vUv.y) * (0.6 + 0.4 * bh);
-      float sidingH = -seam * 0.004;`)
-      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
-      { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx);
-        float fd = dot(sx, r1) * faceDirection; vec3 gr = sign(fd) * (dFdx(sidingH) * r1 + dFdy(sidingH) * r2); normal = normalize(abs(fd) * normal - gr); }`);
-  };
-  m.customProgramCacheKey = () => "gulchSiding" + bw;
-  return weatherWood(m, sid);
+// paint that has had thirty summers: it holds in the sheltered, smooth places and is gone from the raised grain, the board ends and wherever the
+// weather gets at it, showing the grey timber under it. Works on any photo wood; `col` the paint (sRGB hex), `keep` how much of it is left
+function painted(m, col, keep = 0.6) {
+  const before = m.onBeforeCompile, c = new THREE.Color(col).convertSRGBToLinear();
+  m.onBeforeCompile = function (sh, r) { if (before && before !== THREE.Material.prototype.onBeforeCompile) before.call(this, sh, r); sh.uniforms.paintCol = { value: c };
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 paintCol; float paintH = 0.0;").replace("#include <map_fragment>", `#include <map_fragment>
+      { vec3 pn = normalize(vWWN); float hc = abs(pn.x) > abs(pn.z) ? vWWP.z : vWWP.x, pl = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+        vec2 pa = texture2D(woodMacro, vec2(hc * 0.21 + vWWP.y * 0.05, vWWP.y * 0.33)).rg, pb = texture2D(woodMacro, vec2(hc * 1.9, vWWP.y * 2.6)).rg;
+        float wear = 0.55 * pa.x + 0.2 * pa.y + 0.42 * pb.y + 1.1 * (pl - 0.19) + 0.16 * smoothstep(1.3, 0.0, vWWP.y);
+        float gone = smoothstep(${(keep).toFixed(3)}, ${(keep + 0.07).toFixed(3)}, wear), thin = smoothstep(${(keep - 0.3).toFixed(3)}, ${(keep + 0.02).toFixed(3)}, wear);
+        vec3 pc = paintCol * (0.55 + 2.2 * pl) * (1.0 - 0.18 * thin); pc = mix(pc, vec3(dot(pc, vec3(0.33))), 0.22 * thin);
+        diffuseColor.rgb = mix(pc, diffuseColor.rgb, gone); paintH = (1.0 - gone) * 0.0009; }`)
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + BUMP_GLSL("paintH")); };
+  const key = m.customProgramCacheKey ? m.customProgramCacheKey() : ""; m.customProgramCacheKey = () => key + "|paint" + keep; return m;
 }
-// fired-clay brick in running bond (uv in metres): per-brick colour and soot, recessed mortar joints, chipped arrises
-function brickMat() {
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, map: TEX.rock.map, normalMap: TEX.rock.normalMap, normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.9 });
-  m.onBeforeCompile = sh => {
-    sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
-      vec2 bu = vUv / vec2(0.205, 0.075); float row = floor(bu.y); bu.x += mod(row, 2.0) * 0.5; vec2 bi = floor(bu), bf = fract(bu);
-      float bh = fract(sin(dot(bi, vec2(12.9898, 78.233))) * 43758.5453), bh2 = fract(bh * 91.7);
-      float mort = 1.0 - smoothstep(0.035, 0.07, min(min(bf.x, 1.0 - bf.x) * 0.205 / 0.075, min(bf.y, 1.0 - bf.y)));
-      vec3 brick = mix(vec3(0.52, 0.24, 0.17), vec3(0.66, 0.36, 0.24), bh) * (0.82 + 0.3 * bh2) * (0.85 + 0.3 * dot(diffuseColor.rgb, vec3(0.33)));
-      brick *= 1.0 - 0.25 * smoothstep(0.7, 1.0, bh2) * smoothstep(0.4, 0.0, fract(vUv.y * 0.35));
-      diffuseColor.rgb = mix(brick, vec3(0.58, 0.54, 0.48) * (0.85 + 0.2 * dot(diffuseColor.rgb, vec3(0.33))), mort);
-      float brickH = -mort * 0.006;`)
-      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
-      { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx);
-        float fd = dot(sx, r1) * faceDirection; vec3 gr = sign(fd) * (dFdx(brickH) * r1 + dFdy(brickH) * r2); normal = normalize(abs(fd) * normal - gr); }`);
-  };
-  m.customProgramCacheKey = () => "gulchBrick"; return m;
-}
-// window glass behind a painted sash: six dusty panes; the panes glow at dusk, the frame does not
-function windowMat() {
-  const c = document.createElement("canvas"); c.width = 128; c.height = 160; const g = c.getContext("2d"), e = document.createElement("canvas"); e.width = 128; e.height = 160; const h = e.getContext("2d");
-  g.fillStyle = "#4a3a2c"; g.fillRect(0, 0, 128, 160); h.fillStyle = "#000"; h.fillRect(0, 0, 128, 160);
-  for (let r = 0; r < 3; r++) for (let k = 0; k < 2; k++) { const x = 10 + k * 56, y = 10 + r * 48;
-    const gr = g.createLinearGradient(x, y, x + 50, y + 44); gr.addColorStop(0, "#1c1712"); gr.addColorStop(1, "#2b231b"); g.fillStyle = gr; g.fillRect(x, y, 52, 44);
-    h.fillStyle = `rgb(${200 + Math.random() * 55 | 0},${150 + Math.random() * 40 | 0},${80 + Math.random() * 30 | 0})`; h.fillRect(x, y, 52, 44); }
-  g.fillStyle = "rgba(120,100,80,0.25)"; for (let i = 0; i < 60; i++) g.fillRect(Math.random() * 128, Math.random() * 160, 2 + Math.random() * 6, 1);
-  const t = canvasTex(c), te = canvasTex(e);
-  return new THREE.MeshStandardMaterial({ map: t, emissiveMap: te, emissive: 0xffa24a, emissiveIntensity: 0, roughness: 0.12, metalness: 0.1, envMapIntensity: 1.2 });
-}
-// weathering that depends on where a surface is: tops bleached silver by the sun, undersides dark, rain streaks down vertical faces,
 // dust and splash-back grime near the ground, slow blotchy variation so no two boards match
 const WOOD_PARS = `varying vec3 vWWP; varying vec3 vWWN; uniform sampler2D woodMacro; uniform sampler2D fibreMap; float wdh = 0.0;`;
 const WOOD_WEATHER = `{ // two texture reads of a tiling noise map (cheap on phones) instead of procedural noise
@@ -251,7 +178,7 @@ const WOOD_WEATHER = `{ // two texture reads of a tiling noise map (cheap on pho
     float grime = smoothstep(0.7, 0.0, vWWP.y) * (0.6 + 0.4 * blot);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.27, 0.19) * (0.8 + 0.4 * lumW), grime * 0.5);
   }`;
-function weatherWood(m, prev) {
+function weatherWood(m, prev, size = [1, 2]) { // (size: the metres one tile of the photograph covers, so the fibres are the right size)
   const before = prev || m.onBeforeCompile; m.onBeforeCompile = sh => {
     if (before && before !== THREE.Material.prototype.onBeforeCompile) before(sh);
     sh.uniforms.woodMacro = { value: TEX.macro };
@@ -264,25 +191,27 @@ function weatherWood(m, prev) {
         #endif`);
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + WOOD_PARS).replace("#include <map_fragment>", "#include <map_fragment>\n" + WOOD_WEATHER);
     if (TEX.fibre && sh.fragmentShader.includes("vUv")) { sh.uniforms.fibreMap = { value: TEX.fibre }; // (close up: the grain's fibres and splinters, 10)
-      sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n{ float dh = 0.0; " + DETAIL_GLSL("fibreMap", "vUv * vec2(4.0, 1.0)", 0.0012, 0.32, 1.5, 6.0) + " wdh = dh; }")
+      sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n{ float dh = 0.0; " + DETAIL_GLSL("fibreMap", size[2] ? `vUv.yx * vec2(${(4 * size[1]).toFixed(3)}, ${size[0].toFixed(3)})` : `vUv * vec2(${(4 * size[0]).toFixed(3)}, ${size[1].toFixed(3)})`, 0.0009, 0.22, 1.2, 5.0) + " wdh = dh; }")
         .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + BUMP_GLSL("wdh")); }
   };
-  const key = m.customProgramCacheKey ? m.customProgramCacheKey() : ""; m.customProgramCacheKey = () => key + "|wood"; return m;
+  const key = m.customProgramCacheKey ? m.customProgramCacheKey() : ""; m.customProgramCacheKey = () => key + "|wood" + size; return m;
 }
 function buildMaterials() {
-  MAT.wood = weatherWood(stdMat(TEX.wood, 0xffffff, null, { normalScale: new THREE.Vector2(0.75, 0.75) }));
-  MAT.woodDark = weatherWood(stdMat(TEX.wood, 0x8a7a6a, null, { normalScale: new THREE.Vector2(0.75, 0.75) }));
-  MAT.woodRed = weatherWood(stdMat(TEX.wood, 0xb07a66, null, { normalScale: new THREE.Vector2(0.75, 0.75) }));
-  MAT.iron = new THREE.MeshStandardMaterial({ color: 0x2e2a27, roughness: 0.45, metalness: 0.85, normalMap: TEX.leather.normalMap });
+  const timber = (c, k = 0.9) => weatherWood(photoMat(PH.wood, c, { normalScale: new THREE.Vector2(k, k) }));
+  MAT.wood = timber(0xffffff); MAT.woodDark = timber(0x9a8c7e); MAT.woodRed = timber(0xb07a66);
+  MAT.iron = photoMat(PH.iron, 0xffffff, { metalness: 0.72, normalScale: new THREE.Vector2(0.8, 0.8) }); // (black iron, rusting at the edges)
   MAT.brass = new THREE.MeshStandardMaterial({ color: 0xb08a3e, roughness: 0.35, metalness: 1 });
   MAT.rope = stdMat(TEX.rope, 0xd9c2a0);
-  MAT.rock = gritWorld(stdMat(TEX.rock, 0xffffff), 1.2, 0.008, 0.45);
+  MAT.rock = gritWorld(triMat(PH.stone, 0xffffff, 1.6, {}, { key: "rock", bump: 1.1 }), 1.2, 0.004, 0.25);
   MAT.glassLit = new THREE.MeshStandardMaterial({ color: 0x1a120a, emissive: 0xffa040, emissiveIntensity: 0.0, roughness: 0.2 });
-  MAT.siding = sidingMat(MAT.wood); MAT.sidingRed = sidingMat(MAT.woodRed);
-  MAT.door = sidingMat(MAT.woodDark, 0.11);
-  MAT.shingle = sidingMat(MAT.woodDark, 0.16); MAT.plank = sidingMat(MAT.woodDark, 0.2);
-  MAT.brick = brickMat();
-  MAT.hay = new THREE.MeshStandardMaterial({ color: 0xc8a866, map: TEX.wood.map, normalMap: TEX.wood.normalMap, normalScale: new THREE.Vector2(2, 2), roughness: 1 });
+  // lapped boards: bare and silvered, or with what is left of a coat of paint
+  const clap = (c, col, keep) => { const m = weatherWood(photoMat(PH.clap, c, { normalScale: new THREE.Vector2(1.1, 1.1) }), null, [1.1, 1.1, 1]); const o = col ? painted(m, col, keep) : m; o.userData.lap = true; return o; };
+  MAT.siding = clap(0xffffff); MAT.sidingDark = clap(0xb8a48e); MAT.sidingRed = clap(0xffffff, 0x7c3626, 0.74); MAT.sidingWhite = clap(0xffffff, 0xd8d0be, 0.7); MAT.sidingOchre = clap(0xffffff, 0xb58a4c, 0.72); MAT.sidingGreen = clap(0xffffff, 0x6f7f66, 0.72);
+  MAT.trim = painted(timber(0xffffff), 0xcfc6b2, 0.72); MAT.trimDark = painted(timber(0xffffff), 0x4b3527, 0.74); MAT.trimGreen = painted(timber(0xffffff), 0x3f5647, 0.74);
+  const planks = (c, k = 1.2) => weatherWood(photoMat(PH.plank, c, { normalScale: new THREE.Vector2(k, k) }), null, [1.2, 2.4]);
+  MAT.plank = planks(0xffffff); MAT.door = planks(0xb39c86); MAT.shingle = weatherWood(photoMat(PH.shake, 0xffffff, { normalScale: new THREE.Vector2(1.3, 1.3) }), null, [1.2, 1.2]);
+  MAT.brick = photoMat(PH.brick, 0xffffff, { normalScale: new THREE.Vector2(1.4, 1.4) });
+  MAT.hay = photoMat(PH.straw, 0xffffff, { normalScale: new THREE.Vector2(1.5, 1.5) });
   MAT.canvas = new THREE.MeshPhysicalMaterial({ color: 0xd9ccb0, map: TEX.fabric.map, normalMap: TEX.fabric.normalMap, roughness: 0.92, side: THREE.DoubleSide,
     sheen: 0.6, sheenRoughness: 0.7, sheenColor: new THREE.Color(0.5, 0.45, 0.38) });
 }
