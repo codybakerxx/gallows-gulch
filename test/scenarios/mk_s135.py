@@ -41,7 +41,7 @@ E("""(async () => { const c = CROWS.list.find(q => q.state !== 'dead'), P = CROW
   const fl = goreFloor(c.pos.x, c.pos.z, c.pos.y + 0.2); return __check('crow shot', hit && c.rest && c.pos.y < fl + 0.1 && c.pos.y > fl - 0.1 && SIEGE.pools.length >= 1, { hit, rest: c.rest, y: +c.pos.y.toFixed(3), floor: +fl.toFixed(3), pools: SIEGE.pools.length, kills: SIEGE.crowKills }); })()""")
 shot("c_crow")
 E("""(async () => { const L = TGT.lamps[1], p = L.glass.getWorldPosition(V3()); await __fireAt(p); await __go(10); return __check('lantern', L.broken && !GAL.lanterns.includes(L.glass.material) && (!L.light || L.light.intensity === 0), { broken: L.broken }); })()""")
-E("""(async () => { const B = WORLD.blds.find(b => b.name === 'SHERIFF'), p = roofWorld(B, B.w * 0.3, 1.7, B.d / 2 + 0.24); let tries = 0;
+E("""(async () => { const B = WORLD.blds.find(b => b.name === 'SHERIFF'), p = roofWorld(B, B.w * 0.3, 1.9, B.d / 2 + 0.24); let tries = 0; // (v58: the upper pane; the sashes' meeting rail runs across at 1.7)
   while (!TGT.cracks.used && tries < 4) { tries++; await __fireAt(p); await __go(10); } // (a gunman or a crow can step into the line: try again)
   return __check('window', TGT.cracks.used >= 1, { cracks: TGT.cracks.used, tries }); })()""")
 E("""(async () => { const [k, x, z, ry] = ENEMY_COVER.find(c => c[0] === 'barrels'), p = V3(x - Math.cos(ry) * 0.31, 0.5, z + Math.sin(ry) * 0.31); await __fireAt(p); await __go(30); return __check('barrel', TGT.spouts.length === 1, { spouts: TGT.spouts.length }); })()""")
