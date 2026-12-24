@@ -10,17 +10,18 @@ const _am1 = new THREE.Vector3(), _am2 = new THREE.Vector3();
 function buildAmmo() {
   const B = LAY.board, grp = new THREE.Group(), W = 0.27, D = 0.17, H = 0.085; // (the box: 27 x 17 cm, 8.5 deep)
   const wood = MAT.woodDark, add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; grp.add(m); return m; };
-  add(new THREE.BoxGeometry(W, 0.012, D), wood, 0, 0.006, 0); // the bottom
-  for (const s of [-1, 1]) { add(new THREE.BoxGeometry(W, H, 0.012), wood, 0, H / 2, s * (D / 2 - 0.006)); add(new THREE.BoxGeometry(0.012, H, D - 0.024), wood, s * (W / 2 - 0.006), H / 2, 0); }
-  const lid = add(new THREE.BoxGeometry(W, 0.01, D), wood, 0, H + 0.035, -D / 2 - 0.03); lid.rotation.x = -1.15; // (the lid, open, hanging back)
+  // (v58) a cartridge maker's box: half-inch pine, its corners finger-jointed, its lid on two strap hinges, the maker's name branded on the front
+  { const P = [], q = (w, h, d, x, y, z) => P.push(putAt(woodBox(w, h, d, wood), x, y, z)), t = 0.012, n = 5; q(W - t * 2, t, D - t * 2, 0, t / 2, 0);
+    for (const s of [-1, 1]) { q(W - t * 2, H, t, 0, H / 2, s * (D / 2 - t / 2)); q(t, H, D - t * 2, s * (W / 2 - t / 2), H / 2, 0); for (let i = 0; i < n; i++) for (const e of [-1, 1]) q(i % 2 ? t : t + 0.0006, H / n - 0.0006, i % 2 ? t + 0.0006 : t, e * (W / 2 - t / 2), H / n * (i + 0.5), s * (D / 2 - t / 2)); }
+    grp.add(joined(P, wood)); const lid = new THREE.Group(), L = [putAt(woodBox(W, 0.01, D, wood), 0, 0, D / 2), putAt(woodBox(W - 0.03, 0.009, 0.022, wood), 0, -0.009, 0.03), putAt(woodBox(W - 0.03, 0.009, 0.022, wood), 0, -0.009, D - 0.03)]; lid.add(joined(L, wood)); lid.position.set(0, H + 0.002, -D / 2 - 0.004); lid.rotation.x = -2.0; grp.add(lid);
+    const hg = []; for (const e of [-1, 1]) { const a = new THREE.BoxGeometry(0.018, 0.0016, 0.07), k = new THREE.CylinderGeometry(0.0035, 0.0035, 0.02, 8); a.translate(e * 0.08, 0.0062, 0.036); k.rotateZ(Math.PI / 2); k.translate(e * 0.08, 0.003, -0.001); hg.push(a, k); } lid.add(new THREE.Mesh(weldGeos(hg), MAT.iron));
+    const front = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.03, H - 0.016), new THREE.MeshStandardMaterial({ map: ammoBrand(), transparent: true, depthWrite: false, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); front.position.set(0, H / 2, D / 2 + 0.0008); front.receiveShadow = true; grp.add(front); }
   // the rounds: standing in rows bullet-down as they're packed, their brass bases and primers up; the brass carries the glimmer (AMMO.glow)
-  const brass = new THREE.MeshStandardMaterial({ color: 0xd2a446, metalness: 1, roughness: 0.24, emissive: 0xffd27a, emissiveIntensity: 0 }), primer = new THREE.MeshStandardMaterial({ color: 0x9a7a5a, metalness: 1, roughness: 0.35 });
-  brass.onBeforeCompile = q => { q.uniforms.ammoGlow = AMMO.glow; q.fragmentShader = q.fragmentShader.replace("#include <common>", "#include <common>\nuniform float ammoGlow;").replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance *= 0.0; totalEmissiveRadiance += vec3(1.0, 0.82, 0.48) * ammoGlow;"); };
-  brass.customProgramCacheKey = () => "ammoBrass";
-  const caseG = new THREE.CylinderGeometry(0.0078, 0.0078, 0.052, 8), noseG = new THREE.CylinderGeometry(0.0028, 0.0028, 0.002, 8), rows = 5, cols = 9;
-  const cases = new THREE.InstancedMesh(caseG, brass, rows * cols), noses = new THREE.InstancedMesh(noseG, primer, rows * cols), m4 = new THREE.Matrix4();
+  const brass = wornMetal("brass", { s: 0.55, rough: 0.26, key: "ammoBrass", hook: q => { q.uniforms.ammoGlow = AMMO.glow; q.fragmentShader = q.fragmentShader.replace("#include <common>", "#include <common>\nuniform float ammoGlow;").replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.82, 0.48) * ammoGlow;"); } });
+  const primer = wornMetal("nickel", { s: 0.5, base: [0.42, 0.2, 0.1], rough: 0.3 }), caseG = cartridgeGeo(), noseG = new THREE.LatheGeometry([[0.0031, 0], [0.0029, 0.0004], [0, 0.0006]].map(p => new THREE.Vector2(p[0], p[1])), 10), rows = 5, cols = 9;
+  const cases = new THREE.InstancedMesh(caseG, brass, rows * cols), noses = new THREE.InstancedMesh(noseG, primer, rows * cols), m4 = new THREE.Matrix4(), mr = new THREE.Matrix4(), rr = rng(6);
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const i = r * cols + c, x = -W / 2 + 0.024 + c * (W - 0.048) / (cols - 1), z = -D / 2 + 0.026 + r * (D - 0.052) / (rows - 1);
-    m4.makeTranslation(x, 0.012 + 0.026, z); cases.setMatrixAt(i, m4); m4.makeTranslation(x, 0.012 + 0.0525, z); noses.setMatrixAt(i, m4); }
+    m4.makeTranslation(x, 0.0645 - rr() * 0.0014, z).multiply(mr.makeRotationFromEuler(new THREE.Euler((rr() - 0.5) * 0.07, rr() * 6, (rr() - 0.5) * 0.07))); cases.setMatrixAt(i, m4); noses.setMatrixAt(i, m4); }
   cases.castShadow = noses.castShadow = true; grp.add(cases, noses);
   // leaning back against the front of the board's left leg, on the ground in front of it, toward the covers
   const bg = BOARD.group; bg.updateMatrixWorld(true); const lx = -(B.w / 2 - 0.25) + 0.02, at = bg.localToWorld(V3(lx, 0, 0.13));
@@ -33,6 +34,8 @@ function buildAmmo() {
   AMMO.sparks = Array.from({ length: 4 }, () => ({ s: spr(1.4), t: 1, life: 0.4, wait: Math.random() * 0.8, x: 0, z: 0 }));
   AMMO.burst = Array.from({ length: 10 }, () => ({ s: spr(1.5), t: 1, v: new THREE.Vector3() }));
 }
+function ammoBrand() { const c = document.createElement("canvas"); c.width = 512; c.height = 152; const g = c.getContext("2d"), r = rng(9); g.fillStyle = "rgba(22,12,6,.86)"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = '700 30px "Zilla Slab",Georgia,serif'; g.fillText("GULCH CARTRIDGE CO.", 256, 32, 480); g.font = '64px "Sancreek","Rye",Georgia,serif'; g.fillText(".45 COLT", 256, 84, 420); g.font = '700 22px "Zilla Slab",Georgia,serif'; g.fillText("45 CENTRAL FIRE", 256, 130, 400);
+  g.globalCompositeOperation = "destination-out"; for (let i = 0; i < 700; i++) { g.globalAlpha = r() * 0.8; g.fillRect(r() * 512, r() * 152, 3 + r() * 26, 0.7 + r() * 1.6); } return canvasTex(c); }
 // in the town shootout, while it's still there and the fight's on (or they're closing in on an empty gun)
 function ammoLive() { const S = SIEGE; return !!AMMO.box && !AMMO.taken && S.on && (S.phase === "fight" || S.phase === "doomed" || S.phase === "cleared") && !S.run; }
 function ammoTap(e) {

@@ -8,47 +8,19 @@
 const CROWS = { list: [], perches: [], people: [], peopleT: 0 };
 const _cw1 = new THREE.Vector3(), _cw2 = new THREE.Vector3(), _cw3 = new THREE.Vector3(), _cwq = new THREE.Quaternion(), _cwq2 = new THREE.Quaternion(), _cwm = new THREE.Matrix4(), _cwe = new THREE.Euler();
 
-// ---- the bird: a lathed body with its tail and legs, a head with the beak and eyes, two wings. All one dark, glossy material ----
-function crowGeos() {
-  const parts = [], colour = (g, hex) => { const c = new THREE.Color(hex).convertSRGBToLinear(), n = g.attributes.position.count, a = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute("color", new THREE.BufferAttribute(a, 3));
-    for (const k of Object.keys(g.attributes)) if (!["position", "normal", "color"].includes(k)) g.deleteAttribute(k); return g.index ? g.toNonIndexed() : g; };
-  // body: a teardrop along z, chest forward, narrowing to the root of the tail (the pivot it's turned about is the hip)
-  const prof = [[0, -0.15], [0.017, -0.14], [0.04, -0.095], [0.056, -0.035], [0.061, 0.015], [0.055, 0.06], [0.042, 0.095], [0.024, 0.122], [0, 0.132]].map(([r, h]) => new THREE.Vector2(r, h));
-  const body = new THREE.LatheGeometry(prof, 12); body.rotateX(Math.PI / 2); body.scale(0.9, 1, 1); body.translate(0, 0.036, 0.005); parts.push(colour(body, 0x1c1c24));
-  const tailS = new THREE.Shape([[-0.028, 0], [0.028, 0], [0.05, 0.15], [0.02, 0.162], [0, 0.158], [-0.02, 0.162], [-0.05, 0.15]].map(([x, z]) => new THREE.Vector2(x, z)));
-  const tail = new THREE.ExtrudeGeometry(tailS, { depth: 0.007, bevelEnabled: false }); tail.rotateX(Math.PI / 2); tail.rotateY(Math.PI); tail.rotateX(-0.22); tail.translate(0, 0.031, -0.125); parts.push(colour(tail, 0x18181e));
-  for (const e of [-1, 1]) { const leg = new THREE.CylinderGeometry(0.0042, 0.0038, 0.066, 5); leg.translate(e * 0.022, -0.026, 0.005); parts.push(colour(leg, 0x26262a));
-    for (const [a, l] of [[-0.35, 0.034], [0, 0.038], [0.35, 0.034], [Math.PI, 0.026]]) { const t = new THREE.BoxGeometry(0.0055, 0.004, l); t.translate(0, 0, l / 2); t.rotateY(a); t.translate(e * 0.022, -0.058, 0.005); parts.push(colour(t, 0x26262a)); } }
-  const bodyG = mergeGeos(parts.map(geo => ({ geo }))); // (each part keeps its own smooth normals)
-  // head: round, a heavy beak pointing a little down, small bright eyes
-  const hp = [], head = new THREE.SphereGeometry(0.044, 12, 9); head.scale(0.86, 0.88, 1.22); head.translate(0, 0.006, 0.022); hp.push(colour(head, 0x1c1c24));
-  const beak = new THREE.ConeGeometry(0.017, 0.07, 8); beak.rotateX(Math.PI / 2); beak.scale(0.78, 1.05, 1); beak.rotateX(0.14); beak.translate(0, -0.004, 0.09); hp.push(colour(beak, 0x2a2a2e));
-  for (const e of [-1, 1]) { const eye = new THREE.SphereGeometry(0.0072, 6, 5); eye.translate(e * 0.031, 0.014, 0.038); hp.push(colour(eye, 0x020202)); }
-  const headG = mergeGeos(hp.map(geo => ({ geo })));
-  // a wing (the left one: span along +x, leading edge +z), the primaries spread like fingers at the tip
-  const outline = [[0, 0.045], [0.12, 0.06], [0.22, 0.055], [0.33, 0.03], [0.41, -0.01], [0.445, -0.045], [0.405, -0.06], [0.43, -0.085], [0.385, -0.095], [0.4, -0.12],
-    [0.35, -0.125], [0.36, -0.15], [0.31, -0.145], [0.22, -0.14], [0.12, -0.135], [0.04, -0.12], [0, -0.09]];
-  const wingG = new THREE.ShapeGeometry(new THREE.Shape(outline.map(([x, z]) => new THREE.Vector2(x, -z)))); wingG.rotateX(-Math.PI / 2); wingG.computeVertexNormals();
-  return { bodyG, headG, wingG };
-}
-function crowMats() {
-  return { body: new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.46, metalness: 0.0, envMapIntensity: 0.9 }),
-    wing: new THREE.MeshStandardMaterial({ color: new THREE.Color(0x1a1a22).convertSRGBToLinear(), roughness: 0.5, metalness: 0.0, side: THREE.DoubleSide, envMapIntensity: 0.9 }) };
-}
 // the wing's pose: folded along the flank (span back, leading edge up) or spread (span out, tipped up by the flap angle)
 const CROW_FOLD = new THREE.Quaternion();
-(() => { const X = V3(0.1, 0.06, -1).normalize(), Z0 = V3(0.12, 1, 0.06), Z = Z0.sub(X.clone().multiplyScalar(Z0.dot(X))).normalize(), Y = new THREE.Vector3().crossVectors(Z, X);
+(() => { const X = V3(0.0, 0.0, -1).normalize(), Z0 = V3(0.12, 1, 0.06), Z = Z0.sub(X.clone().multiplyScalar(Z0.dot(X))).normalize(), Y = new THREE.Vector3().crossVectors(Z, X);
   CROW_FOLD.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z)); })();
 function crowSpreadQ(a, out) { const c = Math.cos(a), s = Math.sin(a); return out.setFromRotationMatrix(_cwm.makeBasis(_cw1.set(c, s, 0), _cw2.set(-s, c, 0), _cw3.set(0, 0, 1))); }
 
 function makeCrow(G, M, i) {
   const root = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group(), s = 1.15 + Math.random() * 0.17;
   root.scale.setScalar(s); root.add(body); body.position.y = 0.062;
-  const bm = new THREE.Mesh(G.bodyG, M.body); bm.castShadow = true; body.add(bm);
-  head.position.set(0, 0.084, 0.112); body.add(head); const hm = new THREE.Mesh(G.headG, M.body); head.add(hm);
+  const bm = new THREE.Mesh(G.bodyG, M.body); bm.castShadow = true; body.add(bm); const tl = new THREE.Mesh(G.tailG, M.wing); tl.castShadow = true; body.add(tl); // (v58: 10a)
+  head.position.set(0, 0.084, 0.112); body.add(head); const hm = new THREE.Mesh(G.headG, M.body); head.add(hm, new THREE.Mesh(G.eyeG, M.eye));
   const wings = [1, -1].map(e => { const side = new THREE.Group(), p = new THREE.Group(); side.scale.x = e; body.add(side); p.position.set(0.04, 0.069, 0.045); side.add(p); // (the bird's left is +x; its right wing is the left one mirrored outside the pivot)
-    const m = new THREE.Mesh(G.wingG, M.wing); m.castShadow = true; p.add(m); return p; });
+    const m = new THREE.Mesh(G.wingG, M.wing); m.morphTargetInfluences = [1]; m.castShadow = true; p.add(m); return p; });
   root.traverse(o => { if (o.isMesh) { o.receiveShadow = true; o.userData.crow = i; o.userData.dyn = true; } }); root.visible = false; R.scene.add(root); // (dyn: not scenery a shot stops at, 12d sceneryRay; crowRay finds them)
   return { i, root, body, head, wings, s, voice: Sound.crowVoice(), state: "away", t: 3 + i * 4 + Math.random() * 6, pos: new THREE.Vector3(), yaw: 0, yawT: 0,
     perch: null, u: 0, hop: null, act: null, idle: 1, cawT: 10 + Math.random() * 40, since: 0, scareT: 0,
@@ -261,7 +233,7 @@ function crowPose(c, dt) {
   if (c.state === "fly") c.flapPh += dt * TAU * (c.flapRate || 4.6);
   const amp = c.state === "fly" ? (c.flapAmp ?? 1) : 0, flap = 0.18 + amp * 0.78 * Math.sin(c.flapPh);
   c.wings.forEach((w, j) => { let s = c.spread; if (c.state === "dead" && c.rest) s = j ? c.wingR : c.wingL; else if (c.stretch && (c.stretch > 0) === (j > 0)) s = Math.max(s, Math.abs(c.stretch) * 0.85);
-    crowSpreadQ(c.state === "dead" && c.rest ? -0.3 - (j ? c.wingR : c.wingL) * 0.15 : flap - (c.state === "dead" ? 0.4 : 0), _cwq2); /* (lying dead, the wings droop to the ground) */ w.quaternion.copy(CROW_FOLD).slerp(_cwq2, clamp(s, 0, 1)); w.children[0].scale.set(lerp(0.6, 1, s), 1, lerp(0.75, 1, s)); w.children[0].castShadow = s > 0.3; }); // (a folded wing's shadow is in the body's)
+    crowSpreadQ(c.state === "dead" && c.rest ? -0.3 - (j ? c.wingR : c.wingL) * 0.15 : flap - (c.state === "dead" ? 0.4 : 0), _cwq2); /* (lying dead, the wings droop to the ground) */ w.quaternion.copy(CROW_FOLD).slerp(_cwq2, clamp(s, 0, 1)); w.children[0].morphTargetInfluences[0] = 1 - clamp(s, 0, 1); w.children[0].castShadow = s > 0.3; }); // (a folded wing's shadow is in the body's)
 }
 function updateCrows(dt) {
   if (!CROWS.list.length) return;

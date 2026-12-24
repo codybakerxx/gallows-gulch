@@ -26,13 +26,6 @@ function crackTex() { // a bullet through a window: the hole, cracks running out
   const gr = g.createRadialGradient(C, C, 2, C, C, 14); gr.addColorStop(0, "rgba(10,8,6,1)"); gr.addColorStop(0.55, "rgba(30,26,22,0.9)"); gr.addColorStop(1, "rgba(240,240,235,0.25)"); g.fillStyle = gr; g.beginPath(); g.arc(C, C, 14, 0, TAU); g.fill();
   return canvasTex(c);
 }
-function canTex() { // an old tin can's paper label, sun-faded
-  const c = document.createElement("canvas"); c.width = 256; c.height = 96; const g = c.getContext("2d");
-  g.fillStyle = "#b9442c"; g.fillRect(0, 0, 256, 96); g.fillStyle = "#e6d3a8"; g.fillRect(0, 22, 256, 52); g.fillStyle = "#3a2a1a"; g.font = '700 30px "Zilla Slab",Georgia,serif'; g.textAlign = "center";
-  g.fillText("PEACHES", 64, 58); g.fillText("PEACHES", 192, 58); g.fillStyle = "#c08a2a"; for (const x of [0, 128]) { g.beginPath(); g.arc(x + 118, 48, 9, 0, TAU); g.fill(); }
-  for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(${90 + Math.random() * 60},${60 + Math.random() * 40},30,${Math.random() * 0.18})`; g.fillRect(Math.random() * 256, Math.random() * 96, 2 + Math.random() * 10, 1 + Math.random() * 4); }
-  return canvasTex(c);
-}
 
 // ---- debris: glass, splinters, straw, dirt and twigs, flying, bouncing and lying where they land (instanced, one draw each) ----
 function debrisKind(name, geo, mat, n, o = {}) {
@@ -96,18 +89,17 @@ function decal(D, at, n, scale) {
 }
 
 // ---- the bottles and cans ----
-function bottleGeo() { const prof = [[0, 0], [0.034, 0], [0.036, 0.01], [0.036, 0.15], [0.03, 0.175], [0.012, 0.2], [0.011, 0.245], [0.014, 0.25], [0.0, 0.25]].map(([a, b]) => new THREE.Vector2(a, b)); return new THREE.LatheGeometry(prof, 14); }
-function brokenGeo() { const g = new THREE.CylinderGeometry(0.036, 0.036, 0.07, 14, 1, false), p = g.attributes.position, r = rng(9);
-  for (let i = 0; i < p.count; i++) if (p.getY(i) > 0.03) p.setY(i, 0.035 - r() * 0.05 * (0.4 + 0.6 * Math.abs(Math.sin(i * 1.7)))); g.translate(0, 0.035, 0); g.computeVertexNormals(); return g; }
+function splinterGeo() { const g = new THREE.BoxGeometry(0.12, 0.009, 0.018, 5, 1, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i) / 0.12 + 0.5, k = Math.pow(Math.sin(clamp(0.12 + u * 0.86, 0, 1) * Math.PI), 0.7), e = p.getZ(i) > 0 ? 1 : -1; p.setZ(i, p.getZ(i) * k + 0.004 * Math.sin(u * 7 + e)); p.setY(i, p.getY(i) * k + 0.003 * Math.sin(u * 5)); } g.computeVertexNormals(); return g; }
+function clodGeo() { const g = new THREE.IcosahedronGeometry(0.02, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + 0.5 * tfbm(x * 60 + 3, y * 60 + z * 47, 2); p.setXYZ(i, x * k, y * k * 0.8, z * k); } return softNormals(g, 35); }
 function buildTargets() {
   const S = SIEGE, grp = TGT.grp = new THREE.Group(); grp.visible = false; R.scene.add(grp);
-  const bg = bottleGeo(), brk = brokenGeo(), cg = new THREE.CylinderGeometry(0.034, 0.034, 0.11, 16), tin = new THREE.MeshStandardMaterial({ color: 0x9a9690, metalness: 0.85, roughness: 0.38 });
-  const label = new THREE.MeshStandardMaterial({ map: canTex(), metalness: 0.25, roughness: 0.6 }), cols = [0x2f5a1e, 0x6a3810, 0x8fa8a0, 0x2a4a3a];
+  const bg = bottleShape(), brk = brokenShape(), cg = canShape(), tin = wornMetal("tin", { s: 2 }); // (v58: 05d)
+  const label = new THREE.MeshStandardMaterial({ map: canLabel(), roughness: 0.78 }), cols = [0x2f5a1e, 0x6a3810, 0x8fa8a0, 0x2a4a3a];
   const add = (kind, x, y, z, ci = 0) => { let mesh, base = null;
     const hot = {}; // (v56: a bottle's glass can glow hot under the laser and melt, as the range's do: 12u rangeHot)
-    if (kind === "bottle") { const m = rangeHot(new THREE.MeshStandardMaterial({ color: cols[ci % cols.length], roughness: 0.06, metalness: 0, transparent: true, opacity: 0.86, envMapIntensity: 1.8 }), hot);
+    if (kind === "bottle") { const m = rangeHot(bottleGlass(cols[ci % cols.length], ci), hot);
       mesh = new THREE.Mesh(bg, m); base = new THREE.Mesh(brk, m); base.visible = false; base.position.set(x, y, z); base.castShadow = true; base.userData.dyn = true; grp.add(base); }
-    else mesh = new THREE.Mesh(cg, [label, tin, tin]);
+    else mesh = new THREE.Mesh(cg, [label, tin]);
     mesh.position.set(x, y + (kind === "can" ? 0.055 : 0), z); mesh.rotation.y = Math.random() * TAU; mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.dyn = true; grp.add(mesh);
     TGT.items.push({ kind, mesh, base, U: hot.U || null, heat: 0, lasedT: -9, melt: 0, cool: 0, col: new THREE.Color(cols[ci % cols.length]), home: mesh.position.clone(), q0: mesh.quaternion.clone(), state: "stand", v: new THREE.Vector3(), w: new THREE.Vector3(), restT: 0 }); };
   // on the cover set out for the townsfolk (12d ENEMY_COVER): the top crate, the two barrels, the ends of the trough
@@ -122,9 +114,9 @@ function buildTargets() {
   // debris, sparks, water, holes and cracks
   const tri = new THREE.BufferGeometry(); tri.setAttribute("position", new THREE.BufferAttribute(new Float32Array([-0.5, 0, -0.3, 0.5, 0, -0.45, 0.05, 0, 0.6]), 3)); tri.computeVertexNormals();
   debrisKind("glass", tri, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.05, metalness: 0.2, side: THREE.DoubleSide, transparent: true, opacity: 0.85, envMapIntensity: 2 }), 160, { colors: [new THREE.Color(0xa8c0b8)], bounce: 0.25, flatX: false });
-  debrisKind("splinter", new THREE.BoxGeometry(0.12, 0.012, 0.022), MAT.wood, 80, { bounce: 0.3, flatX: false });
-  debrisKind("straw", new THREE.BoxGeometry(0.16, 0.004, 0.006), new THREE.MeshStandardMaterial({ color: 0xd8bc78, roughness: 1 }), 120, { bounce: 0, drag: 2.5, flutter: 1.4, flatX: false });
-  debrisKind("clod", new THREE.IcosahedronGeometry(0.02, 0), new THREE.MeshStandardMaterial({ color: 0x7a5a3c, roughness: 1 }), 60, { bounce: 0.2, flat: false });
+  debrisKind("splinter", splinterGeo(), MAT.wood, 80, { bounce: 0.3, flatX: false });
+  debrisKind("straw", new THREE.BoxGeometry(0.16, 0.0022, 0.0034, 3, 1, 1), new THREE.MeshStandardMaterial({ color: toLin(0xcfb078), roughness: 0.9 }), 120, { bounce: 0, drag: 2.5, flutter: 1.4, flatX: false });
+  debrisKind("clod", clodGeo(), new THREE.MeshStandardMaterial({ color: toLin(0x8a6a4a), roughness: 1 }), 60, { bounce: 0.2, flat: false });
   TGT.sparks = pointPool(160, 0.05, 0xffb050, true); TGT.water = pointPool(900, 0.045, 0xeef4f6, false);
   TGT.holes = decalPool(48, holeTex(), false, 0.09); TGT.cracks = decalPool(14, crackTex(), true, 0.7); TGT.dirt = pointPool(240, 0.05, 0x9a7654, false);
 }

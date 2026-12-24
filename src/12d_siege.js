@@ -103,19 +103,10 @@ function revolver() { const g = new THREE.Group(), m = new THREE.Mesh(GUNLOW.geo
 function buildSiege() {
   // the sword: tip in the dirt, pommel resting on the street side of the front leg left of the trap. A broad, heavy blade that reads from
   // across the street; while it can be taken up a sheen runs up the steel and small sparks twinkle at its edges (swordShine)
-  const S = new THREE.Group(), steel = new THREE.MeshStandardMaterial({ color: 0xd8d8d8, metalness: 1, roughness: 0.18 }), shine = { pos: { value: -1 }, k: { value: 0 } };
-  steel.onBeforeCompile = q => { q.uniforms.sheenPos = shine.pos; q.uniforms.sheenK = shine.k; // (a band of light at height sheenPos along the blade, plus a faint gleam overall)
-    q.vertexShader = q.vertexShader.replace("#include <common>", "#include <common>\nvarying float vSY;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvSY = position.y;");
-    q.fragmentShader = q.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vSY; uniform float sheenPos, sheenK;")
-      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n{ float b = exp(-pow((vSY - sheenPos) / 0.05, 2.0)); totalEmissiveRadiance += vec3(1.0, 0.94, 0.8) * (b * 3.2 + 0.16) * sheenK; }"); };
-  steel.customProgramCacheKey = () => "swordSheen";
-  const sh = new THREE.Shape([[-0.027, 0], [0.027, 0], [0.024, 0.6], [0, 0.78], [-0.024, 0.6]].map(p => new THREE.Vector2(p[0], p[1])));
-  const bg = new THREE.ExtrudeGeometry(sh, { depth: 0.006, bevelEnabled: true, bevelThickness: 0.0025, bevelSize: 0.005, bevelSegments: 1 }); bg.translate(0, 0, -0.003);
-  const blade = new THREE.Mesh(bg, steel); S.add(blade);
-  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.022, 0.032), MAT.brass); guard.position.y = -0.01; S.add(guard);
-  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.02, 0.13, 10), leatherMat(0x24160d, 0.8)); grip.position.y = -0.085; S.add(grip);
-  const pom = new THREE.Mesh(new THREE.SphereGeometry(0.026, 12, 8), MAT.brass); pom.position.y = -0.162; S.add(pom);
-  S.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  const shine = { pos: { value: -1 }, k: { value: 0 } }, steel = wornMetal("steel", { rough: 0.2, amt: 0.35, key: "sword", hook: q => { q.uniforms.sheenPos = shine.pos; q.uniforms.sheenK = shine.k; // (a band of light at height sheenPos along the blade, plus a faint gleam overall)
+    q.fragmentShader = q.fragmentShader.replace("#include <common>", "#include <common>\nuniform float sheenPos, sheenK;")
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n{ float b = exp(-pow((vGnP.y - sheenPos) / 0.05, 2.0)); totalEmissiveRadiance += vec3(1.0, 0.94, 0.8) * (b * 3.2 + 0.1) * sheenK; }"); } });
+  const S = swordParts(steel); // (v58: 05d)
   const th = 0.16, D = V3(0, -Math.cos(th), Math.sin(th)), tip = V3(-4.12, 0.012, -3.84), G = tip.clone().addScaledVector(D, -0.78);
   S.position.copy(G); S.quaternion.setFromUnitVectors(V3(0, 1, 0), D); R.scene.add(S);
   const glint = new THREE.Sprite(new THREE.SpriteMaterial({ fog: false, map: starTex(), color: new THREE.Color(1.35, 1.3, 1.15), blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, transparent: true, opacity: 0 }));
@@ -129,7 +120,7 @@ function buildSiege() {
     const add0 = R.scene.add.bind(R.scene); R.scene.add = o => grp.add(o);
     try {
       if (C.kind === "barrels") { for (const s of [-0.33, 0.33]) barrel(cx + side.x * s, cz + side.z * s, 1.08); }
-      else if (C.kind === "crates") { for (const [s, h, y, r] of [[-0.42, 0.8, 0.4, 0.06], [0.42, 0.8, 0.4, -0.04], [0.2, 0.5, 1.05, 0.5]]) { const b = woodBox(h, h, h, MAT.woodDark); b.position.set(cx + side.x * s, y, cz + side.z * s); b.rotation.y = Math.atan2(away.x, away.z) + r; grp.add(b); } }
+      else if (C.kind === "crates") { for (const [s, h, y, r] of [[-0.42, 0.8, 0.4, 0.06], [0.42, 0.8, 0.4, -0.04], [0.2, 0.5, 1.05, 0.5]]) { const b = crateBox(h, h, h, MAT.woodDark); b.position.set(cx + side.x * s, y, cz + side.z * s); b.rotation.y = Math.atan2(away.x, away.z) + r; grp.add(b); } }
       else { for (const [s, y] of [[-0.3, 0.27], [0.32, 0.27], [0.0, 0.77]]) { const b = woodBox(1.0, 0.5, 0.55, MAT.hay); b.position.set(cx + side.x * s, y, cz + side.z * s); b.rotation.y = Math.atan2(side.x, side.z) + (Math.random() - 0.5) * 0.15; grp.add(b); } }
     } finally { R.scene.add = add0; }
     grp.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.userData.cover = i; } }); grp.visible = false; R.scene.add(grp); // (set out only for the fight)
@@ -154,11 +145,9 @@ function buildEnemyCover(list) {
   const grp = S.props = new THREE.Group(); grp.visible = !!S.on; R.scene.add(grp);
   const add0 = R.scene.add.bind(R.scene); R.scene.add = o => grp.add(o);
   try { for (const [kind, x, z, ry] of list) { const sx = Math.cos(ry), sz = -Math.sin(ry); // (its own left-right)
-    if (kind === "trough") { const tg = brkTag(new THREE.Group(), "trough", { hp: 6 }), t = woodBox(1.8, 0.6, 0.56, MAT.woodDark); t.position.set(x, 0.3, z); t.rotation.y = ry; t.userData.trough = true; tg.add(t);
-      const w = new THREE.Mesh(new THREE.PlaneGeometry(1.64, 0.42), S.troughWater || (S.troughWater = new THREE.MeshStandardMaterial({ color: 0x1a2226, roughness: 0.05, metalness: 0.1 })));
-      w.rotation.set(-Math.PI / 2, 0, ry); w.position.set(x, 0.605, z); w.userData.trough = true; tg.add(w); R.scene.add(tg); } // (the water just over the box's top, so it shows)
+    if (kind === "trough") { const tg = brkTag(new THREE.Group(), "trough", { hp: 6 }), t = troughMesh(1.8, 0.585, 0.56); t.position.set(x, 0, z); t.rotation.y = ry; t.traverse(q => { q.userData.trough = true; }); tg.add(t); R.scene.add(tg); } // (v58: real planks and iron straps, the water a hand below the rim)
     else if (kind === "crates") { for (const [o, h, y, r] of [[-0.37, 0.72, 0.36, 0.05], [0.38, 0.72, 0.36, -0.08], [-0.3, 0.5, 0.97, 0.35]]) {
-      const b = brkTag(woodBox(h, h, h, MAT.woodDark), "crate", { hp: h > 0.6 ? 4 : 3 }); b.position.set(x + sx * o, y, z + sz * o); b.rotation.y = ry + r; R.scene.add(b); } }
+      const b = brkTag(crateBox(h, h, h, MAT.woodDark), "crate", { hp: h > 0.6 ? 4 : 3 }); b.position.set(x + sx * o, y, z + sz * o); b.rotation.y = ry + r; R.scene.add(b); } }
     else for (const o of [-0.31, 0.31]) brkTag(barrel(x + sx * o, z + sz * o, 1.04), "barrel"); } }
   finally { R.scene.add = add0; }
   grp.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });

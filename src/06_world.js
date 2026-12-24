@@ -236,7 +236,7 @@ function buildCacti() {
     im.castShadow = true; im.receiveShadow = true; R.scene.add(im); });
 }
 // brush, creosote, bunchgrass, grass gone to seed and dead weeds, each a clump of cut stems (05b), growing the way they do: thick in places, bare in others
-const PLANTS = { mat: null, soft: null, geo: {} };
+const PLANTS = { mat: null, soft: null, geo: {}, fields: [] };
 function plantKit() {
   if (PLANTS.mat) return PLANTS; const k = RICH() ? 1 : 0.6, n = x => Math.max(3, Math.round(x * k)); PLANTS.mat = plantMat(0.3); PLANTS.soft = plantMat(0.75); PLANTS.soft.color.setRGB(0.74, 0.75, 0.98);
   Object.assign(PLANTS.geo, { sageA: plantGeo(1, [[0, n(10), 0.6, 0.62, 0.05, 1.2, 0.1], [1, n(6), 0.5, 0.5, 0.3, 1.35, 0.12]]), sageB: plantGeo(2, [[1, n(10), 0.62, 0.66, 0.05, 1.15, 0.1], [0, n(5), 0.5, 0.52, 0.4, 1.35, 0.12], [3, 2, 0.5, 0.6, 0.2, 0.7, 0.05]]), creosote: plantGeo(3, [[2, n(10), 0.85, 1.35, 0.05, 0.8, 0.14], [3, n(4), 0.7, 1.0, 0.1, 0.9, 0.06]]), brush: plantGeo(4, [[3, n(10), 0.62, 0.62, 0.1, 1.2, 0.08], [7, 2, 0.4, 0.5, 0, 0.6, 0.05]]),

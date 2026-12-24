@@ -213,8 +213,10 @@ function plantMat(sway, color = 0xffffff) {
 function plantField(geo, mat, pts, size, shadow) {
   const im = new THREE.InstancedMesh(geo, mat, Math.max(1, pts.length)), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), c = new THREE.Color(); im.count = pts.length;
   pts.forEach((p, i) => { const s = size * (0.62 + p.s * 0.76), t = 0.82 + 0.36 * ((p.r * 7.3) % 1), w = 0.94 + 0.12 * ((p.s * 5.1) % 1); m4.compose(V3(p.x, (p.y ?? groundVis(p.x, p.z)) - 0.025 * s, p.z), q.setFromEuler(e.set(0, p.r * TAU, 0)), sc.set(s * (0.9 + 0.25 * ((p.r * 3.7) % 1)), s, s)); im.setMatrixAt(i, m4); im.setColorAt(i, c.setRGB(t * w, t, t * (2 - w) * 0.98)); });
-  im.receiveShadow = true; if (shadow) { im.castShadow = true; im.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: TEX.plants, alphaTest: 0.42, side: THREE.DoubleSide }); } R.scene.add(im); return im;
+  im.receiveShadow = true; if (shadow) { im.castShadow = true; im.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: TEX.plants, alphaTest: 0.42, side: THREE.DoubleSide }); } R.scene.add(im); PLANTS.fields.push(im); return im;
 }
+// pull up what grows where inside(x, z) says (a cleared patch)
+function clearPlants(inside) { const m4 = new THREE.Matrix4(), O = new THREE.Matrix4().makeScale(0, 0, 0); for (const im of PLANTS.fields) { let hit = false; for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, m4); const e = m4.elements; if (inside(e[12], e[14])) { O.setPosition(e[12], -50, e[14]); im.setMatrixAt(i, O); hit = true; } } if (hit) im.instanceMatrix.needsUpdate = true; } }
 
 // ---- a saguaro: a column of deep pleats swept along its trunk and arms, waxy green on the ridges, shadowed in the folds, corky at the foot ----
 function barrelCactusGeo(seed) { return saguaroGeo(seed, true); } // (a barrel cactus: one short fat column, its crown hollowed)

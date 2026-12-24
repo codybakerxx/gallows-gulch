@@ -15,27 +15,29 @@ const CANYON_GLSL = `
   bool inCanyon(vec3 w, mat4 inv, vec2 size) { vec3 cl = (inv * vec4(w, 1.0)).xyz; float lx = cl.x * size.x, lz = cl.z * size.y; return abs(cl.x) < 1.0 && lz > canyonRimN(lx) && lz < size.y + canyonRimF(lx); }`;
 WORLD.canyonU.size = { value: new THREE.Vector2(1, 1) };
 
-// rock up close: the strata in the vertex colours; a triplanar stone normal and grain on top, so a cliff a few metres away isn't smooth paint
+// rock up close (v58): the strata in the vertex colours, over a photograph of real sandstone at two scales, laid from three sides; rubble and
+// grit where it isn't steep enough to stay bare; dark varnish run down the cliffs below the ledges the water comes over
 function canyonMat() {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.93, side: THREE.DoubleSide }), st = stoneTex();
-  m.onBeforeCompile = sh => { sh.uniforms.rockN = { value: st.normalMap }; sh.uniforms.rockC = { value: st.map };
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, side: THREE.DoubleSide, envMapIntensity: 0.8 }), T = { rockN: PH.cliff.normalMap, rockC: PH.cliff.map, gritN: PH.scrub.normalMap, gritC: PH.scrub.map };
+  m.onBeforeCompile = sh => { for (const k in T) sh.uniforms[k] = { value: T[k] };
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vCP; varying vec3 vCN;")
       .replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvCP = (modelMatrix * vec4(transformed, 1.0)).xyz; vCN = normalize(mat3(modelMatrix) * objectNormal);");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vCP; varying vec3 vCN; uniform sampler2D rockN, rockC;")
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
+        varying vec3 vCP; varying vec3 vCN; uniform sampler2D rockN, rockC, gritN, gritC; vec3 cbw; float cGrit;
+        vec3 tri3(sampler2D t, float s, float o) { return texture2D(t, vCP.zy * s + o).rgb * cbw.x + texture2D(t, vCP.xz * s + o).rgb * cbw.y + texture2D(t, vCP.xy * s + o).rgb * cbw.z; }
+        vec3 triN(sampler2D t, float s, float o) { vec3 a = texture2D(t, vCP.zy * s + o).xyz * 2.0 - 1.0, b = texture2D(t, vCP.xz * s + o).xyz * 2.0 - 1.0, c = texture2D(t, vCP.xy * s + o).xyz * 2.0 - 1.0;
+          return vec3(0.0, a.y, a.x) * cbw.x + vec3(b.x, 0.0, b.y) * cbw.y + vec3(c.x, c.y, 0.0) * cbw.z; }`)
       .replace("#include <color_fragment>", `#include <color_fragment>
-        vec3 cbw = pow(abs(normalize(vCN)), vec3(4.0)); cbw /= cbw.x + cbw.y + cbw.z; const float CS = 0.38;
-        float cg = dot(texture2D(rockC, vCP.zy * CS).rgb * cbw.x + texture2D(rockC, vCP.xz * CS).rgb * cbw.y + texture2D(rockC, vCP.xy * CS).rgb * cbw.z, vec3(0.333));
-        float cg2 = dot(texture2D(rockC, vCP.zy * 0.031 + 0.3).rgb * cbw.x + texture2D(rockC, vCP.xz * 0.031 + 0.3).rgb * cbw.y + texture2D(rockC, vCP.xy * 0.031 + 0.3).rgb * cbw.z, vec3(0.333));
-        diffuseColor.rgb *= (0.55 + 0.9 * cg) * (0.75 + 0.5 * cg2);
-        float streak = smoothstep(0.55, 0.85, cg2) * smoothstep(0.6, 0.1, abs(normalize(vCN).y)); diffuseColor.rgb *= 1.0 - 0.35 * streak; // (desert varnish down the cliffs)`)
+        cbw = pow(abs(normalize(vCN)), vec3(5.0)); cbw /= cbw.x + cbw.y + cbw.z; cGrit = smoothstep(0.42, 0.68, abs(normalize(vCN).y) + 0.12 * (texture2D(gritC, vCP.xz * 0.021).g * 4.0 - 0.8));
+        { vec3 near = tri3(rockC, 0.21, 0.0) / vec3(0.32, 0.121, 0.057), far = tri3(rockC, 0.027, 0.3) / vec3(0.32, 0.121, 0.057), rk = mix(vec3(dot(near, vec3(0.4, 0.4, 0.2))), near, 0.35) * mix(vec3(dot(far, vec3(0.4, 0.4, 0.2))), far, 0.5);
+          vec3 gr = tri3(gritC, 0.17, 0.0) / vec3(0.278, 0.192, 0.105); vec2 dv = vec2((vCP.x + vCP.z) * 0.045, vCP.y * 0.0065); float run = texture2D(rockC, dv).g / 0.121 * 0.6 + texture2D(rockC, dv * vec2(3.1, 1.7) + 0.4).g / 0.121 * 0.4;
+          diffuseColor.rgb *= mix(clamp(rk, 0.35, 1.9), gr * vec3(1.02, 1.0, 0.94), cGrit); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.42, 0.36, 0.36), smoothstep(1.06, 1.45, run) * (1.0 - cGrit) * 0.75); }`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
-        { vec3 tX = texture2D(rockN, vCP.zy * CS).xyz * 2.0 - 1.0, tY = texture2D(rockN, vCP.xz * CS).xyz * 2.0 - 1.0, tZ = texture2D(rockN, vCP.xy * CS).xyz * 2.0 - 1.0;
-          vec3 pw = vec3(0.0, tX.y, tX.x) * cbw.x + vec3(tY.x, 0.0, tY.y) * cbw.y + vec3(tZ.x, tZ.y, 0.0) * cbw.z;
-          vec3 tX2 = texture2D(rockN, vCP.zy * 0.09 + 0.5).xyz * 2.0 - 1.0, tY2 = texture2D(rockN, vCP.xz * 0.09 + 0.5).xyz * 2.0 - 1.0, tZ2 = texture2D(rockN, vCP.xy * 0.09 + 0.5).xyz * 2.0 - 1.0;
-          pw += (vec3(0.0, tX2.y, tX2.x) * cbw.x + vec3(tY2.x, 0.0, tY2.y) * cbw.y + vec3(tZ2.x, tZ2.y, 0.0) * cbw.z) * 0.8; // (and a coarser grain under it)
-          normal = normalize(normal + (viewMatrix * vec4(pw * 1.1, 0.0)).xyz); }`); };
-  m.customProgramCacheKey = () => "gulchCanyon"; return m;
+        { vec3 pw = mix(triN(rockN, 0.21, 0.0) + triN(rockN, 0.052, 0.5) * 1.3, triN(gritN, 0.17, 0.0) * 0.9, cGrit); normal = normalize(normal + (viewMatrix * vec4(pw * 1.05, 0.0)).xyz); }`); };
+  m.customProgramCacheKey = () => "gulchCanyon2"; return m;
 }
+// the river at the bottom: brown-green and quick, its ripples sliding along it
+function riverMat() { const t = waterMat().normalMap.clone(); t.repeat.set(1, 1); t.needsUpdate = true; const m = new THREE.MeshStandardMaterial({ color: toLin(0x3b4334), roughness: 0.09, metalness: 0, envMapIntensity: 1.3, normalMap: t, normalScale: new THREE.Vector2(0.3, 0.3) }); m.userData.flow = t; return m; }
 // the strata, top to bottom (depth below the rim, m): colour, and how it varies
 const CANYON_BANDS = [[0, [0.9, 0.76, 0.58]], [18, [0.84, 0.62, 0.44]], [32, [0.78, 0.52, 0.36]], [36, [0.74, 0.34, 0.2]], [70, [0.62, 0.3, 0.21]], [87, [0.46, 0.34, 0.29]], [107, [0.55, 0.44, 0.34]]];
 function canyonColor(depth, lx, cliff, frac, out) {
@@ -46,14 +48,14 @@ function canyonColor(depth, lx, cliff, frac, out) {
 }
 // lay the canyon across the trail sEdge metres along it
 function placeCanyon(sEdge) {
-  const C = CHASE, K = CHASE_CFG.cliff, Q = CANYON, e = trailAt(sEdge, 0, {}), n = V3(e.nx, 0, e.nz), h = V3(e.hx, 0, e.hz), W = Q.W; let half = K.half;
+  const C = CHASE, K = CHASE_CFG.cliff, Q = CANYON; Q.step = RICH() ? 2.2 : 3; const e = trailAt(sEdge, 0, {}), n = V3(e.nx, 0, e.nz), h = V3(e.hx, 0, e.hz), W = Q.W; let half = K.half;
   for (const M of WORLD.mesas) { const dx = M.x - e.x, dz = M.z - e.z, lx = dx * n.x + dz * n.z, lz = dx * h.x + dz * h.z; if (Math.abs(lz - W / 2) < W / 2 + M.r + 20) half = Math.min(half, Math.max(70, Math.abs(lx) - M.r)); }
   half = Math.floor(half / Q.step) * Q.step;
   const P = (lx, lz, y, out = V3()) => out.set(e.x + n.x * lx + h.x * lz, y, e.z + n.z * lx + h.z * lz), top = (lx, lz) => { const q = P(lx, lz, 0); return groundVis(q.x, q.z); };
   let lo = Infinity; for (let lx = -half; lx <= half; lx += Q.step) lo = Math.min(lo, top(lx, canyonRim(lx, false)), top(lx, W + canyonRim(lx, true))); const floor = lo - Q.depth;
   // the profile, sampled: [depth fraction, setback, cliff?]
   const prof = []; { const tot = Q.prof.reduce((a, p) => a + p[0], 0); let d = 0, sb = 0; prof.push([0, 0, 1]);
-    for (const [drop, set, cliff] of Q.prof) { const ns = cliff ? 7 : 4; for (let i = 1; i <= ns; i++) { const u = i / ns; prof.push([(d + drop * u) / tot, sb + set * (cliff ? u : Ease.sine(u)), cliff]); } d += drop; sb += set; } Q.sbTot = sb; }
+    for (const [drop, set, cliff] of Q.prof) { const ns = RICH() ? (cliff ? 11 : 6) : cliff ? 7 : 4; for (let i = 1; i <= ns; i++) { const u = i / ns; prof.push([(d + drop * u) / tot, sb + set * (cliff ? u : Ease.sine(u)), cliff]); } d += drop; sb += set; } Q.sbTot = sb; }
   const pos = [], col = [], idx = [], cc = [0, 0, 0], rows = prof.length;
   const wall = (cols, place) => { const b = pos.length / 3; // cols: list of lx; place(lx, setback, y) → world point
     for (const lx of cols) { for (let j = 0; j < rows; j++) { const [fr, sb0, cliff] = prof[j], t0 = place.top(lx), y = lerp(t0, floor, fr), depth = (t0 - y);
@@ -74,10 +76,10 @@ function placeCanyon(sEdge) {
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
   if (!C.canyon) { C.canyon = new THREE.Mesh(g, canyonMat()); C.canyon.receiveShadow = true; C.canyon.castShadow = true; C.canyon.userData.dyn = true; C.canyon.frustumCulled = false; R.scene.add(C.canyon); }
   else { C.canyon.geometry.dispose(); C.canyon.geometry = g; } C.canyon.visible = true;
-  { const rp = [], ri = [], RW = 6.5; for (let i = 0; i < xs.length; i++) { const lx = xs[i], z0 = canyonRim(lx, false) + Q.sbTot, z1 = W + canyonRim(lx, true) - Q.sbTot, mid = lerp(z0, z1, 0.5 + 0.22 * Math.sin(lx * 0.013 + 1.1)), w = RW * (1 + 0.25 * Math.sin(lx * 0.05));
-      for (const s of [-1, 1]) { const q = P(lx, mid + s * w, floor + 0.15); rp.push(q.x, q.y, q.z); } if (i < xs.length - 1) { const a = i * 2; ri.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }
-    const rg = new THREE.BufferGeometry(); rg.setAttribute("position", new THREE.Float32BufferAttribute(rp, 3)); rg.setIndex(ri); rg.computeVertexNormals();
-    if (!C.river) { C.river = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ color: 0x1b3433, roughness: 0.12, metalness: 0.0, envMapIntensity: 1.2, normalMap: TEX.fabric.normalMap, normalScale: new THREE.Vector2(0.15, 0.15) })); C.river.userData.dyn = true; C.river.frustumCulled = false; R.scene.add(C.river); }
+  { const rp = [], ri = [], ruv = [], RW = 6.5; for (let i = 0; i < xs.length; i++) { const lx = xs[i], z0 = canyonRim(lx, false) + Q.sbTot, z1 = W + canyonRim(lx, true) - Q.sbTot, mid = lerp(z0, z1, 0.5 + 0.22 * Math.sin(lx * 0.013 + 1.1)), w = RW * (1 + 0.25 * Math.sin(lx * 0.05));
+      for (const s of [-1, 1]) { const q = P(lx, mid + s * w, floor + 0.15); rp.push(q.x, q.y, q.z); ruv.push((s * w + 8) / 7, lx / 7); } if (i < xs.length - 1) { const a = i * 2; ri.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }
+    const rg = new THREE.BufferGeometry(); rg.setAttribute("position", new THREE.Float32BufferAttribute(rp, 3)); rg.setAttribute("uv", new THREE.Float32BufferAttribute(ruv, 2)); rg.setIndex(ri); rg.computeVertexNormals();
+    if (!C.river) { C.river = new THREE.Mesh(rg, riverMat()); C.river.onBeforeRender = () => { C.river.material.userData.flow.offset.y = (performance.now() * 0.00022) % 1; }; C.river.userData.dyn = true; C.river.frustumCulled = false; R.scene.add(C.river); }
     else { C.river.geometry.dispose(); C.river.geometry = rg; } C.river.visible = true; }
   C.canyonAt = { p: V3(e.x, groundVis(e.x, e.z), e.z), n, h, floor, W, half };
   const M = new THREE.Matrix4().makeBasis(n.clone().multiplyScalar(half), V3(0, 1, 0), h.clone().multiplyScalar(W)).setPosition(e.x, 0, e.z); WORLD.canyonU.inv.value.copy(M).invert(); WORLD.canyonU.size.value.set(half, W); WORLD.canyonU.on.value = 1;

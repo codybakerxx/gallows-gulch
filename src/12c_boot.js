@@ -106,7 +106,7 @@ async function boot() {
   setProgress(0.05, "Loading fonts…");
   try { await Promise.race([Promise.all(['100px "Permanent Marker"', '60px "Sancreek"', '700 30px "Zilla Slab"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
   Sound.loadSong((window.GULCH_AUDIO || "audio/") + "soundtrack.mp3"); Sound.preloadVoices(Object.values(VOICE_LINES).map(v => v[0]));
-  const models = Promise.all(["Xbot.glb", "LeePerrySmith.glb", "Horse.glb", "Stork.glb"].map(f => (f === "Horse.glb" ? loadBin : loadGLB)(ASSETS + f)).concat(loadBin(ASSETS + "people.glb").then(readWear), loadBin(ASSETS + "heads.glb"), loadGLB(ASSETS + "RevolverLow.glb").then(prepGunLow)));
+  const models = Promise.all(["Xbot.glb", "LeePerrySmith.glb", "Horse.glb"].map(f => (f === "Horse.glb" ? loadBin : loadGLB)(ASSETS + f)).concat(loadBin(ASSETS + "people.glb").then(readWear), loadBin(ASSETS + "heads.glb"), loadGLB(ASSETS + "RevolverLow.glb").then(prepGunLow)));
   const tl = new THREE.TextureLoader(), skins = {}, skinT = Promise.all(["skin_w1.jpg", "skin_w2.jpg", "skin_w3.jpg", "skin_m1.jpg", "skin_m2.jpg", "skin_m3.jpg", "skin_m4.jpg", "skin_m5.jpg", "skin_hand.jpg", "hair_w.webp", "hair_m.webp", "horse_n.jpg", "horsehair.webp"].map(f => tl.loadAsync(ASSETS + f).then(t => { skins[f.split(".")[0]] = t; })));
   const texs = Promise.all(["Map-COL.jpg", "Infinite-Level_02_Tangent_SmoothUV.jpg", "skin-spec.jpg"].map(f => tl.loadAsync(ASSETS + f)));
   setProgress(0.12, "Weathering the lumber…"); await nextFrame();
@@ -119,8 +119,8 @@ async function boot() {
   setProgress(0.35, "Raising the town…"); await nextFrame(); initSky(); buildGround(); buildMesas(); buildRocks(); buildCacti(); buildScrub(); buildTown(); buildClutter(); buildTownWeeds(); buildTumbleweeds(); buildWindmill();
   setProgress(0.55, "Building the gallows…"); await nextFrame(); buildGallows(); buildBoard(); buildWeed(); buildDust(); buildSmoke();
   setProgress(0.7, "Waking the townsfolk…");
-  let xbot, head, horse, stork, wear, heads, col, nrm, spec;
-  try { [[xbot, head, horse, stork, wear, heads], [col, nrm, spec]] = await Promise.all([models, texs, skinT]); }
+  let xbot, head, horse, wear, heads, col, nrm, spec;
+  try { [[xbot, head, horse, wear, heads], [col, nrm, spec]] = await Promise.all([models, texs, skinT]); }
   catch (e) { $("loadText").textContent = "The characters couldn't load. Check your connection and reload the page."; console.error(e); return; }
   await nextFrame(); prepareCharacters(xbot, head, col, nrm, spec, wear, heads, skins);
   HOST = new Actor({ body: { coat: true }, shirt: 0x7d6a54, trousers: 0x3b3129, coat: 0x4a3526, boots: 0x2b1b10, gloves: 0x5a3a22, belt: 0x2a1a10,
@@ -131,7 +131,7 @@ async function boot() {
   HOST.onStep = stepSnd(true); MAN.onStep = stepSnd(false, 1.25); EXEC.onStep = stepSnd(false, 0.9);
   MAN.onBreath = (a, p) => { if (p > 0.35) Sound.breath(a.ch.bones.Head.getWorldPosition(new THREE.Vector3()), p); };
   KEY_LIGHT = new THREE.PointLight(0xffd9b8, 0, 3.5, 2); R.scene.add(KEY_LIGHT);
-  buildCrowd(); prepHorse(horse, skins); buildHerd(); prepBirds(stork); buildSiege(); buildAmmo(); buildSolids(); buildGunProp(); buildArmedUI(); buildRangeDoor(); buildRangeUI(); buildBell(); buildChase(); buildFreeLook(); buildCrows(); buildTargets(); buildTownBreakables(); Sound.crowGate = () => !CHASE.on; // (the distant crows are heard about the town, not out on the getaway)
+  buildCrowd(); prepHorse(horse, skins); buildHerd(); buildVultures(); buildSiege(); buildAmmo(); buildSolids(); buildGunProp(); buildArmedUI(); buildRangeDoor(); buildRangeUI(); buildBell(); buildChase(); buildFreeLook(); buildCrows(); buildTargets(); buildTownBreakables(); Sound.crowGate = () => !CHASE.on; // (the distant crows are heard about the town, not out on the getaway)
   setProgress(0.95, "Saddling up…"); shot("intro", 0); resetScene(); boardDraw();
   await nextFrame(); siegePrecompile(true); ashPrecompile(true); meatPrecompile(true); try { R.renderer.compile(R.scene, R.camera); } catch (e) { console.warn("precompile", e); } meatPrecompile(false); ashPrecompile(false); siegePrecompile(false);
   Sound.preloadClips(SIEGE_CLIPS);
@@ -163,7 +163,7 @@ function tick(now) {
   if (EXEC.gripping && !STATE.trap) EXEC.ik.R.t.copy(GAL.leverTip.getWorldPosition(A1));
   updateWind(dt); updateCrowd(dt, STATE.mood); updatePanic(dt); setTrapOpen(dt, STATE.trap); updateRopeState(T, dt); updateLanterns(dt);
   if (MAN.hang && MAN.hang.caught && MAN.hang.t - MAN.hang.tCatch > 2.5 && Math.random() < dt * 0.3) Sound.ropeCreak(GAL.anchor, 0.35); // the odd creak once he hangs still
-  updateHorse(dt); updateHerd(dt); updateBirds(dt); updateCrows(dt); updateTargets(dt); updateMeat(dt); updateAsh(dt); updateBreak(dt); updateWeed(dt); updateDust(rdt, T); updateTumbleweeds(dt); updateWindmill(dt); updatePuffs(dt); updateFlag(dt); updateSmoke(dt);
+  updateHorse(dt); updateHerd(dt); updateVultures(dt); updateCrows(dt); updateTargets(dt); updateMeat(dt); updateAsh(dt); updateBreak(dt); updateWeed(dt); updateDust(rdt, T); updateTumbleweeds(dt); updateWindmill(dt); updatePuffs(dt); updateFlag(dt); updateSmoke(dt);
   updateSiege(rdt, dt); updateAmmo(rdt); updateArms(rdt); updateRange(rdt); updateDrawBtn(); updateScopeBtn(); updateLaser(rdt, dt); updateGunProp(rdt); updateArmed(rdt, dt); updateBell(rdt, dt); updateChase(rdt, dt); updateCamera(rdt, T, dt); siegeLate(rdt); laserLate(rdt); chaseLate(rdt); armedLate(rdt); updateRevolver(rdt); freeApply(rdt); endPanel(); updateSky(T, R.camera); Sound.setListener(R.camera); updateBubble(rdt); updatePlay(rdt);
   renderFrame(T);
   if (perf.steps < 7 && $("menu").hidden && $("gfx").value === "auto" && !window.GULCH_PAUSE) { perf.n++; perf.acc += rdt;

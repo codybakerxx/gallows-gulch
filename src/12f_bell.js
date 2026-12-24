@@ -7,40 +7,36 @@ const BELL = { pivot: null, ang: 0, angV: 0, ext: 0, gT: 4, glint: null, unlocke
 const BELL_CFG = { swingKick: 3.2, damp: 0.35, wind: 0.05, glintEvery: [1.4, 2.6], ringAgain: 0.12 }; // (rad/s a hit gives it, how fast the swing dies, the breeze, a big glint every 1.4-2.6 s, how big a swing still rings)
 function buildBell() {
   const x = LAY.postX[1], z = LAY.plat.z, top = LAY.beamY + 0.35, arm = 0.62, iron = MAT.iron;
-  const brass = bellBrass(), dark = new THREE.MeshStandardMaterial({ color: 0x3a2a14, metalness: 0.8, roughness: 0.5 });
+  const brass = bellBrass(), clap = wornMetal("iron", { s: 5 });
   const base = new THREE.Group(); base.position.set(x, top - 0.08, z); R.scene.add(base);
-  const add = (m, px, py, pz, p = base) => { m.position.set(px, py, pz); m.castShadow = true; m.receiveShadow = true; m.userData.dyn = true; p.add(m); return m; };
-  // the bracket: a flat iron arm out from the post toward the stairs side, a diagonal stay under it, a strap round the post
-  add(new THREE.Mesh(new THREE.BoxGeometry(arm, 0.045, 0.06), iron), arm / 2 + 0.1, 0, 0);
-  const stay = add(new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.03, 0.04), iron), 0.33, -0.17, 0); stay.rotation.z = 0.62;
-  add(new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.06, 0.27), iron), 0, 0, 0);
-  // the bell: a lathe profile (crown, waist, flared lip, and back up inside), a clapper, the yoke it swings from
-  const P = [[0, 0.3], [0.05, 0.3], [0.085, 0.287], [0.105, 0.255], [0.116, 0.2], [0.126, 0.13], [0.145, 0.07], [0.178, 0.01], [0.203, -0.03], [0.214, -0.05], [0.203, -0.056],
-    [0.186, -0.04], [0.164, -0.006], [0.132, 0.06], [0.111, 0.13], [0.101, 0.2], [0.09, 0.25], [0.068, 0.272], [0, 0.276]].map(([r, y]) => new THREE.Vector2(r, y));
-  const pivot = new THREE.Group(); pivot.position.set(arm + 0.03, -0.03, 0); base.add(pivot); BELL.pivot = pivot;
-  const bell = add(new THREE.Mesh(new THREE.LatheGeometry(P, 40), brass), 0, -BELL.L - 0.07, 0, pivot); bell.material.side = THREE.DoubleSide;
-  add(new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.012, 6, 14), iron), 0, -0.02, 0, pivot);
-  add(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.08, 0.03), dark), 0, -0.06, 0, pivot);
-  add(new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 8), dark), 0, -BELL.L - 0.07 - 0.03, 0, pivot);
+  const add = (geo, m, p = base) => { const o = new THREE.Mesh(geo, m); o.castShadow = true; o.receiveShadow = true; o.userData.dyn = true; p.add(o); return o; };
+  // the bracket (v58): blacksmith's work. A bar out from the post toward the stairs side, its end turned up in a scroll, a curved stay
+  // under it, both riveted to a band clasped round the post and bolted through
+  const bar = [strap([[0.12, 0, 1], [arm + 0.05, 0], [arm + 0.095, 0.012], [arm + 0.108, 0.036], [arm + 0.088, 0.054], [arm + 0.066, 0.044]], 0.05, 0.016, { n: 14, p: 5 }), strap([[0.136, -0.3, 1], [0.15, -0.2], [0.23, -0.1], [0.38, -0.045], [0.53, -0.018], [0.58, -0.014]], 0.032, 0.013, { n: 12, p: 5 })];
+  for (const g of bar) g.rotateY(Math.PI / 2); for (const g of bar) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, -p.getZ(i)); } // (drawn along z, turned to run along x)
+  const band = []; for (const y of [0, -0.27]) for (const [w, d, px, pz] of [[0.012, 0.274, 0.131, 0], [0.012, 0.274, -0.131, 0], [0.274, 0.012, 0, 0.131], [0.274, 0.012, 0, -0.131]]) { const g = new THREE.BoxGeometry(w, 0.055, d); g.translate(px, y, pz); band.push(g); }
+  add(weldGeos([...bar, ...band]), iron); base.add(studs(boltGeo(0.9), [[0.137, 0, 0.07, "x"], [0.137, 0, -0.07, "x"], [0.137, -0.27, 0, "x"], [0, 0, 0.137, "z"], [0, 0, -0.137, "-z"], [0.25, 0.008, 0, "y"], [0.5, 0.008, 0, "y"]], iron)); base.children[base.children.length - 1].userData.dyn = true;
+  // the bell swings from an eye through the bar's end: a shackle, the crown's loop, the clapper on its own staple inside
+  const pivot = new THREE.Group(); pivot.position.set(arm + 0.03, -0.03, 0); base.add(pivot); BELL.pivot = pivot; const y0 = -BELL.L - 0.07;
+  add(bellGeo().translate(0, y0, 0), brass, pivot);
+  { const ring = new THREE.TorusGeometry(0.026, 0.0075, 10, 26), eye = new THREE.TorusGeometry(0.02, 0.007, 10, 22, Math.PI), leg = [-1, 1].map(e => { const g = new THREE.CylinderGeometry(0.007, 0.0095, 0.036, 10); g.translate(e * 0.02, -0.018, 0); return g; }), E = weldGeos([eye, ...leg]); ring.rotateY(Math.PI / 2); ring.translate(0, -0.006, 0); E.translate(0, y0 + 0.334, 0); add(weldGeos([ring, E]), iron, pivot); }
+  { const rod = new THREE.CylinderGeometry(0.006, 0.007, 0.27, 8); rod.translate(0.012, y0 + 0.14, 0); const ball = new THREE.LatheGeometry([[0, -0.062], [0.012, -0.06], [0.013, -0.05], [0.026, -0.042], [0.0345, -0.028], [0.036, -0.012], [0.03, 0.004], [0.018, 0.016], [0.0085, 0.03], [0, 0.032]].map(p => new THREE.Vector2(p[0], p[1])), 18); ball.translate(0.012, y0 + 0.002, 0); add(weldGeos([rod, ball]), clap, pivot); }
   // a big glint that moves over the brass every couple of seconds (the same star the sword uses), and small twinkles round its lip and shoulder
   const star = starTex(), spr = (c, o) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ fog: false, map: star, color: c, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }));
     s.visible = false; s.renderOrder = 5; R.scene.add(s); return s; };
   BELL.glint = { s: spr(new THREE.Color(1.5, 1.35, 1.0)), t: 1, ox: 0, oy: 0 };
   BELL.twinkles = Array.from({ length: 3 }, () => ({ s: spr(new THREE.Color(1.4, 1.25, 0.9)), t: 1, wait: Math.random(), x: 0, y: 0, life: 0.4 }));
 }
-// polished brass: mirror-bright under a clear lacquer, a band of light that slides down it every couple of seconds, and a warm rim where
-// it turns away from you, so it catches the eye from anywhere in the street
+// bell bronze: rubbed bright where hands and weather keep it so, brown in its beads and corners (05c wornMetal), and a band of light that
+// slides down it every couple of seconds, so it catches the eye from anywhere in the street
 function bellBrass() {
-  const m = new THREE.MeshPhysicalMaterial({ color: 0xf4a030, metalness: 1, roughness: 0.18, envMapIntensity: 1.35, specularColor: new THREE.Color(1, 0.85, 0.55) });
   BELL.shine = { t: { value: 0 } };
-  m.onBeforeCompile = sh => { sh.uniforms.bellT = BELL.shine.t;
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vBellP;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvBellP = position;");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vBellP; uniform float bellT;")
+  return wornMetal("bell", { s: 6, side: THREE.DoubleSide, key: "gulchBell", hook: sh => { sh.uniforms.bellT = BELL.shine.t;
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float bellT;")
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
-        { float ph = fract(bellT / 2.2) * 1.6 - 0.25, y = (0.3 - vBellP.y) / 0.36 + vBellP.x * 0.4; // (0 at the crown, 1 at the lip, tilted)
-          float band = smoothstep(0.07, 0.0, abs(y - ph)) * step(ph, 1.15), rim = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.5);
-          totalEmissiveRadiance += vec3(1.0, 0.66, 0.26) * (band * 0.9 + rim * 0.45 + 0.1); }`); };
-  m.customProgramCacheKey = () => "gulchBell"; return m;
+        { float ph = fract(bellT / 2.2) * 1.6 - 0.25, y = (-0.01 - vGnP.y) / 0.36 + vGnP.x * 0.4; // (0 at the crown, 1 at the lip, tilted)
+          float band = smoothstep(0.09, 0.0, abs(y - ph)) * step(ph, 1.15), nv = abs(dot(normalize(vNormal), normalize(vViewPosition)));
+          totalEmissiveRadiance += vec3(1.0, 0.7, 0.34) * (band * 0.55 * (0.4 + 0.6 * nv) + 0.018); }`); } });
 }
 function bellCentre(out = BELL.at) { return BELL.pivot.localToWorld(out.set(0, -BELL.L - 0.02, 0)); }
 // a shot at it: the distance along the ray to the bell, or -1

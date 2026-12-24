@@ -46,10 +46,7 @@ function buildRangeDoor() {
   const D = RANGE.door = { B, c: at(0, 1.35, 0.06), knob: at(-side * 0.4, 1.3, 0.1), out, frame: [[-0.58, 0.28], [-0.58, 2.47], [0.58, 2.47], [0.58, 0.28]].map(([u, y]) => at(u, y, 0.08)) };
   // the door itself, as the fronts' (06 building): planks, a frame, a knob, a step up to it
   const dg = new THREE.Group(); dg.position.copy(at(0, 0)); dg.rotation.y = Math.atan2(out.x, out.z); R.scene.add(dg); // (its +z out of the wall, +x along it)
-  const slab = new THREE.Mesh(boxUV(new THREE.BoxGeometry(1.05, 2.15, 0.06), 1.05, 2.15, 0.06), MAT.door); slab.position.set(0, 1.33, 0.02); dg.add(slab);
-  for (const e of [-1, 1]) { const j = woodBox(0.09, 2.3, 0.08, MAT.woodDark); j.position.set(e * 0.575, 1.35, 0.04); dg.add(j); }
-  const lintel = woodBox(1.25, 0.1, 0.09, MAT.woodDark); lintel.position.set(0, 2.47, 0.04); dg.add(lintel);
-  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), MAT.iron); knob.position.set(-side * 0.4, 1.3, 0.08); dg.add(knob);
+  { const dr = doorUnit(1.05, 2.15, "panel", MAT.door, MAT.woodDark, { knob: -side }); dr.position.y = 0.255; dg.add(dr); } // (v58: 05b)
   const gy = groundVis(D.c.x, D.c.z) - B.y0, step = woodBox(1.2, Math.max(0.08, 0.27 - gy), 0.42, MAT.wood); step.position.set(0, (0.27 + gy) / 2, 0.24); dg.add(step);
   dg.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
   const tex = starTex(), spr = (c, s, map = tex) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ fog: false, map, color: new THREE.Color(c, c * 0.9, c * 0.62), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }));
@@ -128,69 +125,61 @@ function buildRange() {
   if (RANGE.built || !RANGE.home) return; RANGE.built = true; const B = RANGE.home, zx = V3(B.s, 0, B.c); // (out the back of the assay office, where it's always been)
   RANGE.f.copy(zx).negate(); RANGE.r.set(-RANGE.f.z, 0, RANGE.f.x); RANGE.o.set(B.x, 0, B.z).addScaledVector(zx, -B.d / 2 - 2.6); // (r: to your right as you face downrange)
   const G = RANGE.grp = new THREE.Group(); R.scene.add(G); const yaw = rangeYaw();
+  clearPlants((x, z) => { const u = (x - RANGE.o.x) * RANGE.r.x + (z - RANGE.o.z) * RANGE.r.z, v = (x - RANGE.o.x) * RANGE.f.x + (z - RANGE.o.z) * RANGE.f.z; return Math.abs(u) < 10 && v > -2 && v < 38; }); // (v58: the lane is kept clear)
   // ry turns a thing from facing downrange (its +z away from you)
   const put = (o, u, v, y = 0, ry = 0) => { rangePt(u, v, y, o.position); o.rotation.order = "YXZ"; o.rotation.y = yaw + ry; G.add(o); o.traverse(q => { if (q.isMesh) { q.castShadow = true; q.receiveShadow = true; } }); return o; };
   const box = (w, h, d, mat) => woodBox(w, h, d, mat), dyn = o => { o.traverse(q => { if (q.isMesh) q.userData.dyn = true; }); return o; };
   // the firing line: a bench, the rack of his weapons, posts and rope down both sides; the backstop: an earth bank behind a plank wall
-  { const b = new THREE.Group(); const top = box(1.8, 0.07, 0.62, MAT.woodDark); top.position.y = 0.9; b.add(top); for (const x of [-0.8, 0.8]) for (const z of [-0.25, 0.25]) { const l = box(0.08, 0.9, 0.08, MAT.wood); l.position.set(x, 0.45, z); b.add(l); }
-    put(b, 0.6, 0.85); } // (v56: bare: his laser's on the rack's list, not lying here)
-  { const rack = new THREE.Group(), bd = box(2.4, 1.3, 0.06, MAT.woodDark); bd.position.y = 1.35; rack.add(bd); for (const x of [-1.1, 1.1]) { const l = box(0.1, 2.1, 0.1, MAT.wood); l.position.set(x, 1.05, 0); rack.add(l); }
+  { const P = [], q = (w, h, d, x, y, z, m = MAT.wood) => P.push(putAt(woodBox(w, h, d, m), x, y, z)); for (let i = 0; i < 4; i++) q(1.8 + (i % 2) * 0.02, 0.04, 0.152, 0, 0.915, -0.2325 + i * 0.155); for (const x of [-0.8, 0.8]) { for (const z of [-0.25, 0.25]) q(0.085, 0.89, 0.085, x, 0.445, z); q(0.05, 0.1, 0.42, x, 0.84, 0); q(0.045, 0.08, 0.42, x, 0.22, 0); } for (const z of [-0.25, 0.25]) q(1.52, 0.1, 0.04, 0, 0.83, z); q(1.56, 0.07, 0.045, 0, 0.22, 0);
+    const b = new THREE.Group(); b.add(joined(P, MAT.wood)); put(b, 0.6, 0.85); } // (v56: bare: his laser's on the rack's list, not lying here)
+  { const rack = new THREE.Group(), P = [], Q = []; for (let i = 0; i < 7; i++) P.push(putAt(woodBox(2.4 - (i % 3) * 0.012, 0.181, 0.03, MAT.woodDark), 0, 0.8 + i * 0.186, 0)); for (const x of [-1.1, 1.1]) Q.push(putAt(woodBox(0.1, 2.42, 0.1, MAT.wood), x, 1.21, -0.055)); for (const x of [-0.4, 0.4]) Q.push(putAt(woodBox(0.07, 1.3, 0.035, MAT.wood), x, 1.35, -0.033)); rack.add(joined(P, MAT.woodDark), joined(Q, MAT.wood)); const pegs = [];
     ARMS_LIST.forEach((id, i) => { const m = armsBuild(id); const col = i % 3, row = (i / 3) | 0, s = id === "bow" ? 0.5 : id === "gatling" ? 0.7 : ["winchester", "sharps", "shotgun"].includes(id) ? 0.85 : 1.6;
-      m.scale.setScalar(s); m.position.set(-0.75 + col * 0.75, 1.82 - row * 0.4, 0.07); m.rotation.set(0, -Math.PI / 2, id === "bow" ? Math.PI / 2 : 0); if (id === "bow") m.position.x += 0.25; rack.add(m); });
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.34), new THREE.MeshStandardMaterial({ map: signTex("GUNSMITH'S RANGE", 1024, 158, "#d9c8a4", "#3a2214"), roughness: 0.9 })); sign.position.set(0, 2.24, 0.05); rack.add(sign);
+      m.scale.setScalar(s); m.position.set(-0.75 + col * 0.75, 1.82 - row * 0.4, 0.07); m.rotation.set(0, -Math.PI / 2, id === "bow" ? Math.PI / 2 : 0); if (id === "bow") m.position.x += 0.25; rack.add(m);
+      m.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(m); for (const f of [0.28, 0.72]) pegs.push([lerp(bx.min.x, bx.max.x, f), m.position.y - 0.012, 0.015]); });
+    rack.add(shadowed(new THREE.Mesh(weldGeos(pegs.map(([x, y, z]) => { const g = new THREE.CylinderGeometry(0.008, 0.009, 0.12, 8); g.rotateX(Math.PI / 2 - 0.22); g.translate(x, y - 0.02, z + 0.05); return g; })), MAT.woodDark)));
+    const sign = signBoard("GUNSMITH'S RANGE", 2.2, 0.34, "#d9c8a4", "#3a2214", MAT.woodDark); sign.position.set(0, 2.24, 0.0); rack.add(sign);
     put(rack, -3.4, 1.4, 0, Math.atan2(-3.4, -1.4)); } // (turned to face you: you're 3.4 m to its right and 1.4 back)
-  for (const s of [-1, 1]) for (let v = 1; v <= 31; v += 6) { const p = box(0.12, 1.1, 0.12, MAT.wood); put(p, s * 7.8, v, 0.55); }
-  for (const s of [-1, 1]) { const pts = []; for (let v = 1; v <= 31; v += 1) pts.push(rangePt(s * 7.8, v, 0.95)); G.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, 0.012, 4), MAT.rope)); }
-  { const bank = new THREE.Mesh(new THREE.BoxGeometry(19, 3.4, 4), new THREE.MeshStandardMaterial({ color: 0x8a6a48, roughness: 1 })); put(bank, 0, 33.6, 1.0); bank.rotation.x = -0.2;
-    const wall = new THREE.Group(); for (let i = 0; i < 9; i++) { const pl = box(1.95, 2.4, 0.08, i % 2 ? MAT.wood : MAT.woodDark); pl.position.set(-8 + i * 2, 1.2, 0); wall.add(pl); } put(wall, 0, 31.2); }
+  for (const s of [-1, 1]) for (let v = 1; v <= 31; v += 6) { const p = poleMesh(0.065, 0.055, 1.15, MAT.wood, 10); put(p, s < 0 ? -9.3 : 7.8, v, 0.55); p.rotation.x += Math.sin(v * 3 + s) * 0.03; }
+  for (const s of [-1, 1]) { const pts = []; for (let v = 1; v <= 31; v += 1) { const u = ((v - 1) % 6) / 6; pts.push(rangePt(s < 0 ? -9.225 : 7.725, v, 0.97 - 0.62 * u * (1 - u))); } const rp = shadowed(new THREE.Mesh(ropeGeo(pts, 0.012, { seg: 5, sides: 9, lay: 0.3 }), MAT.rope)); G.add(rp); }
+  { const bank = shadowed(new THREE.Mesh(bankGeo(22, 7, 2.75, 3), triMat(PH.dirt, 0xffffff, 1.9, {}, { bump: 1.2 }))); put(bank, 0, 34.2, 0); // (v58: earth, dug and thrown up behind the planks)
+    const wall = new THREE.Group(), A = [], C = [], r = rng(41); for (let i = 0; i < 78; i++) { const w = 0.225, L = r() < 0.5 ? A : C, m = L === A ? MAT.wood : MAT.woodDark, h = 2.34 + r() * 0.12; L.push(putAt(woodBox(w - 0.006, h, 0.032, m), -8.9 + (i + 0.5) * 17.8 / 78, h / 2 - 0.02, (r() - 0.5) * 0.012, (r() - 0.5) * 0.008, 0, (r() - 0.5) * 0.012)); } for (const y of [0.45, 1.95]) A.push(putAt(woodBox(17.8, 0.1, 0.05, MAT.wood), 0, y, 0.042)); for (let i = 0; i <= 9; i++) A.push(putAt(woodBox(0.11, 2.5, 0.11, MAT.wood), -8.9 + i * 17.8 / 9, 1.2, 0.12));
+    wall.add(joined(A, MAT.wood), joined(C, MAT.woodDark)); put(wall, 0, 31.2);
+    const hm = new THREE.MeshStandardMaterial({ map: holeTex(), transparent: true, depthWrite: false, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), holes = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.1, 0.1), hm, 150), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(); // (years of misses)
+    for (let i = 0; i < 150; i++) { const t = [[-4.4], [-1.5], [1.7], [4.6], [-6], [3], [-2.4], [0]][r() * 8 | 0][0], g = () => (r() + r() + r() - 1.5) * 1.5; q4.setFromEuler(new THREE.Euler(0, Math.PI, r() * 6)); const k = 0.7 + r() * 0.6; holes.setMatrixAt(i, m4.compose(V3(clamp(t + g(), -8.7, 8.7), clamp(1.15 + g() * 0.6, 0.1, 2.25), -0.0225), q4, V3(k, k, k))); } holes.receiveShadow = true; wall.add(holes); holes.castShadow = false; }
   RANGE.tg = []; const T = g => { RANGE.tg.push(g); return g; };
   // six bottles on a fence, 6.5 m out
   const bottleC = [0x2f5a2a, 0x6a3a14, 0x3a5a6a];
-  { const f = new THREE.Group(), rail = box(4.6, 0.08, 0.1, MAT.woodDark); rail.position.y = 0.82; f.add(rail); for (const x of [-2.2, 0, 2.2]) { const p = box(0.1, 0.86, 0.1, MAT.wood); p.position.set(x, 0.43, 0); f.add(p); } put(f, 0, 6.5); }
-  for (let i = 0; i < 6; i++) { const g = T({ kind: "bottle", i, r: 0.045, h: 0.25 }), mt = rangeHot(new THREE.MeshStandardMaterial({ color: bottleC[i % 3], roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.9 }), g);
-    const b = g.m = new THREE.Group(), body = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.17, 10), mt); body.position.y = 0.085; b.add(body);
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.032, 0.08, 8), mt); neck.position.y = 0.21; b.add(neck); put(b, -1.75 + i * 0.7, 6.5, 0.86); dyn(b); }
+  { const f = new THREE.Group(), P = [putAt(woodBox(4.6, 0.045, 0.15, MAT.woodDark), 0, 0.8375, 0), putAt(woodBox(4.5, 0.12, 0.035, MAT.woodDark), 0, 0.42, -0.062)]; f.add(joined(P, MAT.woodDark)); for (const x of [-2.2, -0.75, 0.75, 2.2]) { const p = poleMesh(0.055, 0.05, 0.9, MAT.wood, 10); p.position.set(x, 0.37, 0); f.add(p); } put(f, 0, 6.5); }
+  const bg = bottleShape(); for (let i = 0; i < 6; i++) { const g = T({ kind: "bottle", i, r: 0.045, h: 0.25 }), b = g.m = new THREE.Group(), o = new THREE.Mesh(bg, rangeHot(bottleGlass(bottleC[i % 3], i % 4), g)); o.rotation.y = [0.2, -0.5, 0.7, -0.2, 0.4, -0.8][i]; b.add(o); put(b, -1.75 + i * 0.7, 6.5, 0.86); dyn(b); }
   // five tin targets hung from a rail, 10.5 m out
-  { const rail = new THREE.Group(), bar = box(7.4, 0.06, 0.06, MAT.iron); bar.position.y = 1.85; rail.add(bar); for (const x of [-3.7, 3.7]) { const p = box(0.12, 1.9, 0.12, MAT.wood); p.position.set(x, 0.95, 0); rail.add(p); } put(rail, 0, 10.5); }
-  const tinM = new THREE.MeshStandardMaterial({ color: 0xd8d4c8, metalness: 0.7, roughness: 0.35 }), dotM = new THREE.MeshStandardMaterial({ color: 0xa8241a, roughness: 0.6 });
-  for (let i = 0; i < 5; i++) { const g = T({ kind: "plate", i, r: 0.15, swing: 0, sv: 0, fl: 0 }), piv = g.m = new THREE.Group(), rod = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.32, 5), MAT.iron); rod.position.y = -0.16; piv.add(rod);
-    const plate = g.plate = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.012, 22).rotateX(Math.PI / 2), rangeHot(tinM, g)); plate.position.y = -0.46; piv.add(plate);
-    const dot = new THREE.Mesh(new THREE.CircleGeometry(0.05, 16), dotM); dot.position.set(0, -0.46, -0.007); dot.rotation.y = Math.PI; piv.add(dot); put(piv, RANGE_PLATE_U[i], 10.5, 1.82); dyn(piv); }
+  { const rail = new THREE.Group(), bar = new THREE.CylinderGeometry(0.024, 0.024, 7.5, 12); bar.rotateZ(Math.PI / 2); bar.translate(0, 1.85, 0); rail.add(new THREE.Mesh(bar, MAT.iron)); for (const x of [-3.7, 3.7]) { const p = poleMesh(0.075, 0.062, 2.1, MAT.wood, 12); p.position.set(x, 0.93, 0); rail.add(p); } put(rail, 0, 10.5); }
+  const tinM = wornMetal("tin", { s: 2.6 }), dotM = new THREE.MeshStandardMaterial({ map: ringPaint(), transparent: true, depthWrite: false, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  for (let i = 0; i < 5; i++) { const g = T({ kind: "plate", i, r: 0.15, swing: 0, sv: 0, fl: 0 }), piv = g.m = new THREE.Group(), hk = []; for (const e of [-1, 1]) { const w = new THREE.CylinderGeometry(0.0028, 0.0028, 0.3, 6); w.rotateZ(e * 0.16); w.translate(e * 0.024, -0.178, 0); hk.push(w); } const lp = new THREE.TorusGeometry(0.031, 0.0045, 7, 20); lp.rotateY(Math.PI / 2); lp.translate(0, -0.002, 0); hk.push(lp); piv.add(new THREE.Mesh(weldGeos(hk), MAT.iron)); // (a loop over the bar, two wires down to the plate)
+    const pg = tinPlateGeo(0.15, i), plate = g.plate = new THREE.Mesh(pg, rangeHot(tinM, g)); plate.position.y = -0.46; piv.add(plate);
+    const dg = new THREE.CircleGeometry(0.13, 28, 0, TAU), dot = new THREE.Mesh(dg, dotM); dot.position.z = -0.0052; dot.rotation.set(0, Math.PI, i * 1.3); plate.add(dot); put(piv, RANGE_PLATE_U[i], 10.5, 1.82); dyn(piv); dot.castShadow = false; }
   // six bandits on boards, 14 to 26 m out, on hinges at their feet
-  const banditTex = rangeBanditTex();
+  const bandit = cutBoard(BANDIT_CUT, 256, 512, 0.62, 1.25, banditPaint, 21), rabbit = cutBoard(RABBIT_CUT, 256, 174, 0.62, 0.42, rabbitPaint, 33); // (v58: sawn from planks and painted, 05d)
   [[-4.4, 14], [-1.5, 18], [1.7, 15.5], [4.6, 21.5], [-6.0, 24.5], [3.0, 26.2]].forEach(([u, v], i) => { const g = T({ kind: "bandit", i, ang: 0 }), piv = g.m = new THREE.Group();
-    const cut = g.cut = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 1.25), rangeHot(new THREE.MeshStandardMaterial({ map: banditTex, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9 }), g));
-    cut.position.y = 0.66; cut.rotation.y = Math.PI; piv.add(cut); const base = box(0.7, 0.1, 0.14, MAT.woodDark); put(base, u, v + 0.12, 0.05); put(piv, u, v, 0.03); dyn(piv); });
+    const cut = g.cut = new THREE.Mesh(bandit.geo, rangeHot(bandit.mat, g)); cut.position.y = 0.66; cut.rotation.y = Math.PI; piv.add(cut); const st = woodBox(0.045, 1.0, 0.03, MAT.wood); st.position.set(0, 0.53, 0.028); cut.add(putAt(st, 0, -0.1, -0.028));
+    const base = new THREE.Group(); base.add(joined([putAt(woodBox(0.78, 0.09, 0.1, MAT.woodDark), 0, 0, 0.02), ...[-0.33, 0.33].map(x => putAt(woodBox(0.09, 0.07, 0.62, MAT.woodDark), x, -0.03, 0.1))], MAT.woodDark)); put(base, u, v + 0.12, 0.05); put(piv, u, v, 0.03); dyn(piv); });
   // a jackrabbit on a board, on a track across at 19.5 m, hay bales at either end
-  { const tr = box(14, 0.05, 0.25, MAT.woodDark); put(tr, 0, 19.5, 0.02); for (const s of [-1, 1]) { const hb = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.7, 0.6), MAT.hay); put(hb, s * 7.4, 19.4, 0.35); }
-    const g = T({ kind: "rabbit", ang: 0, dir: 1, u: 2.5 }), piv = g.m = new THREE.Group(), rab = g.cut = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.42), rangeHot(new THREE.MeshStandardMaterial({ map: rangeRabbitTex(), transparent: true, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9 }), g));
+  { const tr = new THREE.Group(), P = []; for (const z of [-0.09, 0.09]) for (let i = 0; i < 4; i++) P.push(putAt(woodBox(3.49, 0.05, 0.06, MAT.woodDark), -5.25 + i * 3.5, 0.03, z)); for (let i = 0; i < 15; i++) P.push(putAt(woodBox(0.1, 0.035, 0.42, MAT.woodDark), -6.9 + i * 0.985, 0, 0)); tr.add(joined(P, MAT.woodDark)); put(tr, 0, 19.5, 0.02); for (const s of [-1, 1]) { put(woodBox(1.1, 0.42, 0.6, MAT.hay), s * 7.4, 19.4, 0.21); put(woodBox(1.0, 0.4, 0.55, MAT.hay), s * 7.45, 19.42, 0.6, 0.06 * s); }
+    const g = T({ kind: "rabbit", ang: 0, dir: 1, u: 2.5 }), piv = g.m = new THREE.Group(), rab = g.cut = new THREE.Mesh(rabbit.geo, rangeHot(rabbit.mat, g));
     rab.position.y = 0.23; piv.add(rab); put(piv, 2.5, 19.5, 0.05, Math.PI); dyn(piv); }
   // the trap house on the left, 12 m out; its three clays standing on its roof (thrown from it in a challenge)
-  { const th = new THREE.Group(), hs = box(1.2, 1.0, 1.2, MAT.woodDark); hs.position.y = 0.5; th.add(hs); const rf = box(1.4, 0.08, 1.4, MAT.wood); rf.position.y = 1.04; th.add(rf); put(th, -8.2, 12); }
-  const clayM = new THREE.MeshStandardMaterial({ color: 0xe0662a, roughness: 0.7 });
-  for (let i = 0; i < 3; i++) { const g = T({ kind: "clay", i, r: 0.075, vel: V3(), home: rangePt(-8.6 + i * 0.4, 11.5, 1.08 + 0.056) }), c = g.m = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.022, 14), rangeHot(clayM, g));
+  { const th = new THREE.Group(), P = [], Q = [], r = rng(8); for (const [a, L] of [[0, 1.2], [1, 1.2], [2, 1.2], [3, 1.2]]) for (let i = 0; i < 6; i++) { const y = 0.085 + i * 0.166, x = [0, 0.585, 0, -0.585][a], z = [-0.585, 0, 0.585, 0][a]; if (a === 0 && i === 4) continue; P.push(putAt(woodBox(a % 2 ? 0.03 : L + r() * 0.02, 0.16, a % 2 ? L - 0.06 : 0.03, MAT.woodDark), x, y, z)); }
+    for (const x of [-1, 1]) for (const z of [-1, 1]) P.push(putAt(woodBox(0.08, 1.0, 0.08, MAT.woodDark), x * 0.54, 0.5, z * 0.54)); for (let i = 0; i < 8; i++) Q.push(putAt(woodBox(1.42 + r() * 0.05, 0.045, 0.172, MAT.wood), 0, 1.0575, -0.612 + i * 0.175)); const dk = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.9, 1.1), new THREE.MeshStandardMaterial({ color: 0x050403, roughness: 1 })); dk.position.y = 0.5; th.add(joined(P, MAT.woodDark), joined(Q, MAT.wood), dk); put(th, -8.2, 12); }
+  const clayM = new THREE.MeshStandardMaterial({ color: toLin(0xc75a22), roughness: 0.62 }), clayG = clayGeo();
+  for (let i = 0; i < 3; i++) { const g = T({ kind: "clay", i, r: 0.075, vel: V3(), home: rangePt(-8.6 + i * 0.4, 11.5, 1.08 + 0.056) }), c = g.m = new THREE.Mesh(clayG, rangeHot(clayM, g));
     c.rotation.order = "YXZ"; c.castShadow = true; G.add(c); dyn(c); }
   // and a gong far back, 27 m out
-  { const fr = new THREE.Group(); for (const x of [-0.7, 0.7]) { const p = box(0.1, 2.4, 0.1, MAT.wood); p.position.set(x, 1.2, 0); fr.add(p); } const cb = box(1.6, 0.1, 0.1, MAT.wood); cb.position.y = 2.38; fr.add(cb); put(fr, -2.4, 27);
-    const g = T({ kind: "gong", r: 0.36, swing: 0, sv: 0 }), piv = g.m = new THREE.Group(), disc = g.disc = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.025, 28).rotateX(Math.PI / 2), rangeHot(MAT.brass, g)); disc.position.y = -0.72; piv.add(disc);
-    const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.34, 4), MAT.iron); ch.position.y = -0.18; piv.add(ch); put(piv, -2.4, 27, 2.33); dyn(piv); }
+  { const fr = new THREE.Group(), P = []; for (const x of [-0.7, 0.7]) { P.push(putAt(woodBox(0.11, 2.4, 0.11, MAT.wood), x, 1.2, 0), putAt(woodBox(0.07, 0.62, 0.05, MAT.wood), x * 0.76, 2.16, 0, 0, 0, Math.sign(x) * 0.78)); } P.push(putAt(woodBox(1.75, 0.11, 0.12, MAT.wood), 0, 2.41, 0)); fr.add(joined(P, MAT.wood)); put(fr, -2.4, 27);
+    const g = T({ kind: "gong", r: 0.36, swing: 0, sv: 0 }), piv = g.m = new THREE.Group(), disc = g.disc = new THREE.Mesh(gongGeo(0.36), rangeHot(wornMetal("bell", { s: 2.6, amt: 0.55 }), g)); disc.position.y = -0.72; piv.add(disc);
+    const links = []; for (const e of [-1, 1]) for (let i = 0; i < 12; i++) { const l = new THREE.TorusGeometry(0.014, 0.0036, 6, 12); l.scale(0.72, 1.25, 1); if (i % 2) l.rotateY(Math.PI / 2); l.translate(e * (0.16 + 0.03 * i / 11), 0.0 - i * 0.0295, 0); links.push(l); } piv.add(new THREE.Mesh(weldGeos(links), MAT.iron)); put(piv, -2.4, 27, 2.33); dyn(piv); } // (two chains)
   rangeStand(null, true); G.visible = false;
 }
 function rangeGlowTex() { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   gr.addColorStop(0, "rgba(255,226,170,1)"); gr.addColorStop(0.35, "rgba(255,190,110,0.45)"); gr.addColorStop(1, "rgba(255,170,90,0)"); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return canvasTex(c); }
-// the bandit and the rabbit, painted on their boards
-function rangeBanditTex() { const c = document.createElement("canvas"); c.width = 256; c.height = 512; const x = c.getContext("2d");
-  x.fillStyle = "#5a3a22"; x.beginPath(); x.moveTo(40, 512); x.lineTo(46, 250); x.quadraticCurveTo(128, 196, 210, 250); x.lineTo(216, 512); x.fill(); // (his coat)
-  x.fillStyle = "#d2a27a"; x.beginPath(); x.arc(128, 172, 56, 0, TAU); x.fill(); x.fillStyle = "#7a1a14"; x.fillRect(72, 178, 112, 40); // (his face, a bandana over his mouth)
-  x.fillStyle = "#1e1612"; x.fillRect(40, 110, 176, 18); x.beginPath(); x.moveTo(80, 112); x.lineTo(92, 42); x.lineTo(164, 42); x.lineTo(176, 112); x.fill(); x.fillRect(100, 152, 14, 10); x.fillRect(142, 152, 14, 10); // (his hat, his eyes)
-  x.strokeStyle = "#f0e4cb"; x.lineWidth = 6; x.beginPath(); x.arc(128, 360, 60, 0, TAU); x.stroke(); x.beginPath(); x.arc(128, 360, 28, 0, TAU); x.stroke(); // (rings on his chest)
-  return canvasTex(c); }
-function rangeRabbitTex() { const c = document.createElement("canvas"); c.width = 256; c.height = 174; const x = c.getContext("2d"); x.fillStyle = "#8a6440";
-  x.beginPath(); x.ellipse(120, 115, 88, 46, 0, 0, TAU); x.fill(); x.beginPath(); x.ellipse(196, 82, 34, 28, 0, 0, TAU); x.fill();
-  x.beginPath(); x.ellipse(196, 34, 9, 34, -0.25, 0, TAU); x.fill(); x.beginPath(); x.ellipse(214, 36, 9, 32, 0.15, 0, TAU); x.fill();
-  x.fillStyle = "#f0e4cb"; x.beginPath(); x.arc(32, 104, 16, 0, TAU); x.fill(); x.fillStyle = "#1e1612"; x.beginPath(); x.arc(206, 78, 5, 0, TAU); x.fill(); return canvasTex(c); }
-
-
 // ---- standing them up: all of them for practice (Reset), or the lot a challenge is on (the rest put out of the way) ----
 // now: at once (a challenge's start, building); otherwise what's down comes back up as you watch
 function rangeStand(mode, now) {

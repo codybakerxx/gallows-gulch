@@ -84,9 +84,9 @@ function buildChase() {
     const H = chaseHorse(P.horse, out => a.ch.bones.LeftHand.getWorldPosition(out), P.coat), gun = revolver(); gun.visible = false; R.scene.add(gun); const R0 = { i, P, kind: P.kind, a, H, gun, alive: true, state: "idle", d: 30, l: 0, dl: 0, t: 0 };
     a.pre = (actor, dt) => riderPose(R0, dt); return R0; });
   // the lasso: a loop of rope and the length of it back to the hand
-  const ropeMat = new THREE.MeshStandardMaterial({ color: 0xcaa874, roughness: 0.85, emissive: 0x2a1c0c });
-  const loop = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.03, 6, 44), ropeMat); loop.visible = false; R.scene.add(loop);
-  const line = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1, 5), ropeMat); line.visible = false; R.scene.add(line); CHASE.lasso = { loop, line };
+  const ropeMat = MAT.rope.clone(), hoop = []; ropeMat.onBeforeCompile = MAT.rope.onBeforeCompile; ropeMat.customProgramCacheKey = MAT.rope.customProgramCacheKey; for (let i = 0; i < 28; i++) { const a = i / 28 * TAU; hoop.push(V3(Math.cos(a) * 0.55, Math.sin(a) * 0.55, 0.02 * Math.sin(a * 2 + 1))); } // (v58: laid rope, with the honda knot it runs through)
+  const loop = new THREE.Mesh(weldGeos([ropeGeo(hoop, 0.0185, { closed: true, seg: 1.1, sides: 10 }), ...[0, 1, 2].map(k => { const w = new THREE.TorusGeometry(0.026, 0.0165, 8, 16); w.rotateX(Math.PI / 2); w.rotateZ(0.2 * (k - 1)); w.translate(0.55, 0.03 * (k - 1), 0); return w; })]), ropeMat); loop.visible = false; R.scene.add(loop);
+  const line = new THREE.Mesh(ropeGeo([V3(0, -0.5, 0), V3(0, -0.17, 0), V3(0, 0.17, 0), V3(0, 0.5, 0)], 0.0165, { seg: 0.28, sides: 9, lay: 0.022 }), ropeMat); line.visible = false; R.scene.add(line); CHASE.lasso = { loop, line };
   buildObstacles(); buildRunObstacles(); buildTrailRibbon(); buildChaseDust(); buildChaseUI();
   for (const o of [loop, line]) o.userData.dyn = true;
 }
