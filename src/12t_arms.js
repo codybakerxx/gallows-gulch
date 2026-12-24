@@ -39,7 +39,7 @@ function armsReload() { const d = armsDef(); return d ? d.reload : GUN.reload; }
 function armsMats() { if (ARMS.mat) return ARMS.mat; const ash = walnut({ base: [0.42, 0.27, 0.13], dark: [0.2, 0.11, 0.045], pale: [0.55, 0.4, 0.22], rough: 0.55, key: "ash" }); ARMS.mat = {
   iron: wornMetal("iron"), steel: wornMetal("steel"), blued: wornMetal("blued"), brass: wornMetal("brass"), nickel: wornMetal("nickel"), cased: wornMetal("cased"),
   walnut: walnut(), rosewood: walnut({ base: [0.13, 0.04, 0.02], dark: [0.028, 0.008, 0.005], pale: [0.25, 0.1, 0.05], rough: 0.34 }), ash, osage: walnut({ base: [0.34, 0.17, 0.05], dark: [0.15, 0.06, 0.018], pale: [0.5, 0.3, 0.12], rough: 0.4, along: "y", key: "osage" }),
-  bore: new THREE.MeshBasicMaterial({ color: 0x020202 }), glass: new THREE.MeshStandardMaterial({ color: 0x05070a, roughness: 0.04, metalness: 0, envMapIntensity: 2 }), leather: leatherMat(0x3a2114, 0.72), sinew: new THREE.MeshStandardMaterial({ color: toLin(0xb39a6c), roughness: 0.7 }),
+  bore: new THREE.MeshBasicMaterial({ color: 0x020202 }), glass: new THREE.MeshStandardMaterial({ color: 0x05070a, roughness: 0.04, metalness: 0 }), leather: leatherMat(0x3a2114, 0.72), sinew: new THREE.MeshStandardMaterial({ color: toLin(0xb39a6c), roughness: 0.7 }),
   paper: new THREE.MeshStandardMaterial({ map: armsStickTex(), roughness: 0.62 }), feather: new THREE.MeshStandardMaterial({ map: armsFeatherTex(), roughness: 0.85, side: THREE.DoubleSide, alphaTest: 0.4 }), fuse: new THREE.MeshStandardMaterial({ color: toLin(0x4a4032), roughness: 1 }) };
   return ARMS.mat; }
 // giant powder's wrapper: waxed paper gone dark at the folds, stencilled in black; and a barred turkey feather

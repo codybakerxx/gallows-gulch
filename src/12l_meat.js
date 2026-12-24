@@ -226,8 +226,8 @@ function steakGeo() {
 function buildMeat() {
   MEAT.steakGeo = steakGeo(); const T0 = steakTopTex(512), top = canvasTex(T0.c);
   const nrm = steakNrmTex(T0.h), side = steakSideTex();
-  MEAT.steakMats = [new THREE.MeshPhysicalMaterial({ map: top, normalMap: nrm, normalScale: new THREE.Vector2(1.1, 1.1), roughness: 0.64, metalness: 0, clearcoat: 0.3, clearcoatRoughness: 0.5, envMapIntensity: 0.55 }), // (a sheen of juices and fat, not a varnish: low, or the sky shows in it)
-    new THREE.MeshPhysicalMaterial({ map: side, roughness: 0.7, metalness: 0, clearcoat: 0.22, clearcoatRoughness: 0.55, envMapIntensity: 0.55 })];
+  MEAT.steakMats = [new THREE.MeshPhysicalMaterial({ map: top, normalMap: nrm, normalScale: new THREE.Vector2(1.1, 1.1), roughness: 0.64, metalness: 0, clearcoat: 0.3, clearcoatRoughness: 0.5 }), // (a sheen of juices and fat, not a varnish: low, or the sky shows in it)
+    new THREE.MeshPhysicalMaterial({ map: side, roughness: 0.7, metalness: 0, clearcoat: 0.22, clearcoatRoughness: 0.55 })];
   // a chicken leg: knob and bone, then the roasted meat
   const prof = [[0, 0], [0.012, 0.002], [0.016, 0.011], [0.011, 0.022], [0.0075, 0.03], [0.0075, 0.07], [0.016, 0.085], [0.032, 0.12], [0.042, 0.16], [0.04, 0.19], [0.028, 0.214], [0, 0.226]].map(([x, y]) => new THREE.Vector2(y > 0.08 ? x * 1.4 : x, y)); // (v42: the meat on it plumper, the bone as it was)
   const lg = new THREE.LatheGeometry(prof, 14), col = new Float32Array(lg.attributes.position.count * 3), cb = new THREE.Color(0xeadcc4).convertSRGBToLinear(), cm = new THREE.Color(0xb06a2c).convertSRGBToLinear(), cd = new THREE.Color(0x6a3612).convertSRGBToLinear();

@@ -103,6 +103,6 @@ function buildBreakDebris() {
   debrisKind("plankW", plank, MAT.wood, 120, { bounce: 0.25, flatX: false, colors: [new THREE.Color(1, 1, 1)] });
   debrisKind("stave", stave, MAT.wood, 120, { bounce: 0.25, flatX: false, colors: [new THREE.Color(1, 1, 1)] });
   debrisKind("iron", new THREE.TorusGeometry(0.5, 0.03, 4, 10, Math.PI * 0.7), MAT.iron, 50, { bounce: 0.35, flatX: false });
-  debrisKind("cloth", new THREE.PlaneGeometry(0.5, 0.4, 2, 2), Object.assign(new THREE.MeshStandardMaterial({ color: 0xa88e66, roughness: 0.97, side: THREE.DoubleSide })), 60, { bounce: 0, drag: 2, flutter: 1.2, flatX: false });
-  debrisKind("paper", new THREE.PlaneGeometry(0.16, 0.2), new THREE.MeshStandardMaterial({ color: 0xd9c79c, roughness: 0.95, side: THREE.DoubleSide }), 80, { bounce: 0, drag: 2.6, flutter: 0.7, flatX: false });
+  debrisKind("cloth", new THREE.PlaneGeometry(0.5, 0.4, 2, 2), Object.assign(new THREE.MeshStandardMaterial({ color: toLin(0xb9a88c), roughness: 0.97, side: THREE.DoubleSide })), 60, { bounce: 0, drag: 2, flutter: 1.2, flatX: false });
+  debrisKind("paper", new THREE.PlaneGeometry(0.16, 0.2), new THREE.MeshStandardMaterial({ color: toLin(0xd6c8a6), roughness: 0.95, side: THREE.DoubleSide }), 80, { bounce: 0, drag: 2.6, flutter: 0.7, flatX: false });
 }

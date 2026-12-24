@@ -70,7 +70,7 @@ function baleMesh(w, h, d) {
   const list = [body]; if (st.length) { const sg = new THREE.BufferGeometry(); sg.setAttribute("position", new THREE.Float32BufferAttribute(st, 3)); sg.setAttribute("normal", new THREE.Float32BufferAttribute(sp, 3)); sg.setAttribute("uv", new THREE.Float32BufferAttribute(su, 2)); list.push(sg); }
   const m = shadowed(new THREE.Mesh(weldGeos(list), MAT.hay)); m.userData.dims = [w, h, d];
   const rings = tw.map(t => { const o = [1, L ? 0 : 2], a = H[o[0]] - 0.006, b = H[o[1]] - 0.006, pts = []; for (let i = 0; i < 24; i++) { const th = (i + 0.5) / 24 * TAU, c = Math.cos(th), s = Math.sin(th), k = 1 / Math.pow(Math.pow(Math.abs(c), 9) + Math.pow(Math.abs(s), 9), 1 / 9), v = V3(); v.setComponent(o[0], c * k * a); v.setComponent(o[1], s * k * b); v.setComponent(L, t + 0.004 * Math.sin(th * 3)); pts.push(v); } return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 36, 0.0035, 5, true); });
-  m.add(new THREE.Mesh(weldGeos(rings), MAT.twine || (MAT.twine = new THREE.MeshStandardMaterial({ color: 0x8a6a3c, roughness: 0.95 })))); return m;
+  m.add(new THREE.Mesh(weldGeos(rings), MAT.twine || (MAT.twine = new THREE.MeshStandardMaterial({ color: toLin(0xa38a64), roughness: 0.95 })))); return m;
 }
 
 // ---- glass: four kinds of window on one sheet (lace drapes, a roller blind, shelves with a lamp, heavy curtains with a plant on the sill),
@@ -93,7 +93,7 @@ function windowMat() {
     for (let i = 0; i < 34; i++) { g.fillStyle = `rgba(170,150,120,${0.03 + r() * 0.06})`; g.fillRect(X + r() * 256, r() * 160, 0.8 + r() * 1.4, 40 + r() * 170); } g.restore(); h.restore(); }
   const M = 128, D = new Float32Array(M * M); for (let y = 0; y < M; y++) for (let x = 0; x < M; x++) D[y * M + x] = fbm(x / M * 3, y / M * 4, 3, 4, 3, 77); // (hand-drawn glass: it bends what it reflects)
   const wav = normalMap(D, M, M, 0.55); wav.repeat.set(1, 1);
-  const m = new THREE.MeshStandardMaterial({ map: canvasTex(c), emissiveMap: canvasTex(e), emissive: 0xffffff, emissiveIntensity: 0, normalMap: wav, normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.07, metalness: 0, envMapIntensity: 1.6 }); m.userData.glass = true; return m;
+  const m = new THREE.MeshStandardMaterial({ map: canvasTex(c), emissiveMap: canvasTex(e), emissive: 0xffffff, emissiveIntensity: 0, normalMap: wav, normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.07, metalness: 0 }); m.userData.glass = true; return m;
 }
 function glassMesh(w, h, kind) { const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, (kind + 0.01 + uv.getX(i) * 0.98) / 4); const m = new THREE.Mesh(g, townGlass()); m.receiveShadow = true; return m; }
 function townGlass() { if (!WORLD.winMat) { WORLD.winMat = windowMat(); WORLD.windows.push(WORLD.winMat); } return WORLD.winMat; }
@@ -204,11 +204,13 @@ function plantMat(sway, color = 0xffffff) {
     .replace("#include <normal_fragment_begin>", THREE.ShaderChunk.normal_fragment_begin.replace(/normal = normal \* faceDirection;/g, "")) // (both sides of a card are lit as the dome they stand in)
     .replace("void main() {", "float plSh = 1.0;\nvoid main() {")
     .replace("#include <lights_fragment_begin>", THREE.ShaderChunk.lights_fragment_begin.replace(/directLight\.color \*= (all\( bvec2\( directLight\.visible, receiveShadow \) \) \? getShadow\( directionalShadowMap[^;]*);/, "{ float sv = $1; if ( UNROLLED_LOOP_INDEX == 0 ) plSh = sv; directLight.color *= sv; }"))
+    .replace("#include <color_fragment>", "#include <color_fragment>\n{ float pl = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)); diffuseColor.rgb = mix(diffuseColor.rgb, pl * vec3(1.12, 1.0, 0.78), 0.4); }") // (sun-bleached and dusty)
     .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
+      reflectedLight.directSpecular *= 0.3; reflectedLight.indirectSpecular *= 0.5;
       #if NUM_DIR_LIGHTS > 0
         { vec3 tl = directionalLights[0].direction; float back = pow(clamp(dot(geometry.viewDir, -tl) * 0.5 + 0.5, 0.0, 1.0), 4.0) * 0.55 + 0.16; reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[0].color * back * vec3(0.32, 0.3, 0.18) * PLANT_SH; }
       #endif`.replace("PLANT_SH", "plSh")); };
-  m.customProgramCacheKey = () => "gulchPlant" + sway; return m;
+  m.customProgramCacheKey = () => "gulchPlant58c" + sway; return m;
 }
 function plantField(geo, mat, pts, size, shadow) {
   const im = new THREE.InstancedMesh(geo, mat, Math.max(1, pts.length)), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), c = new THREE.Color(); im.count = pts.length;
@@ -279,7 +281,7 @@ function troughMesh(l, h, d, water) {
 function waterMat() {
   if (RUN.waterMat) return RUN.waterMat; const N = 128, c = document.createElement("canvas"); c.width = c.height = N; const g = c.getContext("2d"), im = g.createImageData(N, N), h = (x, y) => Math.sin(x * TAU / N * 3 + 2 * Math.sin(y * TAU / N * 2)) + 0.7 * Math.sin(y * TAU / N * 5 + 1.5 * Math.sin(x * TAU / N * 3)) + 0.4 * Math.sin((x + y) * TAU / N * 7);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const o = (y * N + x) * 4; im.data[o] = 128 - (h(x + 1, y) - h(x - 1, y)) * 90; im.data[o + 1] = 128 + (h(x, y + 1) - h(x, y - 1)) * 90; im.data[o + 2] = 250; im.data[o + 3] = 255; } g.putImageData(im, 0, 0);
-  const t = canvasTex(c, false); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 1); return (RUN.waterMat = new THREE.MeshStandardMaterial({ color: 0x0b0d0a, roughness: 0.04, metalness: 0, normalMap: t, normalScale: new THREE.Vector2(0.12, 0.12), envMapIntensity: 1.6 }));
+  const t = canvasTex(c, false); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 1); return (RUN.waterMat = new THREE.MeshStandardMaterial({ color: 0x0b0d0a, roughness: 0.04, metalness: 0, normalMap: t, normalScale: new THREE.Vector2(0.12, 0.12) }));
 }
 
 // ---- rope that doesn't move: laid along a line of points, the same three strands as the hanging rope (07b). r: its radius ----

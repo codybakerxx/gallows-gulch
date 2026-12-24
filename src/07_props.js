@@ -78,7 +78,7 @@ function buildGallows() {
   for (const x of LAY.postX) {
     const lg = new THREE.Group(); GAL.lanternGroups.push(lg); lg.position.set(x, 4.25, P.z + 0.3); g.add(lg);
     const pv = new THREE.Group(); pv.position.set(0, 0.24, 0); lg.add(pv); // the hook: the lantern swings from here
-    const glass = lampGlass(new THREE.MeshStandardMaterial({ color: 0x2a2014, emissive: 0xffa040, emissiveMap: lampGlow(), emissiveIntensity: 0.5, roughness: 0.06, envMapIntensity: 1.5 })); glass.position.y = -0.24; pv.add(glass);
+    const glass = lampGlass(new THREE.MeshStandardMaterial({ color: 0x2a2014, emissive: 0xffa040, emissiveMap: lampGlow(), emissiveIntensity: 0.5, roughness: 0.06 })); glass.position.y = -0.24; pv.add(glass);
     const lb = lampParts(MAT.iron); lb.position.y = -0.24; pv.add(lb); const br = bracketMesh(0.18); br.position.set(0, 0.25, -0.18); lg.add(br);
     GAL.lanterns.push(glass.material); (GAL.swingers = GAL.swingers || []).push({ pv, ax: 0, az: 0, vx: 0, vz: 0, k: 0.12 });
     if (x === LAY.postX[1] || tierAtLeast("high")) { const pl = new THREE.PointLight(0xff9a40, 0, 9, 2); pl.position.set(0, -0.24, 0.05); pv.add(pl); GAL.lanterns.push(pl); }
@@ -184,7 +184,7 @@ function buildBoard() {
   if (R.tier === "low") { BOARD.W = 1024; BOARD.H = 512; }
   const c = document.createElement("canvas"); c.width = BOARD.W; c.height = BOARD.H; BOARD.canvas = c; BOARD.ctx = c.getContext("2d");
   BOARD.tex = canvasTex(c); BOARD.tex.anisotropy = 8;
-  const surf = new THREE.Mesh(new THREE.PlaneGeometry(B.w, B.h), new THREE.MeshPhysicalMaterial({ map: BOARD.tex, emissiveMap: BOARD.tex, emissive: 0xffffff, emissiveIntensity: 0.3, roughness: 0.88, envMapIntensity: 0.35, sheen: 0.3, sheenRoughness: 0.8, sheenColor: new THREE.Color(0.55, 0.5, 0.4) })); // (a sheet of old newsprint: matte, the faint sheen of paper fibres)
+  const surf = new THREE.Mesh(new THREE.PlaneGeometry(B.w, B.h), new THREE.MeshPhysicalMaterial({ map: BOARD.tex, emissiveMap: BOARD.tex, emissive: 0xffffff, emissiveIntensity: 0.3, roughness: 0.88, sheen: 0.3, sheenRoughness: 0.8, sheenColor: new THREE.Color(0.55, 0.5, 0.4) })); // (a sheet of old newsprint: matte, the faint sheen of paper fibres)
   surf.position.set(0, B.y, 0.035); surf.receiveShadow = true; grp.add(surf); BOARD.surface = surf;
   // a board of planks in a painted frame, its corners halved and pegged; the sheet is tacked to it, and there's a ledge with the grease pencils
   for (let k = 0; k < 6; k++) { const m = woodBox(B.w, B.h / 6 - 0.004, 0.028, MAT.wood, true); m.position.set(0, B.y - B.h / 2 + B.h / 6 * (k + 0.5), 0.0155); grp.add(m); }

@@ -5,7 +5,8 @@
 const PH = {};
 const PHOTO = { // name: [metres across, metres up, largest side on a mid-range phone]
   dirt: [3.2, 3.2, 1024], scrub: [2.4, 2.4, 512], cliff: [5, 5, 512], stone: [1.6, 1.6, 512], wood: [1, 2, 2048], clap: [1.1, 1.1, 1024], plank: [1.2, 2.4, 1024],
-  shake: [1.2, 1.2, 1024], brick: [1.15, 1.15, 512], iron: [0.5, 0.5, 512], hide: [0.35, 0.35, 512], straw: [0.5, 0.5, 512] };
+  shake: [1.2, 1.2, 1024], brick: [1.15, 1.15, 512], iron: [0.5, 0.5, 512], hide: [0.35, 0.35, 512], straw: [0.5, 0.5, 512],
+  linen: [0.16, 0.16, 512], wool: [0.4, 0.4, 512], felt: [0.3, 0.3, 512], folds: [0.42, 0.42, 512] };
 function shrinkTex(t, max) { // (slower phones: a smaller copy, so the photographs take a quarter of the memory)
   const im = t.image, k = max / Math.max(im.width, im.height); if (k >= 1) return t;
   const c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(im, 0, 0, c.width, c.height);
@@ -30,6 +31,33 @@ function photoAO(m, k = 1) {
     sh.fragmentShader = sh.fragmentShader.replace("#include <aomap_fragment>", ORM_AO.replace("PAO", k.toFixed(2))); };
   const key = m.customProgramCacheKey ? m.customProgramCacheKey() : ""; m.customProgramCacheKey = () => key + "|pao" + k; return m;
 }
+// woven cloth, wool and felt come as one map each: which way the threads lean (red, green) and how light they are (blue). `folds` is laid out
+// the same way: cloth pushed up into creases, with their valleys in blue
+function clothTex(name, u, v = u) { const t = PH[name].normalMap.clone(); t.repeat.set(u, v); t.needsUpdate = true; return t; }
+const LEAN_GLSL = `vec3 leanN(vec2 l) { return vec3(l, sqrt(max(0.0, 1.0 - min(dot(l, l), 0.95)))); }`;
+const CLOTH_NORMAL = lean => `{ vec3 mapN = leanN(${lean});
+    #ifdef USE_TANGENT
+      normal = normalize(vTBN * mapN);
+    #else
+      normal = perturbNormal2Arb(-vViewPosition, normal, mapN, faceDirection);
+    #endif
+  }`;
+// any cloth-covered thing: the weave on its UVs (repeats a unit), and creases over it. tone: how far the threads show in the colour
+function clothMat(name, color, rep, { tone = 1, fold = 0, foldRep = 1, ...extra } = {}) {
+  const [u, v] = Array.isArray(rep) ? rep : [rep, rep], m = new THREE.MeshPhysicalMaterial(Object.assign({ color, normalMap: clothTex(name, u, v), roughness: 0.95, side: THREE.DoubleSide, specularIntensity: 0.4, sheen: 0.35, sheenRoughness: 0.6, sheenColor: new THREE.Color(color).lerp(new THREE.Color(0.5, 0.48, 0.44), 0.4) }, extra));
+  m.onBeforeCompile = sh => { if (fold) sh.uniforms.foldMap = { value: PH.folds.normalMap };
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + LEAN_GLSL + (fold ? "\nuniform sampler2D foldMap; vec3 fdT;" : "") + "\nvec3 clT;")
+      .replace("#include <map_fragment>", `#include <map_fragment>
+        clT = texture2D(normalMap, vUv).xyz; diffuseColor.rgb *= mix(1.0, clT.z * 1.667, ${tone.toFixed(2)});
+        ${fold ? `fdT = texture2D(foldMap, vUv * vec2(${(foldRep / u).toFixed(4)}, ${(foldRep / v).toFixed(4)})).xyz; diffuseColor.rgb *= mix(1.0, clamp(fdT.z * 1.5 + 0.1, 0.3, 1.1), ${(0.5 * Math.min(1, fold)).toFixed(2)});` : ""}`)
+      .replace("#include <normal_fragment_maps>", CLOTH_NORMAL(`(clT.xy * 2.0 - 1.0) * normalScale${fold ? ` + (fdT.xy * 2.0 - 1.0) * ${fold.toFixed(2)}` : ""}`)); };
+  m.customProgramCacheKey = () => "cloth|" + tone + "|" + fold + "|" + foldRep + "|" + u + "|" + v; return m;
+}
+// a cloth or hat colour as it is given (sRGB) turned into how much light the dyed stuff really gives back
+function dye(c) { const k = new THREE.Color(c); return k.setRGB(...[k.r, k.g, k.b].map(x => 0.006 + 0.95 * Math.pow(x, 1.75))); }
+// real leather at `rep` repeats a unit of UV (the scan is 35 cm of hide)
+const HIDES = {};
+function hideTex(rep = 1) { if (HIDES[rep]) return HIDES[rep]; const c = t => { const k = t.clone(); k.repeat.set(rep, rep); k.needsUpdate = true; return k; }; return (HIDES[rep] = { map: c(PH.hide.map), normalMap: c(PH.hide.normalMap), roughnessMap: c(PH.hide.orm) }); }
 function photoMat(set, color, extra) { return photoAO(new THREE.MeshStandardMaterial(Object.assign({ color, map: set.map, normalMap: set.normalMap, roughnessMap: set.orm, roughness: 1, metalness: 0 }, extra || {}))); }
 // a photo set laid on by world position from three sides, blended by which way the surface faces: rocks, cliffs, anything without good UVs.
 // `tile` metres a repeat. The normal map is turned to each side (whiteout blend), so the light is right

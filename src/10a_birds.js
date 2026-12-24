@@ -50,7 +50,7 @@ function plumeTex() {
 }
 // feathers: dark ones have an oily sheen that turns with the light (gloss), and thin ones let the sun through
 function plumeMat({ gloss = [0, 0, 0], rough = 0.5, plume = 0, thin = 0, side = THREE.FrontSide } = {}) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, side, envMapIntensity: 0.9 }); if (plume) { m.normalMap = plumeTex(); m.normalScale.set(0.75, 0.75); m.normalMap.repeat.set(2, plume); }
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, side }); if (plume) { m.normalMap = plumeTex(); m.normalScale.set(0.75, 0.75); m.normalMap.repeat.set(2, plume); }
   m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>\n${plume ? "" : "{ float sh = abs(vUv.x - 0.5) * 2.0, bb = sin((vUv.y * 46.0 - sh * 9.0) * 3.2) * 0.5 + 0.5; diffuseColor.rgb *= 0.86 + 0.2 * bb * fwidthOK + 0.35 * smoothstep(0.09, 0.02, sh); }".replace("fwidthOK", "clamp(1.0 - fwidth(vUv.y) * 60.0, 0.0, 1.0)")}`)
     .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>\n{ float nv = saturate(dot(geometry.normal, geometry.viewDir)); reflectedLight.indirectSpecular += vec3(${gloss.map(v => v.toFixed(3)).join(",")}) * pow(1.0 - nv, 2.0) * (0.4 + irradiance);
       #if NUM_DIR_LIGHTS > 0
@@ -80,7 +80,7 @@ function crowGeos() {
   return { bodyG, tailG, headG, eyeG, wingG };
 }
 function crowMats() {
-  const g = [0.02, 0.022, 0.036]; return { body: plumeMat({ gloss: g, rough: 0.56, plume: 4.4 }), wing: plumeMat({ gloss: g, rough: 0.52, thin: 0.25, side: THREE.DoubleSide }), eye: new THREE.MeshStandardMaterial({ color: 0x080503, roughness: 0.06, envMapIntensity: 1.4 }) };
+  const g = [0.02, 0.022, 0.036]; return { body: plumeMat({ gloss: g, rough: 0.56, plume: 4.4 }), wing: plumeMat({ gloss: g, rough: 0.52, thin: 0.25, side: THREE.DoubleSide }), eye: new THREE.MeshStandardMaterial({ color: 0x080503, roughness: 0.06 }) };
 }
 
 // ---- the vultures that wheel over the town: brown-black, the flight feathers pale beneath, a small bare red head; they hang on the wind with their wings held up in a V, and rock ----

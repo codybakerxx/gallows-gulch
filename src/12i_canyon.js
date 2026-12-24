@@ -18,7 +18,7 @@ WORLD.canyonU.size = { value: new THREE.Vector2(1, 1) };
 // rock up close (v58): the strata in the vertex colours, over a photograph of real sandstone at two scales, laid from three sides; rubble and
 // grit where it isn't steep enough to stay bare; dark varnish run down the cliffs below the ledges the water comes over
 function canyonMat() {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, side: THREE.DoubleSide, envMapIntensity: 0.8 }), T = { rockN: PH.cliff.normalMap, rockC: PH.cliff.map, gritN: PH.scrub.normalMap, gritC: PH.scrub.map };
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, side: THREE.DoubleSide }), T = { rockN: PH.cliff.normalMap, rockC: PH.cliff.map, gritN: PH.scrub.normalMap, gritC: PH.scrub.map };
   m.onBeforeCompile = sh => { for (const k in T) sh.uniforms[k] = { value: T[k] };
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vCP; varying vec3 vCN;")
       .replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\n\n#ifdef USE_INSTANCING\nvCP = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz; vCN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal);\n#else\nvCP = (modelMatrix * vec4(transformed, 1.0)).xyz; vCN = normalize(mat3(modelMatrix) * objectNormal);\n#endif");
@@ -37,7 +37,7 @@ function canyonMat() {
   m.customProgramCacheKey = () => "gulchCanyon2"; return m;
 }
 // the river at the bottom: brown-green and quick, its ripples sliding along it
-function riverMat() { const t = waterMat().normalMap.clone(); t.repeat.set(1, 1); t.needsUpdate = true; const m = new THREE.MeshStandardMaterial({ color: toLin(0x55604a), roughness: 0.12, metalness: 0, envMapIntensity: 2.2, normalMap: t, normalScale: new THREE.Vector2(0.3, 0.3) }); m.userData.flow = t; return m; }
+function riverMat() { const t = waterMat().normalMap.clone(); t.repeat.set(1, 1); t.needsUpdate = true; const m = new THREE.MeshStandardMaterial({ color: toLin(0x55604a), roughness: 0.12, metalness: 0, normalMap: t, normalScale: new THREE.Vector2(0.3, 0.3) }); m.userData.flow = t; return m; }
 // the strata, top to bottom (depth below the rim, m): colour, and how it varies
 const CANYON_BANDS = [[0, [0.9, 0.76, 0.58]], [18, [0.84, 0.62, 0.44]], [32, [0.78, 0.52, 0.36]], [36, [0.74, 0.34, 0.2]], [70, [0.62, 0.3, 0.21]], [87, [0.46, 0.34, 0.29]], [107, [0.55, 0.44, 0.34]]];
 function canyonColor(depth, lx, cliff, frac, out) {

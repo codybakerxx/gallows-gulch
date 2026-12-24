@@ -32,7 +32,7 @@ function buildWeed() {
     const n = t.toNonIndexed(); n.deleteAttribute("uv"); n.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(n.attributes.position.count * 2), 2)); parts.push({ geo: n });
   }
   const g = mergeGeos(parts); g.clearGroups();
-  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xb59466, roughness: 1, side: THREE.DoubleSide })); m.castShadow = true; m.visible = false; R.scene.add(m);
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: toLin(0xc2ad8a), roughness: 1, side: THREE.DoubleSide })); m.castShadow = true; m.visible = false; R.scene.add(m);
   const glowU = { value: 0 }; weedGlowPatch(m.material, glowU); // (v48: its twigs glow hot where they burn: 12o)
   LIFE.weed = { m, glowU, on: false, wait: 4, x: 0, z: 0, vx: 0, y: 0, vy: 0, rot: 0, rustle: 0, life: true, base: m.material.color.clone(), fire: null, gone: 0 };
 }
@@ -118,18 +118,18 @@ function updatePuffs(dt) {
     if (P.t > P.life) { R.scene.remove(P.pts); P.pts.geometry.dispose(); P.pts.material.dispose(); LIFE.puffs.splice(k, 1); } }
 }
 const CROWD_SPECS = [
-  { pos: [-6.7, -2.6], spec: { body: { coat: true }, shirt: 0x9a8c74, trousers: 0x3e352c, coat: 0x2f2a26, face: "m2", beard: true, skin: { hair: 0x20140c, stubble: 0.3 }, hat: { color: 0x2a2420, y: 2.92, kind: "plains" } } },
-  { pos: [-7.6, -4.3], spec: { body: { skirt: true }, hairStyle: true, shirt: 0x6b4a5a, skirt: 0x4e3446, face: "w1", skin: { hair: 0x4a2c16, hairAmt: 1, stubble: 0 }, hat: { color: 0xc9b48a, band: 0x4a1f28, y: 3.0, tilt: -0.02, kind: "boater" } } },
-  { pos: [0.9, -7.0], spec: { body: { vest: true, kerchief: true }, shirt: 0xc2b08e, trousers: 0x5a4a3a, vest: 0x5a3a28, kerchief: 0x2d4a6a, face: "m3", beard: true, build: 0.4, skin: { hair: 0x0c0907, stubble: 0.2 }, hat: { color: 0x8a6a46, y: 2.94, kind: "cattle" } } },
-  { pos: [-0.2, -8.9], spec: { body: { skirt: true }, hairStyle: true, shirt: 0x3a4a5a, skirt: 0x2c3846, face: "w2", skin: { hair: 0x1c100a, stubble: 0 }, hat: null } },
-  { pos: [-6.2, -8.8], spec: { body: { kerchief: true, braces: true }, shirt: 0x8a3a2a, trousers: 0x3a3a40, kerchief: 0xb8a070, face: "scan", beard: true, build: -0.5, skin: { tint: 0xe0c0a4, hair: 0x3a2415, stubble: 0.4 }, hat: { color: 0x4a3a2a, y: 2.93, kind: "cattle" } } },
-  { pos: [1.9, -5.4], spec: { body: { coat: true }, shirt: 0xd0c4a8, trousers: 0x2a2622, coat: 0x1e1c1a, face: "m1", beard: true, build: 0.7, skin: { hairAmt: 1, hair: 0x9a968e, stubble: 0 }, hat: { color: 0x151312, y: 2.96, kind: "bowler" } } },
-  { pos: [-8.3, -6.0], spec: { body: { vest: true }, shirt: 0xb9a888, trousers: 0x463a30, vest: 0x3b2a1e, face: "m4", beard: true, build: 0.3, skin: { hair: 0x4a2a14, stubble: 0.35 }, hat: { color: 0x5a4632, y: 2.93, tilt: 0.05, kind: "plains" } } },
-  { pos: [-4.7, -9.7], spec: { body: { skirt: true }, hairStyle: true, shirt: 0x7a6a4a, skirt: 0x3e3226, face: "w3", skin: { hair: 0x0d0806, hairAmt: 1, stubble: 0 }, hat: { color: 0xd8c8a0, band: 0x1c2436, y: 3.0, kind: "boater" } } },
+  { pos: [-6.7, -2.6], spec: { body: { coat: true }, pat: { shirt: [1, 18, 0x5a4a44], trousers: [5, 13, 0x7a6c58] }, shirt: 0x9a8c74, trousers: 0x3e352c, coat: 0x2f2a26, face: "m2", beard: true, skin: { hair: 0x20140c, stubble: 0.3 }, hat: { color: 0x2a2420, y: 2.92, kind: "plains" } } },
+  { pos: [-7.6, -4.3], spec: { body: { skirt: true }, hairStyle: true, pat: { shirt: [3, 15, 0xd8c8b4], skirt: [3, 15, 0xc8b8a4] }, shirt: 0x6b4a5a, skirt: 0x4e3446, face: "w1", skin: { hair: 0x4a2c16, hairAmt: 1, stubble: 0 }, hat: { color: 0xc9b48a, band: 0x4a1f28, y: 3.0, tilt: -0.02, kind: "boater" } } },
+  { pos: [0.9, -7.0], spec: { body: { vest: true, kerchief: true }, pat: { shirt: [1, 20, 0x8a5a44], trousers: [4, 9, 0x8a7a60] }, shirt: 0xc2b08e, trousers: 0x5a4a3a, vest: 0x5a3a28, kerchief: 0x2d4a6a, face: "m3", beard: true, build: 0.4, skin: { hair: 0x0c0907, stubble: 0.2 }, hat: { color: 0x8a6a46, y: 2.94, kind: "cattle" } } },
+  { pos: [-0.2, -8.9], spec: { body: { skirt: true }, hairStyle: true, pat: { shirt: [2, 22, 0xc4c0b4], skirt: [2, 22, 0xb4b4ac] }, shirt: 0x3a4a5a, skirt: 0x2c3846, face: "w2", skin: { hair: 0x1c100a, stubble: 0 }, hat: null } },
+  { pos: [-6.2, -8.8], spec: { body: { kerchief: true, braces: true }, pat: { shirt: [4, 7, 0x1e1412] }, shirt: 0x8a3a2a, trousers: 0x3a3a40, kerchief: 0xb8a070, face: "scan", beard: true, build: -0.5, skin: { tint: 0xe0c0a4, hair: 0x3a2415, stubble: 0.4 }, hat: { color: 0x4a3a2a, y: 2.93, kind: "cattle" } } },
+  { pos: [1.9, -5.4], spec: { body: { coat: true }, pat: { trousers: [5, 11, 0x7c7466] }, shirt: 0xd0c4a8, trousers: 0x2a2622, coat: 0x1e1c1a, face: "m1", beard: true, build: 0.7, skin: { hairAmt: 1, hair: 0x9a968e, stubble: 0 }, hat: { color: 0x151312, y: 2.96, kind: "bowler" } } },
+  { pos: [-8.3, -6.0], spec: { body: { vest: true }, pat: { shirt: [5, 12, 0x3c4a5c], vest: [4, 14, 0x8a6a40] }, shirt: 0xb9a888, trousers: 0x463a30, vest: 0x3b2a1e, face: "m4", beard: true, build: 0.3, skin: { hair: 0x4a2a14, stubble: 0.35 }, hat: { color: 0x5a4632, y: 2.93, tilt: 0.05, kind: "plains" } } },
+  { pos: [-4.7, -9.7], spec: { body: { skirt: true }, hairStyle: true, pat: { shirt: [3, 13, 0xe0d0a8], skirt: [1, 10, 0x6a563c] }, shirt: 0x7a6a4a, skirt: 0x3e3226, face: "w3", skin: { hair: 0x0d0806, hairAmt: 1, stubble: 0 }, hat: { color: 0xd8c8a0, band: 0x1c2436, y: 3.0, kind: "boater" } } },
   { pos: [2.7, -8.2], spec: { body: { coat: true, kerchief: true }, shirt: 0x8c7c60, trousers: 0x3a3028, coat: 0x5a4a38, kerchief: 0x7a2418, face: "m5", beard: true, build: -0.2, skin: { hair: 0x2c1a0e, stubble: 0.4 }, hat: { color: 0x3a2e24, y: 2.94, kind: "cattle" } } },
-  { pos: [-7.8, -8.1], spec: { body: { kerchief: true, braces: true }, shirt: 0x5a6a7a, trousers: 0x2e2a26, kerchief: 0xc8b48a, face: "m2", build: -0.6, skin: { hair: 0x8a5a2c, stubble: 0.3 }, hat: { color: 0x6a5a48, y: 2.92, kind: "cattle" } } },
-  { pos: [-1.5, -10.5], spec: { body: { vest: true }, shirt: 0xd8ccb4, trousers: 0x2a2420, vest: 0x161412, face: "m4", skin: { hair: 0x241810, stubble: 0.7 }, hat: { color: 0x0e0d0c, y: 2.97, kind: "bowler" } } },
-  { pos: [3.6, -6.4], spec: { body: { skirt: true }, hairStyle: true, shirt: 0x8a5a4a, skirt: 0x5a3a30, face: "w1", skin: { hair: 0x7a3a18, hairAmt: 1, stubble: 0 }, hat: null } }
+  { pos: [-7.8, -8.1], spec: { body: { kerchief: true, braces: true }, pat: { shirt: [5, 11, 0xd0c8b4] }, shirt: 0x5a6a7a, trousers: 0x2e2a26, kerchief: 0xc8b48a, face: "m2", build: -0.6, skin: { hair: 0x8a5a2c, stubble: 0.3 }, hat: { color: 0x6a5a48, y: 2.92, kind: "cattle" } } },
+  { pos: [-1.5, -10.5], spec: { body: { vest: true }, pat: { trousers: [1, 16, 0x5a5248] }, shirt: 0xd8ccb4, trousers: 0x2a2420, vest: 0x161412, face: "m4", skin: { hair: 0x241810, stubble: 0.7 }, hat: { color: 0x0e0d0c, y: 2.97, kind: "bowler" } } },
+  { pos: [3.6, -6.4], spec: { body: { skirt: true }, hairStyle: true, pat: { shirt: [2, 18, 0xd8c8b0], skirt: [4, 6, 0x9a6a54] }, shirt: 0x8a5a4a, skirt: 0x5a3a30, face: "w1", skin: { hair: 0x7a3a18, hairAmt: 1, stubble: 0 }, hat: null } }
 ];
 function buildCrowd() {
   const n = Math.min(CROWD_SPECS.length, TIERS[R.tier].crowd);

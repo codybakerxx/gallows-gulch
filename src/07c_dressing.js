@@ -11,7 +11,7 @@ function barrelMesh(s = 1) {
 }
 // a lantern (05b): tin body, glass globe that glows at dusk (WORLD.windows drives it, 06), a wire bail
 function lanternMesh() {
-  if (!WORLD.lampMat) { WORLD.lampMat = new THREE.MeshStandardMaterial({ color: 0x2a2014, emissive: 0xffa040, emissiveIntensity: 0, emissiveMap: lampGlow(), roughness: 0.06, metalness: 0, envMapIntensity: 1.5 }); WORLD.windows.push(WORLD.lampMat); }
+  if (!WORLD.lampMat) { WORLD.lampMat = new THREE.MeshStandardMaterial({ color: 0x2a2014, emissive: 0xffa040, emissiveIntensity: 0, emissiveMap: lampGlow(), roughness: 0.06, metalness: 0 }); WORLD.windows.push(WORLD.lampMat); }
   const grp = new THREE.Group(); grp.add(lampGlass(WORLD.lampMat), lampParts(MAT.iron)); return grp;
 }
 // a wall bracket a lantern hangs from: a plate, an arm with its end turned up into a hook, a scroll beneath, all forged from square bar
@@ -22,7 +22,7 @@ function bracketMesh(len = 0.32) {
 }
 // a burlap sack, slumped under its own weight: it bulges at the foot, the cloth folds in to the neck, a twist of twine and a ruffled mouth
 function sackMesh(r) {
-  if (!MAT.burlap) MAT.burlap = new THREE.MeshStandardMaterial({ color: 0xa88e66, map: TEX.fabric.map, normalMap: TEX.fabric.normalMap, normalScale: new THREE.Vector2(1.6, 1.6), roughness: 0.97 });
+  if (!MAT.burlap) MAT.burlap = clothMat("linen", toLin(0xa08457), 1.5, { tone: 2.2, fold: 0.7, foldRep: 1.2, normalScale: new THREE.Vector2(2.4, 2.4) });
   const seg = 28, rows = 22, pos = [], uv = [], ix = [], ph = r() * 9, tilt = (r() - 0.5) * 0.12, fat = 0.94 + r() * 0.12; const prof = [[0.05, 0], [0.24, 0], [0.31, 0.04], [0.33, 0.11], [0.31, 0.2], [0.265, 0.29], [0.19, 0.365], [0.1, 0.42], [0.048, 0.455], [0.045, 0.47], [0.075, 0.5], [0.1, 0.545]], cv = new THREE.CatmullRomCurve3(prof.map(p => V3(p[0], p[1], 0)));
   for (let j = 0; j <= rows; j++) { const t = j / rows, c = cv.getPoint(t), fold = smoothstep(0.38, 0.75, t); for (let i = 0; i <= seg; i++) { const a = i / seg * TAU, cx = Math.cos(a), sz = Math.sin(a), k = 1 + 0.1 * tfbm(cx * 1.3 + ph, sz * 1.3 + c.y * 3, 3) + fold * 0.17 * Math.pow(Math.abs(Math.sin(a * 5 + ph + 1.4 * tfbm(cx + ph, sz, 2))), 0.8) - fold * 0.08 + (1 - fold) * 0.02 * Math.sin(a * 9 + c.y * 24);
     pos.push(cx * c.x * k * fat + tilt * c.y, c.y, sz * c.x * k * 0.84 + tilt * 0.6 * c.y); uv.push(i / seg * 5, c.y * 4 + 0.1); } }
@@ -118,7 +118,7 @@ function buildClutter() {
     const len = 0.25 + r() * 1.1, wd = 0.04 + r() * 0.1; return { x, z, y: 0.012, sx: len, sy: 0.022 + r() * 0.012, sz: wd, ry: r() * TAU, rz: (r() - 0.5) * 0.08 }; }, true); }
   // bottles outside the saloon (some standing, most lying), cans, a few horseshoes
   { const prof = [[0, 0.012], [0.02, 0.004], [0.031, 0], [0.036, 0.006], [0.0365, 0.02], [0.0365, 0.145], [0.034, 0.163], [0.024, 0.181], [0.0145, 0.197], [0.0122, 0.215], [0.0115, 0.236], [0.0155, 0.238], [0.0155, 0.25], [0.0115, 0.251], [0.0095, 0.244], [0, 0.23]].map(([a, b]) => new THREE.Vector2(a, b));
-    const g = new THREE.LatheGeometry(prof, 16), mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.06, metalness: 0.0, envMapIntensity: 1.7 }), cols = [0x1c2a10, 0x351a08, 0x16241e, 0x4a2c10].map(c => new THREE.Color(c).multiplyScalar(0.55));
+    const g = new THREE.LatheGeometry(prof, 16), mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.06, metalness: 0.0 }), cols = [0x2e3a1e, 0x3a2412, 0x26302a, 0x442c16].map(toLin);
     put(g, mat, Math.round(16 * k), () => { const [x, z] = pick(14, 24, -9.5, -6.5), lying = r() < 0.7; return { x, z, y: lying ? 0.034 : 0, sx: 1, ry: r() * TAU, rz: lying ? Math.PI / 2 : 0, col: cols[r() * 4 | 0] }; }); }
   { const g = canGeo(), mat = photoMat(PH.iron, 0xffffff, { metalness: 0.55 }), col = [0xffe8c8, 0xd0a888, 0xfff4e0].map(c => new THREE.Color(c));
     put(g, mat, Math.round(12 * k), () => { const [x, z] = pick(4, 50, -10, 10); return { x, z, y: 0.034, sx: 1, ry: r() * TAU, rz: Math.PI / 2, rx: (r() - 0.5) * 0.3, col: col[r() * 3 | 0] }; }); }
@@ -134,7 +134,7 @@ function tumbleweedGeo(seed) {
   const g = mergeGeos(parts); g.clearGroups(); return g;
 }
 function buildTumbleweeds() {
-  const k = TIERS[R.tier].clutter; if (!k) return; const n = Math.max(2, Math.round(3 * k)), mat = new THREE.MeshStandardMaterial({ color: 0xa4835a, roughness: 0.95, side: THREE.DoubleSide });
+  const k = TIERS[R.tier].clutter; if (!k) return; const n = Math.max(2, Math.round(3 * k)), mat = new THREE.MeshStandardMaterial({ color: toLin(0xa3937a), roughness: 0.95, side: THREE.DoubleSide });
   const geo = tumbleweedGeo(77), glowA = new THREE.InstancedBufferAttribute(new Float32Array(n), 1); geo.setAttribute("aGlow", glowA); weedGlowPatch(mat); /* (v48: the twigs glow hot where they burn: 12o) */
   const im = new THREE.InstancedMesh(geo, mat, n); im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; R.scene.add(im);
   const r = rng(91), weeds = []; for (let i = 0; i < n; i++) weeds.push(tumbleSpawn({ r, rad: 0.32 + r() * 0.12, q: new THREE.Quaternion(), ph: r() * TAU }, true));

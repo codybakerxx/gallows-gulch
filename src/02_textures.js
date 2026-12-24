@@ -37,20 +37,6 @@ function buildTextures() {
     for (let y = 0; y < M; y++) for (let x = 0; x < M; x++) { const i = (y * M + x) * 4, a = fbm(x / M * 4, y / M * 4, 4, 4, 4, 41), b = fbm(x / M * 9, y / M * 9, 9, 9, 3, 43);
       d[i] = (0.5 + 0.5 * a) * 255; d[i + 1] = (0.5 + 0.5 * b) * 255; d[i + 2] = 128; d[i + 3] = 255; }
     TEX.macro = dataTex(M, M, d, false); }
-  // fabric weave (tinted by material color)
-  TEX.fabric = buildSet(n2, n2, (u, v, o) => {
-    const a = Math.sin(u * 48 * TAU), b = Math.sin(v * 48 * TAU), top = (Math.floor(u * 48) + Math.floor(v * 48)) & 1;
-    const thread = top ? Math.abs(b) : Math.abs(a), f = fbm(u * 8, v * 8, 8, 8, 3, 81), fi = gnoise(u * 96, v * 96, 96, 96, 83);
-    o.h = 0.35 * thread + 0.12 * fi + 0.25 * f; const t = 0.9 + 0.07 * f + 0.02 * fi + 0.015 * thread;
-    o.r = o.g = o.b = t; o.ro = 0.88 + 0.08 * f;
-  }, 0.7);
-  // leather
-  TEX.leather = buildSet(n2, n2, (u, v, o) => {
-    const w = worley(u * 10, v * 10, 10, 10, 91), cr = smoothstep(0.08, 0.0, w.f2 - w.f1), f = fbm(u * 6, v * 6, 6, 6, 3, 93), p = gnoise(u * 80, v * 80, 80, 80, 95);
-    o.h = -0.6 * cr + 0.2 * p + 0.2 * f; const t = 0.82 + 0.14 * f - 0.18 * cr; o.r = o.g = o.b = t; o.ro = 0.55 + 0.2 * f + 0.15 * cr;
-  }, 1.2);
-  // felt (hats) and generic noise
-  TEX.felt = buildSet(128, 128, (u, v, o) => { const f = fbm(u * 8, v * 8, 8, 8, 4, 101); o.h = f; o.r = o.g = o.b = 0.88 + 0.12 * f; o.ro = 0.92; }, 0.6);
   // manila rope, laid flat: u goes round it with the strands (three of them, so they stand upright here), v runs one full turn of the lay.
   // The yarns inside each strand are twisted the other way, so they come out nearly straight along the rope: that is what makes rope look like rope
   TEX.rope = buildSet(256, 256, (u, v, o) => {
@@ -187,12 +173,11 @@ function buildMaterials() {
   MAT.glassLit = new THREE.MeshStandardMaterial({ color: 0x1a120a, emissive: 0xffa040, emissiveIntensity: 0.0, roughness: 0.2 });
   // lapped boards: bare and silvered, or with what is left of a coat of paint
   const clap = (c, col, keep) => { const m = weatherWood(photoMat(PH.clap, c, { normalScale: new THREE.Vector2(1.1, 1.1) }), null, [1.1, 1.1, 1]); const o = col ? painted(m, col, keep) : m; o.userData.lap = true; return o; };
-  MAT.siding = clap(0xffffff); MAT.sidingDark = clap(0xb8a48e); MAT.sidingRed = clap(0xffffff, 0x7c3626, 0.74); MAT.sidingWhite = clap(0xffffff, 0xd8d0be, 0.7); MAT.sidingOchre = clap(0xffffff, 0xb58a4c, 0.72); MAT.sidingGreen = clap(0xffffff, 0x6f7f66, 0.72);
+  MAT.siding = clap(0xffffff); MAT.sidingDark = clap(0xb8a48e); MAT.sidingRed = clap(0xffffff, 0x7c3626, 0.74); MAT.sidingWhite = clap(0xffffff, 0xd8d0be, 0.7); MAT.sidingOchre = clap(0xffffff, 0xa68c62, 0.7); MAT.sidingGreen = clap(0xffffff, 0x6f7f66, 0.72);
   MAT.trim = painted(timber(0xffffff), 0xcfc6b2, 0.72); MAT.trimDark = painted(timber(0xffffff), 0x4b3527, 0.74); MAT.trimGreen = painted(timber(0xffffff), 0x3f5647, 0.74);
   const planks = (c, k = 1.2) => weatherWood(photoMat(PH.plank, c, { normalScale: new THREE.Vector2(k, k) }), null, [1.2, 2.4]);
   MAT.plank = planks(0xffffff); MAT.door = planks(0xb39c86); MAT.shingle = weatherWood(photoMat(PH.shake, 0xffffff, { normalScale: new THREE.Vector2(1.3, 1.3) }), null, [1.2, 1.2]);
   MAT.brick = photoMat(PH.brick, 0xffffff, { normalScale: new THREE.Vector2(1.4, 1.4) });
-  MAT.hay = photoMat(PH.straw, 0xffffff, { normalScale: new THREE.Vector2(1.5, 1.5) });
-  MAT.canvas = new THREE.MeshPhysicalMaterial({ color: 0xd9ccb0, map: TEX.fabric.map, normalMap: TEX.fabric.normalMap, roughness: 0.92, side: THREE.DoubleSide,
-    sheen: 0.6, sheenRoughness: 0.7, sheenColor: new THREE.Color(0.5, 0.45, 0.38) });
+  MAT.hay = photoMat(PH.straw, new THREE.Color(0.8, 0.83, 0.98), { normalScale: new THREE.Vector2(1.5, 1.5) });
+  MAT.canvas = clothMat("linen", toLin(0xc9bc9e), 1.6, { tone: 1.3, fold: 0.3, foldRep: 0.5, normalScale: new THREE.Vector2(1.1, 1.1) }); // (cotton duck, sun-bleached)
 }

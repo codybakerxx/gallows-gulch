@@ -112,7 +112,7 @@ async function boot() {
   setProgress(0.12, "Weathering the lumber…"); await nextFrame();
   try { await loadSkies(tl, ASSETS, ["sky_day.jpg", "sky_dusk.jpg"]); await loadPhotos(tl, ASSETS, ["dirt_c.webp", "dirt_n.jpg", "dirt_o.webp", "scrub_c.webp", "scrub_n.jpg", "scrub_o.webp", "cliff_c.webp", "cliff_n.jpg", "cliff_o.webp", "stone_c.webp", "stone_n.jpg", "stone_o.webp",
     "wood_c.webp", "wood_n.jpg", "wood_o.webp", "clap_c.webp", "clap_n.jpg", "clap_o.webp", "plank_c.webp", "plank_n.jpg", "plank_o.webp", "shake_c.webp", "shake_n.jpg", "shake_o.webp",
-    "brick_c.webp", "brick_n.jpg", "brick_o.webp", "iron_c.webp", "iron_n.jpg", "iron_o.webp", "hide_c.webp", "hide_n.jpg", "hide_o.webp", "straw_c.webp", "straw_n.jpg", "straw_o.webp"]);
+    "brick_c.webp", "brick_n.jpg", "brick_o.webp", "iron_c.webp", "iron_n.jpg", "iron_o.webp", "hide_c.webp", "hide_n.jpg", "hide_o.webp", "straw_c.webp", "straw_n.jpg", "straw_o.webp", "linen_n.jpg", "wool_n.jpg", "felt_n.jpg", "folds_n.jpg"]);
     const pl = TEX.plants = await tl.loadAsync(ASSETS + "plants.webp"); if (R.tier === "low") shrinkTex(pl, 1024); pl.encoding = THREE.sRGBEncoding; pl.anisotropy = 4; pl.needsUpdate = true; }
   catch (e) { $("loadText").textContent = "The town couldn't load. Check your connection and reload the page."; console.error(e); return; }
   buildTextures(); buildMaterials();
@@ -123,7 +123,7 @@ async function boot() {
   try { [[xbot, head, horse, wear, heads], [col, nrm, spec]] = await Promise.all([models, texs, skinT]); }
   catch (e) { $("loadText").textContent = "The characters couldn't load. Check your connection and reload the page."; console.error(e); return; }
   await nextFrame(); prepareCharacters(xbot, head, col, nrm, spec, wear, heads, skins);
-  HOST = new Actor({ body: { coat: true }, shirt: 0x7d6a54, trousers: 0x3b3129, coat: 0x4a3526, boots: 0x2b1b10, gloves: 0x5a3a22, belt: 0x2a1a10,
+  HOST = new Actor({ body: { coat: true }, pat: { shirt: [5, 12, 0x3a2a22], trousers: [1, 15, 0x5a4c3e] }, shirt: 0x7d6a54, trousers: 0x3b3129, coat: 0x4a3526, boots: 0x2b1b10, gloves: 0x5a3a22, belt: 0x2a1a10,
     face: "m5", skin: { hair: 0x4a2f1a, stubble: 0.25 }, hat: { color: 0x6e5236, y: 2.86, tilt: -0.15, kind: "cattle" }, mask: 0x7a2418, gun: true, spurs: true, marker: true }, "host");
   MAN = new Actor({ body: { vest: true, openCollar: true }, openCollar: true, grime: 0.8, hairStyle: "hair_m2", bound: true, sweatDrops: true, shells: true, iris: 0x5b6a4a, shirt: 0x7c705d, trousers: 0x4e4034, vest: 0x2e2620, boots: 0x3a2516, bareHands: 0x9a6a50, skin: { tint: 0xeccab4, hair: 0x3a2a1c, stubble: 0.65 } }, "man");
   EXEC = new Actor({ body: {}, shirt: 0x1c1a19, trousers: 0x161413, boots: 0x111111, gloves: 0x141210, belt: 0x0e0d0c, hood: true, skin: {} }, "exec");

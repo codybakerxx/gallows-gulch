@@ -113,7 +113,7 @@ function buildTargets() {
     g.traverse(o => { o.userData.lamp = i; }); TGT.lamps.push({ g, glass, light, sw: GAL.swingers[i], broken: false, col: glass ? glass.material.color.getHex() : 0 }); });
   // debris, sparks, water, holes and cracks
   const tri = new THREE.BufferGeometry(); tri.setAttribute("position", new THREE.BufferAttribute(new Float32Array([-0.5, 0, -0.3, 0.5, 0, -0.45, 0.05, 0, 0.6]), 3)); tri.computeVertexNormals();
-  debrisKind("glass", tri, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.05, metalness: 0.2, side: THREE.DoubleSide, transparent: true, opacity: 0.85, envMapIntensity: 2 }), 160, { colors: [new THREE.Color(0xa8c0b8)], bounce: 0.25, flatX: false });
+  debrisKind("glass", tri, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.05, metalness: 0.2, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }), 160, { colors: [new THREE.Color(0xa8c0b8)], bounce: 0.25, flatX: false });
   debrisKind("splinter", splinterGeo(), MAT.wood, 80, { bounce: 0.3, flatX: false });
   debrisKind("straw", new THREE.BoxGeometry(0.16, 0.0022, 0.0034, 3, 1, 1), new THREE.MeshStandardMaterial({ color: toLin(0xcfb078), roughness: 0.9 }), 120, { bounce: 0, drag: 2.5, flutter: 1.4, flatX: false });
   debrisKind("clod", clodGeo(), new THREE.MeshStandardMaterial({ color: toLin(0x8a6a4a), roughness: 1 }), 60, { bounce: 0.2, flat: false });

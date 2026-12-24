@@ -58,7 +58,7 @@ function buildRunObstacles() {
 function buildRunScenery() {
   const T = TRAIL; if (!T.x) buildTrail(); const r = rng(808), chunk = 160, out = [];
   const K8 = plantKit(), G = K8.geo, KC = TIERS[R.tier].clutter, cMat = runCactusMat(), rMat = MAT.rock, dg = Math.min(1.25, TIERS[R.tier].grass || 1), pn = n => Math.max(2, Math.round(n * dg));
-  const snagMat = timberSilver(), ocoMat = new THREE.MeshStandardMaterial({ color: 0x4a4030, roughness: 0.9, normalMap: TEX.fabric.normalMap, normalScale: new THREE.Vector2(0.8, 0.8) });
+  const snagMat = timberSilver(), ocoMat = new THREE.MeshStandardMaterial({ color: toLin(0x7a6a4c), roughness: 0.9, normalMap: PH.dirt.normalMap, normalScale: new THREE.Vector2(0.8, 0.8) });
   const pebble = rockGeo(17, 1), slab = boulderGeo(47); slab.scale(1.6, 0.32, 1.1); // (a flat ledge of rock breaking the surface)
   const kinds = [{ geo: G.sageA, mat: K8.mat, plant: 1, n: pn(24), lat: [5.6, 70], s: [0.7, 1.5] }, { geo: G.sageB, mat: K8.mat, plant: 1, n: pn(18), lat: [5.6, 70], s: [0.7, 1.5] }, { geo: G.creosote, mat: K8.mat, plant: 1, n: pn(9), lat: [6.5, 80], s: [0.8, 1.4] }, { geo: G.brush, mat: K8.mat, plant: 1, n: pn(12), lat: [5.4, 60], s: [0.6, 1.3] },
     { geo: G.bunchA, mat: K8.soft, plant: 1, n: pn(60), lat: [5.0, 45], s: [0.6, 1.25], more: [{ n: pn(26), lat: [3.3, 5.0], s: [0.3, 0.7] }] }, { geo: G.seed, mat: K8.soft, plant: 1, n: pn(30), lat: [5.0, 40], s: [0.6, 1.2] },
@@ -132,8 +132,8 @@ function trailTex() {
     const w = worley(u * 20, v * 40, 20, 40, 169), pk = (w.id & 255) / 255, peb = pk > 0.8 - 0.3 * bank ? smoothstep(0.32, 0.12, w.f1) * (0.35 + 0.65 * bank) : 0;
     o.h = 0.22 * base + det * (0.06 + 0.16 * bank) + 0.08 * scuff * pack - 0.95 * dn + 0.42 * lp + 0.35 * bank * (0.5 + 0.5 * det) + 0.55 * peb;
     const t = 0.5 + 0.5 * base, lt = 1 + 0.1 * lp + 0.12 * bank + 0.05 * scuff * pack - 0.26 * dn;
-    o.r = lerp(0.43, 0.55, t) * lt; o.g = lerp(0.305, 0.39, t) * lt; o.b = lerp(0.21, 0.27, t) * lt; // (darker and redder than the sand around: packed, and the prints keep a little damp)
-    const loose = bank * 0.6 + lp * 0.4; o.r = lerp(o.r, 0.62 + 0.06 * det, loose * 0.55); o.g = lerp(o.g, 0.47 + 0.05 * det, loose * 0.55); o.b = lerp(o.b, 0.34 + 0.04 * det, loose * 0.55);
+    o.r = lerp(0.46, 0.56, t) * lt; o.g = lerp(0.385, 0.47, t) * lt; o.b = lerp(0.30, 0.37, t) * lt; // (darker than the sand around: packed, and the prints keep a little damp)
+    const loose = bank * 0.6 + lp * 0.4; o.r = lerp(o.r, 0.62 + 0.06 * det, loose * 0.55); o.g = lerp(o.g, 0.53 + 0.05 * det, loose * 0.55); o.b = lerp(o.b, 0.42 + 0.04 * det, loose * 0.55);
     if (peb > 0.05) { const pc = 0.4 + 0.22 * ((w.id >>> 8) & 255) / 255; o.r = lerp(o.r, pc * 1.04, peb); o.g = lerp(o.g, pc * 0.95, peb); o.b = lerp(o.b, pc * 0.85, peb); }
     o.ro = 0.96 - 0.14 * pack + 0.04 * bank - 0.06 * peb; o.ao = 1 - 0.55 * dn; }, 3.2);
   return TEX.trail;

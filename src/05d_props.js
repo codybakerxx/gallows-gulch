@@ -39,7 +39,7 @@ function brokenShape() { // its foot, left standing: a wall of glass with a snap
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); return softNormals(g, 40);
 }
 function bottleGlass(color, label = 0) { // color: the glass, held to the light
-  const W = TEXQ >= 512 ? 512 : 256, c = document.createElement("canvas"), o = document.createElement("canvas"); c.width = o.width = W; c.height = o.height = W; const g = c.getContext("2d"), q = o.getContext("2d"), r = rng(label * 31 + 5), S = W / 512, col = new THREE.Color(color).convertLinearToSRGB(), css = (k, a) => `rgba(${[col.r, col.g, col.b].map(v => Math.round(clamp(v * k, 0, 1) * 255)).join(",")},${a})`;
+  const W = TEXQ >= 512 ? 512 : 256, c = document.createElement("canvas"), o = document.createElement("canvas"); c.width = o.width = W; c.height = o.height = W; const g = c.getContext("2d"), q = o.getContext("2d"), r = rng(label * 31 + 5), S = W / 512, col = new THREE.Color(color).multiplyScalar(0.85), css = (k, a) => `rgba(${[col.r, col.g, col.b].map(v => Math.round(clamp(v * k, 0, 1) * 255)).join(",")},${a})`;
   g.scale(S, S); q.scale(S, S); g.fillStyle = css(1, 0.66); g.fillRect(0, 0, 512, 512); g.clearRect(0, 270, 512, 242); g.fillStyle = css(0.72, 0.9); g.fillRect(0, 270, 512, 242); // (a couple of fingers gone from the top)
   q.fillStyle = "rgb(255,14,0)"; q.fillRect(0, 0, 512, 512); for (let i = 0; i < 260; i++) { const x = r() * 512, y = r() * 512, l = 3 + r() * 16; q.fillStyle = `rgba(255,${70 + r() * 90},0,${0.1 + r() * 0.22})`; q.fillRect(x, y, l, 1 + r() * 2); } // (dust and scuffs)
   // the label: y 0.042 to 0.118 up the bottle, most of the way round
@@ -48,7 +48,7 @@ function bottleGlass(color, label = 0) { // color: the glass, held to the light
   g.fillStyle = ink; g.textAlign = "center"; g.textBaseline = "middle"; g.font = '700 30px "Zilla Slab",Georgia,serif'; g.fillText(L[0], cx, y0 + 40, 280); g.font = '46px "Sancreek","Rye",Georgia,serif'; g.fillText(L[1], cx, y0 + 85, 300); g.font = '700 21px "Zilla Slab",Georgia,serif'; g.fillText(L[2], cx, y0 + 127, 280);
   for (let i = 0; i < 240; i++) { const x = x0 + r() * 360, y = y0 + r() * 170, k = 2 + r() * r() * 26, s = g.createRadialGradient(x, y, 0, x, y, k); const t = r() < 0.6 ? "88,56,24" : "228,214,176"; s.addColorStop(0, `rgba(${t},${0.05 + r() * 0.16})`); s.addColorStop(1, `rgba(${t},0)`); g.fillStyle = s; g.fillRect(x - k, y - k, k * 2, k * 2); } g.restore(); edge(q); q.fillStyle = "rgb(255,205,0)"; q.fill();
   g.fillStyle = "#8a6238"; g.fillRect(0, 504, 512, 8); q.fillStyle = "rgb(255,230,0)"; q.fillRect(0, 504, 512, 8); // (the cork's own patch of it)
-  const m = new THREE.MeshStandardMaterial({ map: canvasTex(c), roughnessMap: canvasTex(o, false), roughness: 1, metalness: 0, transparent: true, envMapIntensity: 1.5 });
+  const m = new THREE.MeshStandardMaterial({ map: canvasTex(c), roughnessMap: canvasTex(o, false), roughness: 1, metalness: 0, transparent: true });
   m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
   { float gk = 1.0 - smoothstep(0.35, 0.6, roughnessFactor), gf = pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 2.4); // (more glass to look through at its edges: deeper there)
     diffuseColor.a = mix(diffuseColor.a, 1.0, gf * gk); diffuseColor.rgb *= 1.0 - 0.72 * gf * gk; if (gk < 0.5) diffuseColor.a = 1.0; }`); };

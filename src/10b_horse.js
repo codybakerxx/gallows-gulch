@@ -145,7 +145,7 @@ function horseReins() {
   const S = 16, n = (S + 1) * 4 * 2, g = new THREE.BufferGeometry(), ix = [], uv = new Float32Array(n * 2); // (four corners to each cross-section)
   for (let r = 0; r < 2; r++) for (let k = 0; k <= S; k++) { const a = (r * (S + 1) + k) * 4; for (let c = 0; c < 4; c++) { uv[(a + c) * 2] = [0, 0.06, 0.06, 0][c]; uv[(a + c) * 2 + 1] = k / S * 3; if (k < S) { const d = (c + 1) % 4; ix.push(a + c, a + d, a + c + 4, a + d, a + d + 4, a + c + 4); } } }
   g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); g.setIndex(ix);
-  const m = new THREE.Mesh(g, HORSE.reinMat || (HORSE.reinMat = new THREE.MeshStandardMaterial({ color: toLin(0x4a2f1c), map: TEX.leather.map, normalMap: TEX.leather.normalMap, roughness: 0.62, side: THREE.DoubleSide }))); m.frustumCulled = false; m.castShadow = true; m.userData.dyn = true; m.raycast = () => {}; m.visible = false; R.scene.add(m); return m;
+  const m = new THREE.Mesh(g, HORSE.reinMat || (HORSE.reinMat = new THREE.MeshStandardMaterial({ color: toLin(0x4a2f1c), map: hideTex(1.4).map, normalMap: hideTex(1.4).normalMap, roughness: 0.62, side: THREE.DoubleSide }))); m.frustumCulled = false; m.castShadow = true; m.userData.dyn = true; m.raycast = () => {}; m.visible = false; R.scene.add(m); return m;
 }
 function horseReinsLay(H, T) {
   const hand = T.opt.reins(_ht4), g = T.reins.geometry, P = g.attributes.position.array, N = g.attributes.normal.array, S = 16, A = HORSE.at, len = T.opt.reinLen || 0, ph = H.act.time / HORSE.clip.duration * TAU, sd = _ht5.set(1, 0, 0).transformDirection(H.grp.matrixWorld);
@@ -163,13 +163,15 @@ function horseReinsLay(H, T) {
 // ear tips) in their own colour; white socks and a blaze; hooves; wet eyes. The muscles, veins and creases are in the normal map, baked from a
 // far finer model, with how much light reaches in as its third channel. Per horse: coat = { points: 0-1, pointCol, blaze: 0-1, dapple: 0-1,
 // socks: [near fore, off fore, near hind, off hind] (m up the leg) }
+// a coat's colour as hair shows it: dusty and greyed, never a paint's red or gold
+function furCol(hex, k, top = 1) { const c = toLin(hex), l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; c.lerp(new THREE.Color(l * 1.25, l * 1.02, l * 0.8), 0.4).multiplyScalar(k); return c.multiplyScalar(Math.min(1, top / Math.max(c.r, 1e-4))); }
 function horseCoatMat(color, coat, u) {
-  const base = toLin(color).multiplyScalar(1.35), m = new THREE.MeshPhysicalMaterial({ color: base, normalMap: HORSE.tex.n, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide, roughness: 0.58, sheen: 0.22, sheenRoughness: 0.5, sheenColor: base.clone().multiplyScalar(1.2) });
+  const base = furCol(color, 1.35), m = new THREE.MeshPhysicalMaterial({ color: base, normalMap: HORSE.tex.n, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide, roughness: 0.58, sheen: 0.22, sheenRoughness: 0.5, sheenColor: base.clone().multiplyScalar(1.2) });
   m.userData.coat = Object.assign({ points: 1, pointCol: 0x0c0907, blaze: 0, dapple: 0, socks: [0, 0, 0, 0] }, coat); m.userData.U = u; m.onBeforeCompile = horseCoatCompile; m.customProgramCacheKey = () => "gulchHorse58"; return m;
 }
 function horseCoatCompile(sh) {
   const c = this.userData.coat || {}, U = this.userData.U, E = HORSE.eye.map(v => v.toFixed(4)); sh.uniforms.uBreath = U ? U.breath : { value: 0 };
-  sh.uniforms.uCoatA = { value: new THREE.Vector4(c.points ?? 1, c.blaze || 0, c.dapple || 0, 0) }; sh.uniforms.uSocks = { value: new THREE.Vector4(...(c.socks || [0, 0, 0, 0])) }; sh.uniforms.uPointCol = { value: toLin(c.pointCol ?? 0x0c0907).multiplyScalar(1.15) };
+  sh.uniforms.uCoatA = { value: new THREE.Vector4(c.points ?? 1, c.blaze || 0, c.dapple || 0, 0) }; sh.uniforms.uSocks = { value: new THREE.Vector4(...(c.socks || [0, 0, 0, 0])) }; sh.uniforms.uPointCol = { value: furCol(c.pointCol ?? 0x0c0907, 1.15) };
   sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aEx; varying vec3 vHp; varying float vEye; uniform float uBreath;")
     .replace("#include <begin_vertex>", `#include <begin_vertex>
       vHp = position; vEye = aEx.x; { float bl = smoothstep(-0.95, -0.55, position.z) * smoothstep(0.3, 0.0, position.z) * smoothstep(0.85, 1.0, position.y) * smoothstep(1.5, 1.3, position.y) * smoothstep(0.08, 0.2, abs(position.x)); transformed += normal * uBreath * bl; }`); // (it breathes)
@@ -222,7 +224,7 @@ function horseCoatCompile(sh) {
 }
 // ---- the mane, the forelock and the tail: locks of coarse hair (horsehair.webp: how light a strand is, which strand, how deep it lies, how much is there) ----
 function horseHairMat(color, u) {
-  const m = new THREE.MeshStandardMaterial({ map: HORSE.tex.hair, color: 0xffffff, roughness: 0.55, side: THREE.DoubleSide, alphaTest: 0.3, alphaToCoverage: true }), strand = { value: toLin(color).multiplyScalar(1.8).addScalar(0.005) };
+  const m = new THREE.MeshStandardMaterial({ map: HORSE.tex.hair, color: 0xffffff, roughness: 0.55, side: THREE.DoubleSide, alphaTest: 0.3, alphaToCoverage: true }), strand = { value: furCol(color, 1.9, 0.5).addScalar(0.005) };
   m.onBeforeCompile = sh => { sh.uniforms.strand = strand; sh.uniforms.uWind = u.wind;
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aEx; varying vec4 vEx; varying vec3 vHairT; uniform vec4 uWind;")
       .replace("#include <begin_vertex>", `#include <begin_vertex>
@@ -233,11 +235,11 @@ function horseHairMat(color, u) {
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec4 vEx; uniform vec3 strand; float hairA = 1.0; float hl = 0.0; float hAO2 = 1.0;")
       .replace("#include <map_fragment>", `
         { vec4 hs = texture2D(map, vUv); vec2 tu = vUv * vec2(1024.0, 512.0); float md = max(dot(dFdx(tu), dFdx(tu)), dot(dFdy(tu), dFdy(tu))); hs.a *= 1.0 + 0.24 * max(0.0, 0.5 * log2(max(md, 1e-6))); // (kept from vanishing as it's drawn smaller)
-          diffuseColor.a = hs.a; hairA = clamp((hs.a - 0.3) / max(fwidth(hs.a), 0.08) + 0.5, 0.0, 1.0); hl = hs.r; hAO2 = mix(0.4, 1.0, hs.b) * mix(0.55, 1.0, smoothstep(0.0, 0.16, vEx.w));
+          diffuseColor.a = hs.a; hairA = clamp((hs.a - 0.3) / max(fwidth(hs.a), 0.08) + 0.5, 0.0, 1.0); hl = hs.r; hAO2 = mix(0.62, 1.0, hs.b) * mix(0.7, 1.0, smoothstep(0.0, 0.16, vEx.w));
           diffuseColor.rgb = mix(strand, strand * vec3(1.55, 1.4, 1.25) + 0.006, smoothstep(0.55, 1.0, vEx.w) * 0.6) * (0.35 + 1.5 * hl) * (0.72 + 0.56 * hs.g) * mix(0.55, 1.0, hAO2); } // (bleached a little at the ends)`)
       .replace("#include <lights_fragment_begin>", `
         vec3 hT; { vec3 dp1 = dFdx(-vViewPosition), dp2 = dFdy(-vViewPosition); vec2 d1 = dFdx(vUv), d2 = dFdy(vUv); hT = normalize(dp1 * d2.x - dp2 * d1.x + vec3(1e-6)); }
-        #include <lights_fragment_begin>
+        ${THREE.ShaderChunk.lights_fragment_begin.replace(/directLight\.color \*= (all\( bvec2\( directLight\.visible, receiveShadow \) \) \? getShadow\( directionalShadowMap[^;]*);/, "directLight.color *= mix(0.3, 1.0, $1);")}
         #if NUM_DIR_LIGHTS > 0
         { vec3 hL = directionalLights[0].direction, hH = normalize(hL + geometry.viewDir); float sh1 = dot(normalize(hT + normal * (0.14 * (hl - 0.4))), hH), sh2 = dot(normalize(hT - normal * 0.18), hH), lit = clamp(dot(normal, hL) * 0.7 + 0.4, 0.0, 1.0) * hAO2;
           float k1 = pow(max(1.0 - sh1 * sh1, 0.0), 70.0), k2 = pow(max(1.0 - sh2 * sh2, 0.0), 14.0);
@@ -248,7 +250,7 @@ function horseHairMat(color, u) {
         #endif`)
       .replace("#include <aomap_fragment>", "#include <aomap_fragment>\nreflectedLight.indirectSpecular *= 0.3 * hAO2; reflectedLight.indirectDiffuse *= mix(0.4, 1.0, hAO2); reflectedLight.directSpecular *= hAO2;")
       .replace("#include <dithering_fragment>", "#include <dithering_fragment>\ngl_FragColor.a = max(hairA, 0.62);"); };
-  m.customProgramCacheKey = () => "gulchHorseHair58"; return m;
+  m.customProgramCacheKey = () => "gulchHorseHair58b"; return m;
 }
 // ---- the saddle, its blanket and the bridle: what each part is made of is in aEx (0 leather, 1 iron, 2 the stirrups' wood, 3 wool, 4 the mohair girth) ----
 function blanketTex() { // a wool blanket woven on a loom: stripes along its length, a band of stepped diamonds near the hem, dust and wear. Across: nose to tail; down: from the spine to the hem
@@ -259,7 +261,7 @@ function blanketTex() { // a wool blanket woven on a loom: stripes along its len
   g.putImageData(D, 0, 0); return (TEX.blanket = canvasTex(c));
 }
 function horseKitMat() {
-  if (HORSE.kitMat) return HORSE.kitMat; const m = HORSE.kitMat = new THREE.MeshStandardMaterial({ map: TEX.leather.map, normalMap: TEX.leather.normalMap, roughness: 0.6, side: THREE.DoubleSide });
+  if (HORSE.kitMat) return HORSE.kitMat; const m = HORSE.kitMat = new THREE.MeshStandardMaterial({ map: hideTex(1.4).map, normalMap: hideTex(1.4).normalMap, roughness: 0.6, side: THREE.DoubleSide });
   m.onBeforeCompile = sh => { sh.uniforms.uWool = { value: blanketTex() }; sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aEx; varying vec4 vEx; varying vec2 vKUv; varying vec3 vKp;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvEx = aEx; vKUv = uv; vKp = position;");
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
       varying vec4 vEx; varying vec2 vKUv; varying vec3 vKp; uniform sampler2D uWool; float kH(vec2 p) { return fract(sin(dot(floor(p), vec2(127.1, 311.7))) * 43758.5453); }

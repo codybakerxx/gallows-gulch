@@ -166,7 +166,12 @@ function patchFog(sunAz) {
     vec3 fogCol = mix(fogColor, hazeSun, hazeMix(fogMu));
     gl_FragColor.rgb = mix(gl_FragColor.rgb, fogCol, fogFactor);
   #endif
-  { float hiM = max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b)); if (!(hiM < 30.0)) gl_FragColor.rgb = hiM < 1.0e6 ? gl_FragColor.rgb * (30.0 / hiM) : vec3(0.02); }`; /* (v58: that last line: a grazing glint can run away at an edge, so it is held) */
+  { float hiM = max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b)); if (!(hiM < 14.0)) gl_FragColor.rgb = hiM < 1.0e6 ? gl_FragColor.rgb * (14.0 / hiM) : vec3(0.02); }`; /* (v58: that last line: a grazing glint can run away at an edge, so it is held) */
+  // v58: a rough thing seen from far off has its bumps smaller than a pixel. What the bumps lose there, the gloss takes up (Tokuyoshi and
+  // Kaplanyan's way), so rope, cloth and gravel don't sparkle in low sun
+  const g0 = "material.roughness = min( material.roughness, 1.0 );"; if (C.lights_physical_fragment.includes(g0)) C.lights_physical_fragment = C.lights_physical_fragment.replace(g0, `
+    { vec3 bnx = dFdx(normal), bny = dFdy(normal); float bk = min(0.5 * (dot(bnx, bnx) + dot(bny, bny)), 0.22), ba = material.roughness * material.roughness; material.roughness = sqrt(sqrt(clamp(ba * ba + bk, 0.0, 1.0))); }
+    ` + g0); else console.warn("gloss patch skipped");
 }
 // contact-hardening sun shadows (PCSS): find the average blocker depth, then widen the filter with the gap between blocker
 // and receiver — crisp where a boot meets the ground, soft at the far end of a long sunset shadow

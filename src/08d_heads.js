@@ -50,7 +50,7 @@ function faceGeo(name) {
 function strandMat(color, women, U) {
   const key = color + (women ? "w" : "m"), t = women ? strandTile() : FACES.tex.hair_m;
   const m = new THREE.MeshStandardMaterial({ map: t, color: 0xffffff, roughness: 0.55, side: THREE.DoubleSide, alphaTest: 0.3, alphaToCoverage: true });
-  if (women) m.defines = { SOFT_EDGE: 1 }; const H = { strand: { value: toLin(color).multiplyScalar(1.7).addScalar(0.006) } }; m.userData.H = H;
+  if (women) m.defines = { SOFT_EDGE: 1 }; const H = { strand: { value: furCol(color, 2.1, 0.55).addScalar(0.008) } }; m.userData.H = H;
   m.onBeforeCompile = sh => { Object.assign(sh.uniforms, H, { fear: U.fear, jaw: U.jaw });
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\n#ifdef SOFT_EDGE\nattribute float aEdge; varying float vHE;\n#endif\nattribute float aAO; varying float vHA; varying vec3 vHQ; uniform float fear, jaw;" + MORPH_GLSL).replace("#include <begin_vertex>", "#include <begin_vertex>\n#ifdef SOFT_EDGE\nvHE = aEdge;\n#endif\nvHA = aAO; vHQ = position; transformed = faceMorph(position, fear, jaw);");
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n#ifdef SOFT_EDGE\nvarying float vHE;\n#endif\nuniform vec3 strand; varying float vHA; varying vec3 vHQ; float hairA = 1.0;")
@@ -82,21 +82,22 @@ function hairUnderHat(name) { const k = name + "|hat"; if (FACES.hair[k]) return
   const o = new THREE.BufferGeometry(); for (const a in g.attributes) o.setAttribute(a, g.attributes[a]); o.setIndex(out); o.computeBoundingSphere(); return (FACES.hair[k] = o); }
 // ---- a felt or straw hat, its ribbon and its sweatband: one piece, told apart by aPart ----
 function hatMat(spec) {
-  const straw = spec.kind === "boater", m = new THREE.MeshStandardMaterial({ map: TEX.felt.map, normalMap: TEX.felt.normalMap, roughness: 0.95, side: THREE.DoubleSide, normalScale: new THREE.Vector2(straw ? 0.2 : 0.8, straw ? 0.2 : 0.8) });
-  const U = { feltC: { value: new THREE.Color(spec.color || 0x6b5236) }, bandC: { value: new THREE.Color(spec.band || 0x24170f) }, straw: { value: straw ? 1 : 0 } };
+  const straw = spec.kind === "boater", m = new THREE.MeshPhysicalMaterial({ normalMap: clothTex("felt", 1.2), roughness: 0.95, side: THREE.DoubleSide, normalScale: new THREE.Vector2(straw ? 0.2 : 1.2, straw ? 0.2 : 1.2), specularIntensity: straw ? 0.7 : 0.35, sheen: straw ? 0 : 0.35, sheenRoughness: 0.5, sheenColor: new THREE.Color(0.16, 0.14, 0.12) });
+  const U = { feltC: { value: dye(spec.color || 0x6b5236).multiplyScalar(1.25) }, bandC: { value: dye(spec.band || 0x24170f) }, straw: { value: straw ? 1 : 0 } };
   m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float aPart, aAO; varying float vPart, vAO; varying vec3 vHQ;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvPart = aPart; vAO = aAO; vHQ = position;");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 feltC, bandC; uniform float straw; varying float vPart, vAO; varying vec3 vHQ; float hrB = 0.0;" + CLOTH_GLSL)
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 feltC, bandC; uniform float straw; varying float vPart, vAO; varying vec3 vHQ; float hrB = 0.0;\n" + LEAN_GLSL + CLOTH_GLSL)
       .replace("#include <map_fragment>", `#include <map_fragment>
         float hb = step(20.5, vPart) * step(vPart, 21.5), hs = step(21.5, vPart), r = length(vHQ.xz), n1 = cn3(vHQ * 1.7 + 3.0), n2 = cn3(vHQ * 5.3);
         vec3 hc = feltC * mix(0.78, 1.16, n1 * 0.6 + n2 * 0.4);
-        hc = mix(hc, hc * 0.55 + vec3(0.012, 0.009, 0.006), smoothstep(0.35, 0.0, vHQ.y) * smoothstep(0.5, 0.8, n1 + 0.2) * step(r, 2.4) * (1.0 - straw)); // sweat soaked up from the band
-        hc = mix(hc, vec3(0.42, 0.35, 0.27), (0.25 * smoothstep(2.2, 3.6, r) + 0.18 * smoothstep(1.4, 2.2, vHQ.y)) * (0.4 + 0.8 * n2) * (1.0 - straw)); // the road's dust on the brim and crown
+        hc = mix(hc, hc * 0.55 + vec3(0.006, 0.0045, 0.003), smoothstep(0.35, 0.0, vHQ.y) * smoothstep(0.5, 0.8, n1 + 0.2) * step(r, 2.4) * (1.0 - straw)); // sweat soaked up from the band
+        hc = mix(hc, vec3(0.27, 0.19, 0.12), (0.25 * smoothstep(2.2, 3.6, r) + 0.18 * smoothstep(1.4, 2.2, vHQ.y)) * (0.4 + 0.8 * n2) * (1.0 - straw)); // the road's dust on the brim and crown
         if (straw > 0.5) { float a = atan(vHQ.x, vHQ.z), w = vHQ.y > 0.12 && r < 2.6 ? vHQ.y * 5.5 : r * 5.5, st = sin(w * 6.283) * 0.5 + 0.5, pl = sin(a * 190.0 + floor(w) * 3.14) * 0.5 + 0.5; hc *= 0.62 + 0.3 * st + 0.22 * pl; }
-        diffuseColor.rgb *= hc * 1.1; hrB = max(hb, hs);
+        vec3 clT = texture2D(normalMap, vUv).xyz; diffuseColor.rgb *= hc * 1.1 * mix(1.0, clT.z * 1.667, straw > 0.5 ? 0.4 : 1.6); hrB = max(hb, hs);
         if (hb > 0.5) diffuseColor.rgb = bandC * (0.8 + 0.4 * abs(sin(vHQ.y * 60.0)));
-        if (hs > 0.5) diffuseColor.rgb = vec3(0.16, 0.09, 0.05);
+        if (hs > 0.5) diffuseColor.rgb = vec3(0.085, 0.04, 0.02);
         diffuseColor.rgb *= mix(0.45, 1.0, vAO);`)
+      .replace("#include <normal_fragment_maps>", CLOTH_NORMAL("(clT.xy * 2.0 - 1.0) * normalScale * (1.0 - hrB)"))
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, 0.7, straw), 0.5, hrB);")
       .replace("#include <aomap_fragment>", "#include <aomap_fragment>\n{ float o = mix(0.3, 1.0, vAO); reflectedLight.indirectDiffuse *= o; reflectedLight.indirectSpecular *= o * o; }"); };
   m.customProgramCacheKey = () => "gulchHat"; return m;
@@ -104,12 +105,12 @@ function hatMat(spec) {
 // ---- holster and gun butt, spurs, the cord at the hood's neck, the rope at his wrists ----
 let KIT_MAT = null;
 function kitMat() { if (KIT_MAT) return KIT_MAT;
-  const m = KIT_MAT = new THREE.MeshStandardMaterial({ map: TEX.leather.map, normalMap: TEX.leather.normalMap, roughness: 0.6, side: THREE.DoubleSide });
+  const m = KIT_MAT = new THREE.MeshStandardMaterial({ map: hideTex(1.4).map, normalMap: hideTex(1.4).normalMap, roughness: 0.6, side: THREE.DoubleSide });
   m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float aPart, aAO; varying float vPart, vAO;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvPart = aPart; vAO = aAO;");
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vPart, vAO; float kW = 0.0, kM = 0.0;")
       .replace("#include <map_fragment>", `#include <map_fragment>
         kW = step(26.5, vPart) * step(vPart, 27.5); kM = step(27.5, vPart);
-        vec3 lc = diffuseColor.rgb * vec3(0.42, 0.24, 0.13) * 1.9; diffuseColor.rgb = kM > 0.5 ? vec3(0.44, 0.42, 0.39) * (0.6 + 0.8 * diffuseColor.r) : kW > 0.5 ? vec3(0.17, 0.075, 0.035) * (0.7 + 1.2 * diffuseColor.r) : lc; diffuseColor.rgb *= mix(0.4, 1.0, vAO);`)
+        vec3 lc = diffuseColor.rgb * vec3(0.27, 0.12, 0.055) * 1.6; diffuseColor.rgb = kM > 0.5 ? vec3(0.44, 0.42, 0.39) * (0.6 + 0.8 * diffuseColor.r) : kW > 0.5 ? vec3(0.17, 0.075, 0.035) * (0.7 + 1.2 * diffuseColor.r) : lc; diffuseColor.rgb *= mix(0.4, 1.0, vAO);`)
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = kM > 0.5 ? 0.36 : kW > 0.5 ? 0.38 : 0.62;").replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor = kM;"); };
   m.customProgramCacheKey = () => "gulchKit"; return m; }
 let CORD_MAT = null;

@@ -51,15 +51,15 @@ function decimate(geo, cell) {
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(U, 2)); g.setIndex(out); g.computeVertexNormals(); return g;
 }
 // ---- materials ----
-function texRep(t, r) { const c = t.clone(); c.repeat.set(r, r); c.needsUpdate = true; return c; }
-let FABRIC_FINE, FABRIC_COARSE, LEATHER_T, FELT_T, CARUNCLE, BUTTON_MAT, TEETH_MAT;
-function clothMat(color, fine, opts) {
-  if (!FABRIC_FINE) { FABRIC_FINE = { map: texRep(TEX.fabric.map, 3), normalMap: texRep(TEX.fabric.normalMap, 3), roughnessMap: texRep(TEX.fabric.orm, 3) }; FABRIC_COARSE = TEX.fabric; }
-  const T = fine ? FABRIC_FINE : FABRIC_COARSE;
-  return new THREE.MeshStandardMaterial(Object.assign({ color, map: T.map, normalMap: T.normalMap, roughnessMap: T.roughnessMap || T.orm, normalScale: new THREE.Vector2(0.7, 0.7) }, opts || {}));
-}
-function leatherMat(color, rough = 1) { return new THREE.MeshStandardMaterial({ color, map: TEX.leather.map, normalMap: TEX.leather.normalMap, roughnessMap: TEX.leather.orm, roughness: rough, normalScale: new THREE.Vector2(0.8, 0.8) }); }
+let CARUNCLE, BUTTON_MAT, TEETH_MAT;
+function leatherMat(color, rough = 1) { return photoAO(new THREE.MeshStandardMaterial({ color: dye(color).multiplyScalar(1.5), ...hideTex(1.4), roughness: rough, normalScale: new THREE.Vector2(0.9, 0.9) }), 0.6); }
 // clothing: one material, colour/roughness per part; the folds are in the garments themselves (people.glb), the shader adds weave, seams, wear and dirt
+const PATTERN_GLSL = `
+float pLine(float x, float w) { float f = max(fwidth(x), 1e-4), d = abs(fract(x) - 0.5); return mix(1.0 - smoothstep(w * 0.5 - f * 0.7, w * 0.5 + f * 0.7, d), w, smoothstep(0.35, 0.9, f)); }
+float pattern(vec2 u, float code) { float k = floor(code), z = fract(code) * 100.0; vec2 q = u * z;
+  if (k < 1.5) return pLine(q.x, 0.38); if (k < 2.5) return 0.5 * pLine(q.x, 0.5) + 0.5 * pLine(q.y, 0.5);
+  if (k < 3.5) { q.x += 0.5 * mod(floor(q.y), 2.0); vec2 c = fract(q) - 0.5; float f = max(fwidth(q.x), fwidth(q.y)), a = atan(c.y, c.x), r = length(c); return mix(1.0 - smoothstep(-0.7 * f, 0.7 * f, r - 0.13 - 0.09 * cos(a * 5.0)), 0.09, smoothstep(0.35, 0.9, f)); }
+  if (k < 4.5) return max(pLine(q.x, 0.09), pLine(q.y, 0.09)) * 0.85; return max(pLine(q.x, 0.16), pLine(q.x + 0.3, 0.07)); }`;
 const CLOTH_GLSL = `
   float ch3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
   float cn3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -98,12 +98,13 @@ const WOUND_PAINT = `
         vec2 wnd = woundN > 0.5 ? woundAt(WBP) : vec2(0.0);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.17, 0.014, 0.01), wnd.x * 0.93);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.035, 0.005, 0.004), wnd.y);`;
+// the stuff each garment is cut from: shirts, skirts and neckerchiefs are linen or cotton, coats, vests and trousers wool, boots and belts hide.
+// pat: a second colour woven or printed in ({ shirt: [kind, size, colour] }): 1 stripes, 2 gingham, 3 calico sprigs, 4 a wide check, 5 ticking
 function bodyMat(cols, opt = {}) {
-  if (!FABRIC_FINE) clothMat(0xffffff, true);
-  const m = new THREE.MeshPhysicalMaterial({ map: FABRIC_FINE.map, normalMap: FABRIC_FINE.normalMap, roughnessMap: FABRIC_FINE.roughnessMap, side: THREE.DoubleSide, normalScale: new THREE.Vector2(0.7, 0.7),
-    sheen: 0.5, sheenRoughness: 0.75, sheenColor: new THREE.Color(0.32, 0.3, 0.28) });
-  const U = { coatD: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3()) }, coatA: { value: [2.07, 1.07, 3.17, -0.03, 4.17, 5.25] }, partCol: { value: cols.concat([0x2a2018, 0xb08a48]).map(c => new THREE.Color(c)) },
-    partRough: { value: [0.95, 0.95, 0.92, 0.9, 0.62, 0.66, 0.92, 0.9, 0.7, 0.35, 0.32] }, hideN: { value: TEX.leather.normalMap }, hideC: { value: TEX.leather.map },
+  const m = new THREE.MeshPhysicalMaterial({ normalMap: clothTex("linen", 1), side: THREE.DoubleSide, specularIntensity: 0.45, sheen: 0.4, sheenRoughness: 0.55, sheenColor: new THREE.Color(0.2, 0.19, 0.175) });
+  const PT = opt.pat || {}, P4 = k => { const p = PT[k]; if (!p) return new THREE.Vector4(0, 0, 0, 0); const c = dye(p[2]); return new THREE.Vector4(c.r, c.g, c.b, p[0] + Math.min(0.99, p[1] / 100)); };
+  const U = { coatD: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3()) }, coatA: { value: [2.07, 1.07, 3.17, -0.03, 4.17, 5.25] }, partCol: { value: cols.map((c, i) => i === 8 ? new THREE.Color(c) : dye(c)).concat([new THREE.Color(0.06, 0.045, 0.03), new THREE.Color(0.62, 0.42, 0.17)]) }, pat: { value: [P4("shirt"), P4("trousers"), P4("vest"), P4("skirt")] },
+    partRough: { value: [0.95, 0.96, 0.96, 0.93, 0.62, 0.62, 0.95, 0.9, 0.7, 0.35, 0.32] }, woolN: { value: PH.wool.normalMap }, foldN: { value: PH.folds.normalMap }, hideN: { value: PH.hide.normalMap }, hideC: { value: PH.hide.map },
     grime: { value: opt.grime ?? 0.5 }, sweat: { value: 0 }, build: { value: opt.build || 0 }, ...woundUniforms() }; m.userData.U = U;
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
@@ -123,14 +124,27 @@ function bodyMat(cols, opt = {}) {
         }
       #endif`);
     if (opt.coatSim) sh.vertexShader = "#define COAT_SIM\nuniform vec3 coatD[6]; uniform float coatA[6];\n" + sh.vertexShader;
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vPart, vAO; varying vec3 vBP; uniform vec3 partCol[11]; uniform float partRough[11]; uniform float grime, sweat; uniform sampler2D hideN, hideC; float gpr, gHide, gSkin;" + CLOTH_GLSL + WOUND_GLSL)
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vPart, vAO; varying vec3 vBP; uniform vec3 partCol[11]; uniform float partRough[11]; uniform float grime, sweat; uniform sampler2D hideN, hideC, woolN, foldN; uniform vec4 pat[4]; float gpr, gHide, gSkin; vec2 gLean;\n" + LEAN_GLSL + PATTERN_GLSL + CLOTH_GLSL + WOUND_GLSL)
       .replace("#include <map_fragment>", `#include <map_fragment>
         int gp = int(vPart + 0.5);
         gHide = gp == 4 || gp == 5 ? 1.0 : 0.0; gSkin = gp == 8 ? 1.0 : 0.0; float hard = gp >= 9 ? 1.0 : 0.0;
         vec3 gpc = partCol[0]; gpr = partRough[0];
         for (int k = 0; k < 11; k++) { if (k == gp) { gpc = partCol[k]; gpr = partRough[k]; } }
         float gn = cn3(vBP * 9.0) * 0.6 + cn3(vBP * 23.0) * 0.4;
-        vec3 weave = diffuseColor.rgb; if (gHide > 0.5) weave = texture2D(hideC, vUv * 1.4).rgb * 1.15;
+        // (the clothes' UVs run 3.2 to the metre up the cloth and about 4 across it)
+        vec2 cu = vUv; float wool = gp == 1 || gp == 2 || gp == 3 ? 1.0 : 0.0; vec3 weave;
+        if (gHide > 0.5) { weave = texture2D(hideC, cu * vec2(1.0, 1.3)).rgb * 1.5; gLean = (texture2D(hideN, cu * vec2(1.0, 1.3)).xy * 2.0 - 1.0) * 1.1; }
+        else { vec3 wv = wool > 0.5 ? texture2D(woolN, cu * vec2(0.75, 0.9)).xyz : texture2D(normalMap, cu * vec2(1.7, 2.1)).xyz; weave = vec3(mix(1.0, wv.z * 1.667, 1.25)); gLean = (wv.xy * 2.0 - 1.0) * (wool > 0.5 ? 1.1 : 0.9);
+          int pk = gp == 0 ? 0 : gp == 1 ? 1 : gp == 3 ? 2 : gp == 6 ? 3 : -1; if (pk >= 0) { vec4 pt = pk == 0 ? pat[0] : pk == 1 ? pat[1] : pk == 2 ? pat[2] : pat[3]; if (pt.w >= 1.0) gpc = mix(gpc, pt.rgb, pattern(cu * vec2(1.0, 1.25), pt.w)); } }
+        { // creases: thrown across the sleeve at the elbow and the leg at the knee, stacked at the ankle and cuff, gathered up and down where a shirt's tucked in
+          float ax = abs(vBP.x), arm = smoothstep(0.17, 0.24, ax) * smoothstep(1.26, 1.34, vBP.y), up = 0.0, ac = 0.0;
+          if (gp == 0 || gp == 2 || gp == 6 && arm > 0.5) ac = arm * (0.4 + 0.8 * exp(-pow((ax - 0.43) / 0.085, 2.0)) + 0.5 * exp(-pow((ax - 0.21) / 0.05, 2.0)) + 0.55 * smoothstep(0.55, 0.68, ax));
+          if (gp == 0) { ac = max(ac, 0.22); up = (1.0 - arm) * (0.25 + 0.75 * exp(-pow((vBP.y - 1.09) / 0.08, 2.0))); }
+          else if (gp == 1) ac = 0.28 + 0.75 * exp(-pow((vBP.y - 0.52) / 0.085, 2.0)) + 0.95 * smoothstep(0.34, 0.12, vBP.y) + 0.6 * exp(-pow((vBP.y - 0.86) / 0.07, 2.0));
+          else if (gp == 2) { ac = max(ac, 0.18); up = (1.0 - arm) * 0.35 * smoothstep(1.1, 0.7, vBP.y); } else if (gp == 3) ac = 0.2 + 0.35 * exp(-pow((vBP.y - 1.12) / 0.06, 2.0)); else if (gp == 6) up = (1.0 - arm) * 0.4;
+          vec3 fa = ac > 0.01 ? texture2D(foldN, cu * vec2(0.62, 0.78) + float(gp) * 0.37).xyz : vec3(0.5, 0.5, 0.6), fb = up > 0.01 ? texture2D(foldN, cu.yx * vec2(0.4, 1.1) + 0.21).yxz : vec3(0.5, 0.5, 0.6);
+          gLean += (fa.xy * 2.0 - 1.0) * ac * 1.05 + (fb.xy * 2.0 - 1.0) * up * 0.95; float cav = min(mix(1.0, clamp(fa.z * 1.5 + 0.1, 0.3, 1.08), min(1.0, ac)), mix(1.0, clamp(fb.z * 1.5 + 0.1, 0.3, 1.08), min(1.0, up))); weave *= mix(1.0, cav, 0.45 * (1.0 - gHide)); }
+        gLean *= 1.0 - max(gSkin, hard);
         diffuseColor.rgb = mix(weave, vec3(1.0), max(gSkin, hard)) * gpc;
         if (gHide > 0.5) { float wr = smoothstep(0.5, 0.85, cn3(vBP * vec3(30.0, 14.0, 30.0))) * smoothstep(0.02, 0.2, vBP.y); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.7 + 0.012, wr * 0.35); gpr -= wr * 0.12; } // scuffed high spots
         if (gSkin > 0.5) diffuseColor.rgb *= 0.9 + 0.2 * cn3(vBP * 60.0);
@@ -139,23 +153,16 @@ function bodyMat(cols, opt = {}) {
           diffuseColor.rgb *= mix(1.0, 0.86 + 0.28 * cn3(vBP * 5.0 + 7.0), 1.0 - hard);
           diffuseColor.rgb *= 1.0 - grime * 0.3 * smoothstep(0.45, 0.85, gn) * (1.0 - hard);
           float dust = smoothstep(0.6, 0.08, vBP.y) * grime * (0.4 + 0.7 * gn);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.34, 0.26), dust * 0.55);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.27, 0.19, 0.12), dust * 0.6);
           float sw = sweat * (smoothstep(0.06, 0.0, abs(abs(vBP.x) - 0.165)) * smoothstep(1.24, 1.32, vBP.y) * smoothstep(1.46, 1.38, vBP.y)
             + smoothstep(0.07, 0.0, abs(vBP.x)) * smoothstep(1.16, 1.3, vBP.y) * step(0.0, vBP.z) + smoothstep(1.43, 1.5, vBP.y)) * (0.6 + 0.4 * gn);
           if (gp == 0) diffuseColor.rgb *= 1.0 - 0.3 * min(sw, 1.0);
-        } else if (gp == 4) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.34, 0.26), smoothstep(0.16, 0.0, vBP.y) * grime * (0.3 + 0.7 * gn) * 0.7);
+        } else if (gp == 4) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.27, 0.19, 0.12), smoothstep(0.16, 0.0, vBP.y) * grime * (0.3 + 0.7 * gn) * 0.7);
         diffuseColor.rgb *= mix(mix(0.55, 0.86, gSkin), 1.0, smoothstep(0.05, 0.8, vAO)); // dirt and shade gather where cloth meets cloth` + WOUND_PAINT.replace("WBP", "vBP") + `
         `)
-      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 1.0, max(gHide, gSkin)) * gpr; roughnessFactor = mix(roughnessFactor, 0.28, wnd.x * 0.8);")
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = gpr; roughnessFactor = mix(roughnessFactor, 0.28, wnd.x * 0.8);")
       .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor = step(9.5, vPart) * 0.9;")
-      .replace("#include <normal_fragment_maps>", `
-        { vec3 mN = gHide > 0.5 ? texture2D(hideN, vUv * 1.4).xyz * 2.0 - 1.0 : texture2D(normalMap, vUv).xyz * 2.0 - 1.0; mN.xy *= normalScale * (1.0 - max(gSkin, step(8.5, vPart)));
-          #ifdef USE_TANGENT
-            normal = normalize(vTBN * mN);
-          #else
-            normal = perturbNormal2Arb(-vViewPosition, normal, mN, faceDirection);
-          #endif
-        }`)
+      .replace("#include <normal_fragment_maps>", CLOTH_NORMAL("gLean"))
       .replace("#include <aomap_fragment>", "#include <aomap_fragment>\n{ float occ = mix(0.25, 1.0, vAO); reflectedLight.indirectDiffuse *= occ; reflectedLight.indirectSpecular *= occ; reflectedLight.directDiffuse *= mix(0.8, 1.0, vAO); }");
   };
   m.customProgramCacheKey = () => "gulchBody";
@@ -180,7 +187,6 @@ function handMat(color) {
   m.customProgramCacheKey = () => "gulchHand";
   return m;
 }
-function feltMat(color) { return new THREE.MeshStandardMaterial({ color, map: TEX.felt.map, normalMap: TEX.felt.normalMap, roughness: 0.95, side: THREE.DoubleSide }); }
 // ---- eyes: the scan has closed lids, so apertures are cut into them and real eyeballs sit behind ----
 // head-scan units; seam = closed-lid crease fitted per eye; u: -1 medial .. +1 lateral
 const EYE = { R: 0.235, hw: 0.28, list: [{ cx: -0.72, sg: -1 }, { cx: 0.53, sg: 1 }] };
@@ -239,7 +245,7 @@ const SKIN_LIGHT = `
 function skinMat(o, face) {
   const m = new THREE.MeshPhysicalMaterial({ map: FACES.tex["skin_" + face] || CHAR.headTex.col, normalMap: CHAR.headTex.nrm, roughness: 0.5, color: o.tint || 0xffffff, side: THREE.DoubleSide,
     ior: 1.4, sheen: 0.25, sheenRoughness: 0.6, sheenColor: new THREE.Color(0.3, 0.24, 0.22), clearcoat: 1, clearcoatRoughness: 0.2 });
-  const U = { hairCol: { value: new THREE.Color(o.hair || 0x2a1d14) }, hairAmt: { value: o.hairAmt ?? 1 }, stubble: { value: o.stubble ?? 0.35 }, sweat: { value: 0 }, fear: { value: 0 }, jaw: { value: 0 },
+  const U = { hairCol: { value: furCol(o.hair || 0x2a1d14, 4, 0.5).addScalar(0.01) }, hairAmt: { value: o.hairAmt ?? 1 }, stubble: { value: o.stubble ?? 0.35 }, sweat: { value: 0 }, fear: { value: 0 }, jaw: { value: 0 },
     eyeOpen: { value: 1 }, eyeGaze: { value: new THREE.Vector3(0, 0, 1) }, pupil: { value: 0.32 }, skinSpec: { value: CHAR.headTex.spec }, poreMap: { value: TEX.pores }, ...woundUniforms() };
   m.userData.U = U;
   m.onBeforeCompile = sh => {
@@ -488,23 +494,19 @@ function eyeMat(iris, U, pre) {
   return m;
 }
 function hoodMat() {
-  if (!FABRIC_FINE) clothMat(0xffffff, true);
-  const m = new THREE.MeshPhysicalMaterial({ color: 0x1a1816, map: FABRIC_COARSE.map, normalMap: FABRIC_COARSE.normalMap, roughnessMap: FABRIC_COARSE.orm, normalScale: new THREE.Vector2(1.1, 1.1), side: THREE.DoubleSide, roughness: 1,
-    sheen: 0.35, sheenRoughness: 0.7, sheenColor: new THREE.Color(0.1, 0.095, 0.09) });
-  m.onBeforeCompile = sh => {
+  const m = clothMat("linen", new THREE.Color(0.022, 0.02, 0.019), 2, { tone: 1.6, fold: 0.5, foldRep: 0.6, normalScale: new THREE.Vector2(1.6, 1.6), sheenColor: new THREE.Color(0.07, 0.066, 0.06) }), weave = m.onBeforeCompile;
+  m.onBeforeCompile = sh => { weave(sh);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vHL;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvHL = position;");
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vHL;")
       .replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\nif (vHL.z > 1.2 && length(vec2((abs(vHL.x + 0.095) - 0.625) / 0.36, (vHL.y - 1.67) / 0.19)) < 1.0) discard;");
-  };
+  }; m.customProgramCacheKey = () => "gulchHood";
   return m;
 }
 // a printed cotton bandana: the jaw works under it while he talks, and the hanging point flutters in the breeze
 function bandanaMat(color) {
-  if (!FABRIC_FINE) clothMat(0xffffff, true);
   const U = { talk: { value: 0 }, time: { value: 0 }, wind: { value: 0.5 } };
-  const m = new THREE.MeshPhysicalMaterial({ color, map: FABRIC_FINE.map, normalMap: FABRIC_FINE.normalMap, roughnessMap: FABRIC_FINE.roughnessMap, normalScale: new THREE.Vector2(0.8, 0.8), side: THREE.DoubleSide,
-    sheen: 0.6, sheenRoughness: 0.55, sheenColor: new THREE.Color(0.45, 0.25, 0.22) }); m.userData.U = U;
-  m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
+  const m = clothMat("linen", dye(color), 3, { tone: 1.2, fold: 0.45, foldRep: 0.8, sheenColor: new THREE.Color(0.22, 0.13, 0.11) }), weave = m.onBeforeCompile; m.userData.U = U;
+  m.onBeforeCompile = sh => { weave(sh); Object.assign(sh.uniforms, U);
     sh.vertexShader = "uniform float talk, time, wind;\nvarying vec2 vBU;\n" + sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
       vBU = uv;
       float jw = smoothstep(0.1, -1.3, position.y) * talk; transformed.y -= jw * 0.55; transformed.z += jw * 0.14;
@@ -516,7 +518,7 @@ function bandanaMat(color) {
         float dotm = smoothstep(0.17, 0.12, length(c + vec2(0.12 * sin(id * 6.28), 0.1 * cos(id * 6.28)))) * step(0.35, id);
         float swirl = smoothstep(0.05, 0.0, abs(length(c - vec2(0.15, -0.1)) - 0.28)) * step(id, 0.35) * smoothstep(-0.1, 0.2, c.x);
         float border = smoothstep(0.035, 0.02, abs(vBU.y - 0.06)) + smoothstep(0.035, 0.02, abs(vBU.y - 1.5));
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.72, 0.62), clamp((dotm + swirl * 0.8) * 0.75 + border * 0.6, 0.0, 0.85)); }`);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.48, 0.37), clamp((dotm + swirl * 0.8) * 0.75 + border * 0.6, 0.0, 0.85)); }`);
   };
   m.customProgramCacheKey = () => "gulchBandana"; return m;
 }
@@ -553,7 +555,7 @@ function buildCharacter(spec) {
   const sk = toLin(face.tone).multiply(new THREE.Color(spec.skin && spec.skin.tint || 0xffffff));
   const hangs = !!(spec.body && (spec.body.coat || spec.body.skirt) && (!spec.lod || R.tier !== "low")); // (long coats and skirts swing: Actor.updateCoat)
   const mats = bodyMat([spec.shirt || 0xb9ad97, spec.trousers || 0x4a4038, spec.coat || 0x5a4330, spec.vest || 0x2c2420, spec.boots || 0x3a2516, spec.belt || 0x2a1a10, spec.skirt || 0x5b3a3a, spec.kerchief || 0x8f2b1d, sk.getHex()],
-    { grime: spec.grime ?? 0.45, build: spec.build, coatSim: hangs });
+    { pat: spec.pat, grime: spec.grime ?? 0.45, build: spec.build, coatSim: hangs });
   if (hangs) { mats.customProgramCacheKey = () => "gulchBodyCoat"; ch.coatU = mats.userData.U.coatD.value; }
   const body = new THREE.SkinnedMesh(buildBodyGeo(spec.body || {}, spec.lod), mats); body.bind(ch.skeleton, new THREE.Matrix4()); root.add(body); ch.body = body;
   // scanned head on the head bone
