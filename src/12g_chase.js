@@ -56,13 +56,8 @@ const POSSE = [
 const SEAT = { y: 1.8, z: -0.25, eye: 2.48, hip: 0.17, eyeUp: 0.82, stirrup: [0.4, -0.6, 0.07] }; // on the horse (its own frame, metres): where the saddle sits along the back; the hips above the back (the
 // back itself is measured every frame from the gallop, 10b), the eye above the back, the stirrups in the saddle's frame
 
-function chaseHorse(color, reins, coat) {
-  const src = LIFE.horse, grp = THREE.SkeletonUtils.clone(src.grp); grp.visible = false; R.scene.add(grp);
-  let mesh; grp.traverse(o => { if (o.isMesh) mesh = o; }); const m = horseCoatMat(color, coat); m.sheen = 0.36; mesh.material = m; mesh.frustumCulled = false; // (its own coat: 10b)
-  coat = coat || {};
-  for (const c of [...grp.children]) if (c.userData.tack) grp.remove(c);
-  const mixer = new THREE.AnimationMixer(grp.children[0]), act = mixer.clipAction(src.act.getClip()); act.play(); act.time = Math.random() * 1.5;
-  const H = { grp, mesh, mixer, act, phase: Math.random(), pitch: 0, yaw: 0, roll: 0 }; horseTack(H, { reins: reins || (out => out.set(0, -99, 0)), hair: coat.hair ?? 0x1a120c }); horseTackShow(H, false); return H;
+function chaseHorse(color, reins, coat) { // saddled and bridled, its reins to the rider's hands (10b)
+  const H = Object.assign(horseMake(color, coat, { saddle: true, reins: reins || (out => out.set(0, -99, 0)) }), { phase: Math.random(), pitch: 0, yaw: 0, roll: 0, v: 9 }); H.grp.visible = false; horseTackShow(H, false); return H;
 }
 // the saddle's frame on a horse this frame (its back measured from the gallop): a point given in it, in the world
 function saddlePt(H, x, y, z, out) { const B = H.tack ? H.tack.back : { y: 1.65, pitch: 0 }, p = -B.pitch * 0.85, c = Math.cos(p), sn = Math.sin(p);
@@ -251,7 +246,7 @@ function chaseBegin(first) {
   C.horse.grp.visible = true; horseTackShow(C.horse, true); C.ribbon.visible = true; C.dust.pts.visible = true; runSceneryShow(true);
   meatClearTrail(); // (the last ride's steaks: 12o)
   for (const R0 of C.riders) { const a = R0.a; const pl = R0.ash && R0.ash.pile; if (pl) { R.scene.remove(pl); ASH.piles.splice(ASH.piles.indexOf(pl), 1); } /* (v42: a man burnt where he lay leaves a heap: gone with a retry) */ ashUndo(R0); R0.ashRel = null; R0.laserT = 0; if (R0.H.tack.reins) R0.H.tack.reins.visible = true; a.hang = null; a.ride = true; a.pre = (actor, dt) => riderPose(R0, dt); a.root.visible = true; a.wounds = []; for (const m of [a.ch.body.material.userData.U, a.ch.skin.userData.U]) m.woundN.value = 0;
-    R0.alive = true; R0.state = "trail"; R0.H.grp.visible = true; horseTackShow(R0.H, true); R0.gun.visible = R0.kind !== "lasso"; R0.hp = R0.kind === "last" ? K.last.hp : 1; R0.t = 0; R0.cool = 0; R0.free = null; R0.l = (R0.i - 2) * 1.5; R0.dl = 0;
+    R0.alive = true; R0.state = "trail"; R0.H.grp.visible = true; horseTackShow(R0.H, true); R0.H.fall = null; R0.gun.visible = R0.kind !== "lasso"; R0.hp = R0.kind === "last" ? K.last.hp : 1; R0.t = 0; R0.cool = 0; R0.free = null; R0.l = (R0.i - 2) * 1.5; R0.dl = 0;
     C.posseHidden = false; R0.d = K.pursuit.gap0 + R0.i * 3; R0.wob = Math.random() * TAU; R0.side = Math.random() < 0.5 ? -1 : 1; R0.stagger = 0; R0.lockL = null; R0.inPlace = false; setDetail(a.ch, false); if (R0.hatOff) { const h = R0.hatOff; h.parent.add(h.obj); h.obj.position.copy(h.p); h.obj.quaternion.copy(h.q); R0.hatOff = null; } }
   chaseUI("mount"); $("hud").classList.add("chase"); $("meta").textContent = ""; Sound.duck(0.25, 1.2);
   // the first time: the posse comes into view down the street, shouting, while you find a horse; a retry: straight into the saddle
@@ -305,7 +300,7 @@ function placeHorse(H, s, lat, latV, speed, dt, latA = 0, lift = 0, pitchAdd = 0
   const yaw = p2.yaw + Math.atan2(latV, Math.max(2, speed)) * CHASE_CFG.turnYaw, pitch = Math.atan2(yBack - yAhead, 3.2); // (it moves across the trail with its body still straight on: no crabbing)
   H.yaw = yaw; H.pitch += (pitch - H.pitch) * Math.min(1, dt * 6); H.roll += (clamp(-latA * 0.012, -0.07, 0.07) - H.roll) * Math.min(1, dt * 5);
   H.grp.position.set(p2.x, p2.y + lift, p2.z); H.grp.rotation.set(H.pitch + pitchAdd, yaw, H.roll, "YXZ");
-  H.act.timeScale = Math.max(0.2, speed / 4.4) * animK; H.mixer.update(dt); H.grp.updateMatrixWorld(true); horseTackUpdate(H, dt); return p2;
+  H.v = speed; H.act.timeScale = Math.max(0.2, speed / 4.4) * animK; H.mixer.update(dt); H.grp.updateMatrixWorld(true); horseTackUpdate(H, dt); return p2;
 }
 function gallopFeet(H, dt, pos, k) { // the four beats of a stride: a hoof hits at each, and throws up a little dust
   const ph = H.act.time / H.act.getClip().duration % 1, prev = H.ph ?? ph; H.ph = ph;
@@ -317,7 +312,7 @@ function updateMount(rdt, dt) {
   // (on the sheriff's side of the street, so the gallows doesn't hide them; they keep coming until you're up and facing away, and then they're simply behind you)
   const cen = _c4.set(0, 0, 0);
   if (C.first && C.st < M.dur) { C.riders.forEach((R0, i) => { const al = 26 - C.st * 6.5 + Math.abs(i - 2) * 2.6, sd = -4.2 + (i - 2) * 1.7; const [x, z] = streetPt(al, sd), H = R0.H;
-      H.grp.position.set(x, groundVis(x, z), z); H.yaw = Math.atan2(-STREET.a[0], -STREET.a[1]); H.grp.rotation.set(0, H.yaw, 0); H.act.timeScale = 2.1; H.mixer.update(dt); H.grp.updateMatrixWorld(true); R0.posed = true; cen.add(H.grp.position);
+      H.grp.position.set(x, groundVis(x, z), z); H.yaw = Math.atan2(-STREET.a[0], -STREET.a[1]); H.grp.rotation.set(0, H.yaw, 0); H.v = 9.2; H.act.timeScale = 2.1; H.mixer.update(dt); H.grp.updateMatrixWorld(true); horseTackUpdate(H, dt); R0.posed = true; cen.add(H.grp.position);
       if (Math.random() < dt * 3) kickDust(H.grp.position, 3, 1, 1.4, 1.1, 1.6); }); cen.multiplyScalar(1 / C.riders.length).add(_c3.set(0, 2.2, 0)); }
   else for (const R0 of C.riders) R0.posed = false;
   const p = placeHorse(C.horse, 0, 0, 0, C.st > M.dur * 0.8 ? 4 : 0.2, dt);

@@ -2,34 +2,8 @@
 const LIFE = { horse: null, birds: [], weed: null, dust: null, puffs: [], crowd: [] };
 // the bind pose only: three's bounds for relative morph targets add every target's full offset and come out several times too big
 function baseBox(g) { const p = g.attributes.position, b = new THREE.Box3(); for (let i = 0; i < p.count; i++) b.expandByPoint(_v1.set(p.getX(i), p.getY(i), p.getZ(i))); return b; }
-// weld the model's split triangles so it can be smooth-shaded (positions, uvs, colours and every morph target must agree)
-function weldMorph(g) {
-  const p = g.attributes.position, n = p.count, key = new Map(), remap = new Int32Array(n), keep = [];
-  for (let i = 0; i < n; i++) { const k = `${p.getX(i).toFixed(3)},${p.getY(i).toFixed(3)},${p.getZ(i).toFixed(3)}`; let j = key.get(k); if (j === undefined) { j = keep.length; key.set(k, j); keep.push(i); } remap[i] = j; }
-  const out = new THREE.BufferGeometry(), pick = a => { const it = a.itemSize, arr = new Float32Array(keep.length * it); keep.forEach((src, d) => { for (let c = 0; c < it; c++) arr[d * it + c] = a.array[src * it + c]; }); return new THREE.BufferAttribute(arr, it, a.normalized); };
-  for (const nm of Object.keys(g.attributes)) if (nm !== "normal") out.setAttribute(nm, pick(g.attributes[nm]));
-  out.morphAttributes.position = (g.morphAttributes.position || []).map(pick); out.morphTargetsRelative = g.morphTargetsRelative;
-  const idx = []; for (let i = 0; i < (g.index ? g.index.count : n); i++) idx.push(remap[g.index ? g.index.getX(i) : i]); out.setIndex(idx);
-  out.computeVertexNormals(); return out;
-}
-function prepHorse(gltf) {
-  let mesh; gltf.scene.traverse(o => { if (o.isMesh) mesh = o; });
-  const g0 = weldMorph(mesh.geometry); horseRegions(g0); // (what part of the horse each vertex is, from the model's paint; 10b)
-  let g = subdivideMorph(g0, 0.75); // (a smoother body: one level of Loop subdivision, morph targets and all; 10b)
-  const bb = baseBox(g), h = bb.max.y - bb.min.y, s = 2.2 / h; // ~2.2 m to the top of the head
-  { // the horse's own frame (metres, on the ground): fold the paddle of a tail into the dock, normals for every pose, and where the tack attaches
-    const M = new THREE.Matrix4().makeScale(s, s, s).premultiply(new THREE.Matrix4().makeTranslation(0, -bb.min.y * s, 0)), P = g.attributes.position, v = new THREE.Vector3();
-    const isTail = q => q.z < -1.27 && q.y > 1.15; let dockI = 0, dBest = 1e9;
-    for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(M); if (isTail(v)) continue; const d = v.distanceToSquared(_v1.set(0, 1.62, -1.18)); if (d < dBest) { dBest = d; dockI = i; } }
-    foldTail(g, M, isTail, dockI); g.computeVertexNormals(); morphNormals(g); HORSE.geo = g; HORSE.M = M; HORSE.s = s; horseAux(g, M); prepHorseRig(g, M); horseStandPrep(); } // (and a horse that stands still, for the town's horses: 10b, 12n)
-  mesh.geometry = g; mesh.updateMorphTargets();
-  // a bay: a warm brown coat with black points, a soft sheen and hair you can see up close (10b)
-  const m = horseCoatMat(0x6a3f24, { points: 1, pointCol: 0x0d0a08 });
-  mesh.material = m; mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false;
-  const grp = new THREE.Group(); grp.add(gltf.scene); gltf.scene.scale.setScalar(s); gltf.scene.position.y = -bb.min.y * s; grp.visible = false;
-  R.scene.add(grp);
-  const mixer = new THREE.AnimationMixer(gltf.scene); const act = mixer.clipAction(gltf.animations[0]); act.play();
-  LIFE.horse = { grp, mesh, mixer, act, t: 0, wait: 12 + Math.random() * 10, run: null, stepT: 0, dustT: 0 };
+function prepHorse(buf, skins) { // a bay: a warm brown coat with black points, no saddle on it (10b)
+  prepHorseModel(buf, skins); const H = LIFE.horse = Object.assign(horseMake(0x6a3f24, { points: 1, pointCol: 0x0d0a08, hair: 0x120c08 }, { saddle: false }), { t: 0, wait: 12 + Math.random() * 10, run: null, stepT: 0, dustT: 0 }); H.grp.visible = false;
 }
 // now and then a loose horse bolts in from the side of town and gallops off down the street into the sunset
 function updateHorse(dt) {
@@ -38,14 +12,14 @@ function updateHorse(dt) {
   if (!H.run) { H.wait -= dt; if (H.wait > 0) return;
     const fight = SIEGE.on && SIEGE.phase !== "chase"; // (in the shootout it gallops right across the street just past the gallows, where it can be seen and hit from the cover, then off up the street)
     const pts = (fight ? [streetPt(4, 14), streetPt(5.5, 7), streetPt(5.5, -7), streetPt(16, -2.5), streetPt(70, -1 + Math.random() * 2)] : [streetPt(-3, 24), streetPt(4.5, 7.5), streetPt(14, 2.5 + Math.random()), streetPt(110, -1 + Math.random() * 2)] /* (v53: round the general store's corner: it ran straight through its porch and front) */).map(q => V3(q[0], 0, q[1]));
-    H.run = { pts, seg: 0, d: 0, v: 5 }; H.grp.visible = true; H.yaw = Math.atan2(pts[1].x - pts[0].x, pts[1].z - pts[0].z); if (!H.tack) horseTack(H, { saddle: false }); horseTackShow(H, true); }
+    H.run = { pts, seg: 0, d: 0, v: 5 }; H.grp.visible = true; H.yaw = Math.atan2(pts[1].x - pts[0].x, pts[1].z - pts[0].z); H.fall = null; horseTackShow(H, true); }
   const Rn = H.run; let a = Rn.pts[Rn.seg], b = Rn.pts[Rn.seg + 1], len = a.distanceTo(b);
   Rn.v = Math.min(7.5, Rn.v + dt * 3); Rn.d += Rn.v * dt;
   if (Rn.d >= len) { Rn.d -= len; Rn.seg++; if (Rn.seg >= Rn.pts.length - 1) { H.run = null; H.grp.visible = false; horseTackShow(H, false); H.wait = SIEGE.on ? 9 + Math.random() * 7 : 45 + Math.random() * 40; return; } a = Rn.pts[Rn.seg]; b = Rn.pts[Rn.seg + 1]; len = a.distanceTo(b); }
   const p = _v1.copy(a).lerp(b, Rn.d / len); p.y = groundHeight(p.x, p.z); H.grp.position.copy(p);
   const want = Math.atan2(b.x - a.x, b.z - a.z), dy = ((want - H.yaw + Math.PI) % TAU + TAU) % TAU - Math.PI; H.yaw += dy * Math.min(1, dt * 2.2);
   H.grp.rotation.set(0, H.yaw, -dy * 0.25); // leans into the turn
-  H.act.timeScale = Rn.v / 4.0; H.mixer.update(dt); H.grp.updateMatrixWorld(true); horseTackUpdate(H, dt);
+  H.v = Rn.v; H.roll = -dy * 0.25; H.act.timeScale = Rn.v / 4.0; H.mixer.update(dt); H.grp.updateMatrixWorld(true); horseTackUpdate(H, dt);
   H.stepT += dt * Rn.v / 4.0; if (H.stepT > 0.375) { H.stepT = 0; Sound.hoof(H.grp.position); }
   H.dustT -= dt; if (H.dustT < 0 && LIFE.puffs.length < 50) { H.dustT = 0.2; puff(_v2.copy(p).add(_v3.set((Math.random() - 0.5) * 0.4, 0.15, (Math.random() - 0.5) * 0.4)), 5, 0.7, 0.4, 2.2, 0.5); }
 }

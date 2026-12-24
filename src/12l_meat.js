@@ -9,33 +9,31 @@ const _mt1 = new THREE.Vector3(), _mt2 = new THREE.Vector3(), _mt3 = new THREE.V
 const HORSE_CAPS = [[V3(0, 1.22, 0.85), V3(0, 1.17, -0.9), 0.42], [V3(0, 1.45, 0.92), V3(0, 1.95, 1.38), 0.22], [V3(0, 0.95, 0.6), V3(0, 0.15, 0.62), 0.11], [V3(0, 0.95, -0.72), V3(0, 0.15, -0.8), 0.11]];
 const HORSE_HC = 1.15; // (the height of the middle of its body: what it rolls about as it goes down)
 
-// v44: the horse's hit shapes, fitted to the mesh itself once (the standing horse's vertices, in its own frame): the body, the neck, the
-// head (it had none: the old neck capsule stopped at the poll, so a shot at the face went through), and the four legs. Each is a capsule
-// along the part's long axis, squeezed side to side to the part's own width (a horse is narrower than it is deep), with its ends carrying
-// the neck's bow, so a grazing horse's lowered head is where it's drawn
+// v44: the horse's hit shapes, fitted to the mesh itself once (its vertices as it stands, in its own frame): the body, the neck, the head
+// and the legs, each in an upper and a lower part. Each is a capsule along the part's long axis, squeezed side to side to the part's own
+// width (a horse is narrower than it is deep). v58: each end rides on a bone, so a shot meets the horse as it's drawn: a grazing head, a
+// leg folded in mid stride, the neck stretched at the gallop
 let HORSE_FIT = null;
 function horseFit() {
-  if (HORSE_FIT || !HORSE.stand || !HORSE.standHead) return HORSE_FIT; const St = HORSE.stand, P = St.pos, A = St.aLeg, hd = HORSE.standHead, n = P.length / 3;
-  const reg = { head: [], neck: [], bodyF: [], bodyB: [], LF: [], RF: [], LB: [], RB: [] };
-  for (let i = 0; i < n; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], w = A[i * 4 + 3], h = hd[i * 4 + 3], v = [x, y, z, w, h];
-    if (h > 0.5) reg.head.push(v); else if (w > 0.15) reg.neck.push(v); else if (y > 0.85) { if (z > -0.55) reg.bodyF.push(v); if (z < -0.15) reg.bodyB.push(v); } /* (the body in two, overlapping so there's no gap where they meet: the barrel's deeper at the chest than the loins) */ else reg[(x < 0 ? "L" : "R") + (z > -0.1 ? "F" : "B")].push(v); }
+  if (HORSE_FIT || !HORSE.ready) return HORSE_FIT; const g = HORSE.geo.body[0].attributes, P = g.position.array, SI = g.skinIndex.array, SW = g.skinWeight.array, n = P.length / 3, I = HORSE.id, reg = {}, of = {};
+  for (const [k, bs] of Object.entries({ head: ["head", "jaw"], neck: ["neck1", "neck2", "neck3"], body: ["back", "hips", "chest", "scapL", "scapR", "dock"], FL: ["humL", "foreL"], FR: ["humR", "foreR"], fL: ["fcanL", "fpasL", "fhoofL"], fR: ["fcanR", "fpasR", "fhoofR"], HL: ["femL", "tibL"], HR: ["femR", "tibR"], hL: ["hcanL", "hpasL", "hhoofL"], hR: ["hcanR", "hpasR", "hhoofR"] })) { reg[k] = []; for (const b of bs) of[I[b]] = k; }
+  reg.bodyF = []; reg.bodyB = [];
+  for (let i = 0; i < n; i++) { let b = 0, w = -1; for (let k = 0; k < 4; k++) if (SW[i * 4 + k] > w) { w = SW[i * 4 + k]; b = SI[i * 4 + k]; } const v = [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]], k = of[b]; // (each point goes with the bone that carries most of it)
+    const trunk = k === "body" || ((k === "FL" || k === "FR" || k === "HL" || k === "HR") && v[1] > 0.95); if (trunk) { if (v[2] > -0.55) reg.bodyF.push(v); if (v[2] < -0.15) reg.bodyB.push(v); } else if (k) reg[k].push(v); } // (the body in two, overlapping so there's no gap where they meet)
   const pct = (a, q) => { const s = a.slice().sort((p, r) => p - r); return s[Math.min(s.length - 1, Math.max(0, Math.round(q * (s.length - 1))))]; };
-  const fit = (L, rq, cut, flat) => { if (L.length < 12) return null; let cx = 0, cy = 0, cz = 0; for (const v of L) { cx += v[0]; cy += v[1]; cz += v[2]; } cx /= L.length; cy /= L.length; cz /= L.length;
+  const fit = (L, rq, cut, flat, ba, bb) => { if (L.length < 12) return null; let cx = 0, cy = 0, cz = 0; for (const v of L) { cx += v[0]; cy += v[1]; cz += v[2]; } cx /= L.length; cy /= L.length; cz /= L.length; if (Math.abs(cx) < 0.05) cx = 0;
     let syy = 0, szz = 0, syz = 0; for (const v of L) { const dy = v[1] - cy, dz = v[2] - cz; syy += dy * dy; szz += dz * dz; syz += dy * dz; } // (the long axis, in the side view)
     const ang = flat ? Math.PI / 2 : 0.5 * Math.atan2(2 * syz, syy - szz), ey = Math.cos(ang), ez = Math.sin(ang), u = [], perp = [], lat = [];
     for (const v of L) { const dy = v[1] - cy, dz = v[2] - cz; u.push(dy * ey + dz * ez); perp.push(Math.abs(-dy * ez + dz * ey)); lat.push(Math.abs(v[0] - cx)); }
-    if (flat) { const ys = L.map(v => v[1]), hi = pct(ys, 0.96), lo = pct(ys, 0.04); cy = (hi + lo) / 2; for (let i = 0; i < L.length; i++) perp[i] = Math.abs(L[i][1] - cy); } // (laid along it: the middle of its depth, not of its points)
-    const r = pct(perp, rq), rx = Math.max(0.03, pct(lat, rq)), u0 = pct(u, cut) + r * 0.55, u1 = pct(u, 1 - cut) - r * 0.55; // (the round ends of the capsule make up the rest)
-    const end = uu => { let w = 0, h = 0, k = 0; L.forEach((v, i) => { if (Math.abs(u[i] - uu) < 0.08) { w += v[3]; h += v[4]; k++; } }); return k ? [w / k, h / k] : [0, 0]; };
-    return { cx, a: [cy + ey * u0, cz + ez * u0], b: [cy + ey * Math.max(u0, u1), cz + ez * Math.max(u0, u1)], r, k: r / rx, wa: end(u0), wb: end(u1) }; };
-  HORSE_FIT = { bodyF: fit(reg.bodyF, 0.9, 0.02, true), bodyB: fit(reg.bodyB, 0.9, 0.02, true), /* (the body lies along the horse, nose to tail) */ neck: fit(reg.neck, 0.9, 0.03), head: fit(reg.head, 0.88, 0.04), legs: ["LF", "RF", "LB", "RB"].map(k => fit(reg[k], 0.9, 0.02)) };
-  HORSE_FIT.parts = [HORSE_FIT.bodyF, HORSE_FIT.bodyB, HORSE_FIT.neck, HORSE_FIT.head, ...HORSE_FIT.legs].filter(Boolean); return HORSE_FIT;
+    if (flat) { const ys = L.map(v => v[1]), hi = pct(ys, 0.97), lo = pct(ys, 0.04); cy = (hi + lo) / 2; for (let i = 0; i < L.length; i++) perp[i] = Math.abs(L[i][1] - cy); } // (laid along it: the middle of its depth, not of its points)
+    const r = pct(perp, rq), rx = Math.max(0.03, pct(lat, rq)), u0 = pct(u, cut) + r * 0.55, u1 = Math.max(u0, pct(u, 1 - cut) - r * 0.55); // (the round ends of the capsule make up the rest; u runs upward, or toward the nose)
+    return { cx, a: [cy + ey * u0, cz + ez * u0], b: [cy + ey * u1, cz + ez * u1], r, k: r / rx, wa: [I[ba], 0], wb: [I[bb], 0] }; };
+  const F = HORSE_FIT = { bodyF: fit(reg.bodyF, 0.9, 0.02, true, "back", "chest"), bodyB: fit(reg.bodyB, 0.9, 0.02, true, "hips", "back"), neck: fit(reg.neck, 0.9, 0.03, false, "neck1", "neck3"), head: fit(reg.head, 0.88, 0.03, false, "head", "head"), legs: [] };
+  for (const s of ["L", "R"]) F.legs.push(fit(reg["F" + s], 0.9, 0.02, false, "fore" + s, "hum" + s), fit(reg["f" + s], 0.9, 0.02, false, "fhoof" + s, "fcan" + s), fit(reg["H" + s], 0.9, 0.02, false, "tib" + s, "fem" + s), fit(reg["h" + s], 0.9, 0.02, false, "hhoof" + s, "hcan" + s));
+  F.parts = [F.bodyF, F.bodyB, F.neck, F.head, ...F.legs].filter(Boolean); return F;
 }
-// a point of a fitted part as the horse has it now: bowed with the neck when a standing horse grazes (as horseStandPt does a vertex)
-function horseFitPt(H, yz, wh, out) { let y = yz[0], z = yz[1]; const a = H.stand ? H.neckA || 0 : 0, w = wh[0] * a;
-  if (w) { const [py, pz, cf] = HORSE_POLL, np = HORSE.stand.neckP, b = -a * cf * wh[1]; if (b) { const ey = y - py, ez = z - pz; y = py + ey * Math.cos(b) - ez * Math.sin(b); z = pz + ey * Math.sin(b) + ez * Math.cos(b); }
-    const dy = y - np.x, dz = z - np.y; y = np.x + dy * Math.cos(w) - dz * Math.sin(w); z = np.y + dy * Math.sin(w) + dz * Math.cos(w); }
-  return out.set(0, y, z); }
+// a point of a fitted part as the horse has it now: carried by its bone (10b horseFK), in the plane down the horse's middle
+function horseFitPt(H, yz, wh, out) { const M = H.sk.S.boneMatrices, m = Math.round(wh[0]) * 16, y = yz[0], z = yz[1]; return out.set(M[m + 4] * y + M[m + 8] * z + M[m + 12], M[m + 5] * y + M[m + 9] * z + M[m + 13], M[m + 6] * y + M[m + 10] * z + M[m + 14]); }
 const _hfm = new THREE.Matrix4(), _hfo = new THREE.Vector3(), _hfd = new THREE.Vector3(), _hfa = new THREE.Vector3(), _hfb = new THREE.Vector3(), _hfo2 = new THREE.Vector3(), _hfd2 = new THREE.Vector3();
 function horseRayOne(H, ro, rd) {
   if (!H || !H.grp.visible || H.meat) return -1; H.grp.updateMatrixWorld(); const F = horseFit(); let best = -1;
@@ -55,7 +53,7 @@ function townHorseRay(ro, rd) { const H = LIFE.horse, t = H && (H.run || H.dead)
 // to the ground and settling. base: where its feet are; side: which way it rolls
 function horseFallPose(H, base, yaw, t, side) {
   const k1 = smoothstep(0, 0.32, t), k2 = Ease.inOut(smoothstep(0.22, 0.85, t)), bounce = t > 0.85 ? Math.exp(-(t - 0.85) * 9) * Math.sin((t - 0.85) * 22) * 0.05 : 0;
-  const pitch = 0.42 * k1 * (1 - smoothstep(0.4, 0.95, t)) + 0.06 * k2, roll = side * 1.42 * k2, drop = (HORSE_HC - 0.44) * k2 + bounce;
+  const pitch = 0.42 * k1 * (1 - smoothstep(0.4, 0.95, t)) + 0.06 * k2, roll = side * 1.42 * k2, drop = (HORSE_HC - (HORSE.halfW - 0.03 + (H.kit ? 0.05 : 0))) * k2 + bounce; H.fall = { k1, k2, side }; // (its legs fold and its neck goes down with it: 10b)
   _mtq.setFromEuler(_mte.set(pitch, yaw, roll, "YXZ")); H.grp.quaternion.copy(_mtq);
   H.grp.position.copy(base).add(_mt1.set(0, HORSE_HC - drop, 0)).add(_mt2.set(0, -HORSE_HC, 0).applyQuaternion(_mtq));
 }
@@ -295,5 +293,5 @@ function resetMeat() {
   for (const M of MEAT.list) R.scene.remove(M.m); MEAT.list = []; resetHerd();
   for (const z of MEAT.zaps) { z.t = 1; z.s.visible = false; } if (MEAT.blue) { MEAT.blue.life.fill(0); MEAT.blue.pts.visible = false; } if (MEAT.gold) { MEAT.gold.life.fill(0); MEAT.gold.pts.visible = false; }
   for (const L of MEAT.labels) { L.t = 1; L.s.visible = false; } for (const g of MEAT.rings) { g.t = 1; g.m.visible = false; }
-  const H = LIFE.horse; if (H && (H.dead || H.meat)) { H.dead = H.meat = null; H.run = null; H.grp.visible = false; H.grp.scale.setScalar(1); H.grp.rotation.set(0, 0, 0); horseTackShow(H, false); H.act.timeScale = 1; H.wait = 25 + Math.random() * 20; }
+  const H = LIFE.horse; if (H && (H.dead || H.meat)) { H.dead = H.meat = H.fall = null; H.run = null; H.grp.visible = false; H.grp.scale.setScalar(1); H.grp.rotation.set(0, 0, 0); horseTackShow(H, false); H.act.timeScale = 1; H.wait = 25 + Math.random() * 20; }
 }

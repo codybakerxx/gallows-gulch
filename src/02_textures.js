@@ -65,7 +65,7 @@ function buildTextures() {
     TEX.pores = normalMap(H, S, S, 1.6); }
   TEX.white = dataTex(1, 1, new Uint8Array([255, 255, 255, 255]), false);
   if (TIERS[R.tier].detail) buildDetail();
-  TEX.grass = spriteGrass(); TEX.sage = spriteSage(); TEX.dust = spriteDot(); TEX.cloth = spriteBunting();
+  TEX.dust = spriteDot(); TEX.cloth = spriteBunting();
 }
 // close-up detail: small tiling maps sampled a second time over the main textures, much finer than they are, and faded out with
 // distance. R: height (the surface is bumped from it in the shader), G: tone. grit: sand grains, grit and little stones in a 0.5 m tile
@@ -111,26 +111,6 @@ function gritWorld(m, scale = 1.4, amp = 0.006, tone = 0.4) {
   const key = m.customProgramCacheKey ? m.customProgramCacheKey() : ""; m.customProgramCacheKey = () => key + "|grit"; return m;
 }
 function canvasTex(c, srgb = true) { const t = new THREE.CanvasTexture(c); if (srgb) t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t; }
-function spriteGrass() {
-  const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d"), r = rng(5);
-  for (let i = 0; i < 70; i++) {
-    const x0 = 128 + (r() - 0.5) * 70, a = (r() - 0.5) * 1.5, len = 90 + r() * 140, bend = (r() - 0.5) * 60;
-    const l = 140 + r() * 70 | 0; g.strokeStyle = `rgb(${l},${l * 0.82 | 0},${l * 0.52 | 0})`; g.lineWidth = 1.5 + r() * 2.5;
-    g.beginPath(); g.moveTo(x0, 256); g.quadraticCurveTo(x0 + Math.sin(a) * len * 0.5, 256 - len * 0.6, x0 + Math.sin(a) * len + bend, 256 - len); g.stroke();
-  }
-  return canvasTex(c);
-}
-function spriteSage() {
-  const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d"), r = rng(9);
-  g.strokeStyle = "#4a3b2a"; g.lineWidth = 3;
-  for (let i = 0; i < 14; i++) { g.beginPath(); g.moveTo(128 + (r() - 0.5) * 30, 256); g.lineTo(128 + (r() - 0.5) * 200, 120 + r() * 90); g.stroke(); }
-  for (let i = 0; i < 900; i++) {
-    const a = r() * Math.PI, rad = Math.sqrt(r()) * 115, x = 128 + Math.cos(a) * rad * 1.05, y = 200 - Math.sin(a) * rad * 0.95;
-    const l = 105 + r() * 70 | 0; g.fillStyle = `rgba(${l * 0.85 | 0},${l | 0},${l * 0.78 | 0},0.9)`;
-    g.beginPath(); g.ellipse(x, y, 3 + r() * 4, 2 + r() * 3, r() * 3, 0, TAU); g.fill();
-  }
-  return canvasTex(c);
-}
 function spriteDot() {
   const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d");
   const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.4, "rgba(255,255,255,.35)"); gr.addColorStop(1, "rgba(255,255,255,0)");

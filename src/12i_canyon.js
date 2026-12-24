@@ -138,7 +138,7 @@ function updateVictory(rdt, dt) {
       canyonPebbles(V.p, V.v); kickDust(V.p, 24, 1.6, 1.2, 1.4, 1.8); } }
   else { V.ft += rdt; const ts = V.ft < CINE.leap - 0.6 ? CINE.slow : V.ft < CINE.leap ? lerp(CINE.slow, 1, Ease.inOut((V.ft - (CINE.leap - 0.6)) / 0.6)) : 1, sdt = rdt * ts; V.ts = ts; V.st += sdt;
     const H = C.horse; V.v.y -= 9.81 * sdt; V.p.addScaledVector(V.v, sdt); V.rot = Math.min(1.35, V.rot + sdt * (V.st < 0.5 ? 0.3 : 0.5));
-    H.grp.position.copy(V.p); H.grp.rotation.set(V.rot, H.yaw, Math.sin(V.st * 2.6) * 0.18, "YXZ"); H.act.timeScale = 2.6; H.mixer.update(sdt); H.grp.updateMatrixWorld(true); horseTackUpdate(H, sdt);
+    H.grp.position.copy(V.p); H.grp.rotation.set(V.rot, H.yaw, Math.sin(V.st * 2.6) * 0.18, "YXZ"); H.v = 11; H.act.timeScale = 2.6; H.mixer.update(sdt); H.grp.updateMatrixWorld(true); horseTackUpdate(H, sdt);
     canyonPebblesUpdate(sdt); updateChaseDust(sdt - rdt); // (the dust off the rim hangs in the slow motion)
     if (C.scream) { C.scream.set(MAN.ch.bones.Head.getWorldPosition(_c1)); C.scream.level(1 - 0.55 * clamp((V.ft - 1.0) / 4.0, 0, 1)); }
     if (!V.impact && V.p.y < C.canyonAt.floor + 1.5) { V.impact = true; V.it = V.ft; Sound.clip("canyon0", V.p.clone(), 2.4, 0, 0.6, 1, 25); if (C.scream) { C.scream.stop(0.15); C.scream = null; }
