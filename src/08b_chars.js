@@ -311,7 +311,7 @@ function skinMat(o, face) {
         #endif`)
       .replace("#include <aomap_fragment>", `#include <aomap_fragment>
         { float sao = 1.0 - vOcc * 0.85; reflectedLight.indirectDiffuse *= sao; reflectedLight.indirectSpecular *= sao * sao; reflectedLight.directDiffuse *= mix(1.0, sao, 0.4); }`)
-      .replace("#include <dithering_fragment>", "#include <dithering_fragment>\nif (!gl_FrontFacing) gl_FragColor.rgb = vec3(0.05, 0.016, 0.013);\ngl_FragColor.a = mix(0.5, 1.0, max(scalp, float(!gl_FrontFacing))); // 0.5 marks living skin for the scattering pass");
+      .replace("#include <dithering_fragment>", "#include <dithering_fragment>\nif (!gl_FrontFacing) gl_FragColor.rgb = inEye || vHP.z > 1.3 && abs(vHP.y - 1.62) < 0.3 ? diffuseColor.rgb * vec3(0.16, 0.055, 0.045) : vec3(0.05, 0.016, 0.013); // (the wet corner of the eye)\ngl_FragColor.a = mix(0.5, 1.0, max(scalp, float(!gl_FrontFacing))); // 0.5 marks living skin for the scattering pass");
   };
   m.customProgramCacheKey = () => "gulchSkin";
   return m;

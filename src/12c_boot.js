@@ -107,7 +107,7 @@ async function boot() {
   try { await Promise.race([Promise.all(['100px "Permanent Marker"', '60px "Sancreek"', '700 30px "Zilla Slab"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
   Sound.loadSong((window.GULCH_AUDIO || "audio/") + "soundtrack.mp3"); Sound.preloadVoices(Object.values(VOICE_LINES).map(v => v[0]));
   const models = Promise.all(["Xbot.glb", "LeePerrySmith.glb", "Horse.glb"].map(f => (f === "Horse.glb" ? loadBin : loadGLB)(ASSETS + f)).concat(loadBin(ASSETS + "people.glb").then(readWear), loadBin(ASSETS + "heads.glb"), loadGLB(ASSETS + "RevolverLow.glb").then(prepGunLow)));
-  const tl = new THREE.TextureLoader(), skins = {}, skinT = Promise.all(["skin_w1.jpg", "skin_w2.jpg", "skin_w3.jpg", "skin_m1.jpg", "skin_m2.jpg", "skin_m3.jpg", "skin_m4.jpg", "skin_m5.jpg", "skin_hand.jpg", "hair_w.webp", "hair_m.webp", "horse_n.jpg", "horsehair.webp"].map(f => tl.loadAsync(ASSETS + f).then(t => { skins[f.split(".")[0]] = t; })));
+  const tl = new THREE.TextureLoader(), skins = {}, skinT = Promise.all(["skin_w1.jpg", "skin_w2.jpg", "skin_w3.jpg", "skin_m1.jpg", "skin_m2.jpg", "skin_m3.jpg", "skin_m4.jpg", "skin_m5.jpg", "skin_hand.jpg", "hair_m.webp", "horse_n.jpg", "horsehair.webp"].map(f => tl.loadAsync(ASSETS + f).then(t => { skins[f.split(".")[0]] = t; })));
   const texs = Promise.all(["Map-COL.jpg", "Infinite-Level_02_Tangent_SmoothUV.jpg", "skin-spec.jpg"].map(f => tl.loadAsync(ASSETS + f)));
   setProgress(0.12, "Weathering the lumber…"); await nextFrame();
   try { await loadPhotos(tl, ASSETS, ["dirt_c.webp", "dirt_n.jpg", "dirt_o.webp", "scrub_c.webp", "scrub_n.jpg", "scrub_o.webp", "cliff_c.webp", "cliff_n.jpg", "cliff_o.webp", "stone_c.webp", "stone_n.jpg", "stone_o.webp",

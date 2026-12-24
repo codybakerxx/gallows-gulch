@@ -26,9 +26,20 @@ function outfit(t) {
   else { L.push("shirt", "t_shirt", "trousers", "belt", "skinn"); if (t.braces) L.push("braces"); }
   L.push("boots"); if (t.kerchief) L.push("kerch"); return L;
 }
+// under a coat the shirt is cut away; put that part back as the coat's lining, so that a seam that opens at the shoulder shows cloth and not the sky
+function liningGeo(full, cut) {
+  const C = 0.03, H = new Map(), key = (a, b, c) => a + "," + b + "," + c, q = cut.attributes.position, p = full.attributes.position, m = full.attributes.normal, ix = full.index.array, keep = [], near = new Int8Array(p.count).fill(-1);
+  for (const i of new Set(cut.index.array)) { const k = key(Math.floor(q.getX(i) / C), Math.floor(q.getY(i) / C), Math.floor(q.getZ(i) / C)); let l = H.get(k); if (!l) H.set(k, l = []); l.push([q.getX(i), q.getY(i), q.getZ(i)]); }
+  const isNear = i => { if (near[i] >= 0) return near[i]; const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.floor(x / C), b = Math.floor(y / C), c = Math.floor(z / C); near[i] = 0; for (let d = -1; d <= 1; d++) for (let e = -1; e <= 1; e++) for (let f = -1; f <= 1; f++) for (const v of H.get(key(a + d, b + e, c + f)) || []) if ((v[0] - x) ** 2 + (v[1] - y) ** 2 + (v[2] - z) ** 2 < C * C) return near[i] = 1; return 0; };
+  const front = i => m.getZ(i) > 0.1 && Math.abs(p.getX(i)) < 0.15; for (let t = 0; t < ix.length; t += 3) if (!front(ix[t]) && (!isNear(ix[t]) || !isNear(ix[t + 1]) || !isNear(ix[t + 2]))) keep.push(ix[t], ix[t + 1], ix[t + 2]);
+  const g = full.clone(); g.setIndex(keep); g.attributes.aPart.array.fill(2); const o = g.attributes.position; for (let i = 0; i < o.count; i++) if (Math.abs(p.getX(i)) < 0.2) o.setXYZ(i, p.getX(i) - m.getX(i) * 0.004, p.getY(i) - m.getY(i) * 0.004, p.getZ(i) - m.getZ(i) * 0.004); return g;
+}
 function buildBodyGeo(type, lod) {
   const key = JSON.stringify(type) + (lod ? "|lod" : ""); if (CHAR.bodyCache[key]) return CHAR.bodyCache[key];
-  const g = mergeGeos(outfit(type).map(n => ({ geo: CHAR.wear[lod && CHAR.wear[n + "_l"] ? n + "_l" : n] }))); g.clearGroups(); g.computeBoundingSphere(); return (CHAR.bodyCache[key] = g);
+  const L = outfit(type).map(n => { const k = lod && CHAR.wear[n + "_l"] ? n + "_l" : n; return { n, geo: CHAR.wear[k] }; }), kc = L.find(o => o.n === "kerch"); if (kc) kc.geo = neckerchief(L.filter(o => /^(shirt|vest|coat|t_)/.test(o.n)).map(o => (CHAR.wear[o.n].nm = o.n, CHAR.wear[o.n])));
+  { const o = L.find(q => q.n === "vest"); if (o) { o.geo = o.geo.clone(); layOver(o.geo, L.filter(q => /^(shirt|t_shirt)/.test(q.n)).map(q => q.geo), 0.0075, 0.05, 0.06); } }
+  if (type.coat) { const c = L.find(q => /^shirtc/.test(q.n)), f = CHAR.wear[c.n.replace("shirtc", "shirt")]; if (f) L.push({ n: "lining", geo: liningGeo(f, c.geo) }); }
+  const g = mergeGeos(L); g.clearGroups(); g.computeBoundingSphere(); return (CHAR.bodyCache[key] = g);
 }
 // keep only triangles whose vertices pass a test; groups for each test in order
 function splitGeo(g, tests) {

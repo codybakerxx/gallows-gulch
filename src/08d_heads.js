@@ -9,7 +9,7 @@ function prepareHeads(buf, tex) {
   const W = readWear(buf, (name, raw) => { if (name[0] === "l") FACES.lod[name.slice(4)] = raw; else FACES.shift[name.slice(5)] = raw; });
   for (const k in W) { const g = W[k], u = /^hat_/.test(k), m = /^(holster|spur|wrist)/.test(k); // (hats about their own middle, the rest about the head: both in scan units; what hangs on the body stays in metres)
     if (!m) { if (!u) g.translate(-HEAD_O.x, -HEAD_O.y, -HEAD_O.z); g.scale(1 / HEAD_S, 1 / HEAD_S, 1 / HEAD_S); }
-    g.deleteAttribute("skinIndex"); g.deleteAttribute("skinWeight"); g.computeBoundingSphere(); if (k === "hair_w") hairEdge(g); FACES.wear[k] = g; }
+    g.deleteAttribute("skinIndex"); g.deleteAttribute("skinWeight"); g.computeBoundingSphere(); FACES.wear[k] = g; }
   for (const k in tex) { const t = tex[k]; t.encoding = THREE.sRGBEncoding; t.anisotropy = Math.min(8, R.maxAniso || 1); t.flipY = !!(CHAR.headTex.col && /^skin_[wm]/.test(k) ? CHAR.headTex.col.flipY : true); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; FACES.tex[k] = t; }
 }
 // smooth normals from the faces themselves
@@ -20,28 +20,35 @@ function faceNormals(P, idx) { const N = new Float32Array(P.length);
 const FACE_LOD = { ultra: "a", high: "b", medium: "b", low: "c" }; // how fine a townsman's head is, by graphics tier
 const lodHead = (g, idx) => { const o = new THREE.BufferGeometry(); for (const k in g.attributes) o.setAttribute(k, g.attributes[k]); o.setIndex(new THREE.BufferAttribute(idx, 1)); o.boundingSphere = g.boundingSphere; return o; };
 // the scan's neck is wider than the one under the clothes: below the jaw it narrows to meet it, and its cut edge ends inside it
-function neckTable() { if (CHAR.neckR) return CHAR.neckR; const p = CHAR.wear.skino.attributes.position, NA = 24, y0 = 1.46, dy = 0.012, NY = 7, R_ = new Float32Array(NA * NY), cz = -0.028;
-  for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y < y0 - dy || y > y0 + NY * dy) continue; const x = p.getX(i), z = p.getZ(i) - cz, a = Math.round((Math.atan2(x, z) / (2 * Math.PI) + 1) * NA) % NA, q = clamp(Math.round((y - y0) / dy), 0, NY - 1), r = Math.hypot(x, z); if (r < 0.1 && r > R_[q * NA + a]) R_[q * NA + a] = r; }
-  const A = new Float32Array(NA); for (let a = 0; a < NA; a++) { let s = 0, n = 0; for (let q = 0; q < NY; q++) for (const d of [-1, 0, 1]) { const v = R_[q * NA + (a + d + NA) % NA]; if (v) { s += v; n++; } } A[a] = n ? s / n : 0.058; }
-  CHAR.neckR = { A, NA, cz };
-  for (const k in CHAR.wear) if (/^skin/.test(k)) { const q = CHAR.wear[k].attributes.position; for (let i = 0; i < q.count; i++) { const y = q.getY(i); if (y < 1.5) continue; const x = q.getX(i), z = q.getZ(i) - cz, r = Math.hypot(x, z), rn = A[Math.round((Math.atan2(x, z) / (2 * Math.PI) + 1) * NA) % NA], w = Math.min(r, rn) - 0.016 * smoothstep(1.512, 1.545, y), f = w / Math.max(r, 1e-5); q.setXYZ(i, x * f, Math.min(y, 1.548), z * f + cz); } } // (and the body's own neck runs up inside the head's)
-  return CHAR.neckR; }
-function seatNeck(g) { const T = neckTable(), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y > 1.56) continue; const x = p.getX(i), z = p.getZ(i) - T.cz, r = Math.hypot(x, z), f = (Math.atan2(x, z) / (2 * Math.PI) + 1) * T.NA, a = Math.floor(f), k = f - a;
-    const rn = lerp(T.A[a % T.NA], T.A[(a + 1) % T.NA], k), t = smoothstep(1.556, 1.522, y), want = Math.min(r, rn + lerp(0.0035, -0.004, smoothstep(1.524, 1.51, y))), q = lerp(r, want, t) / Math.max(r, 1e-5); p.setX(i, x * q); p.setZ(i, z * q + T.cz); } return g; }
+function neckTable(kind) { const M = CHAR.neckR || (CHAR.neckR = {}); if (M[kind]) return M[kind]; const p = CHAR.wear[kind].attributes.position, NA = 24, y0 = 1.464, dy = 0.012, NY = 6, T = new Float32Array(NA * NY), cz = -0.028;
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y < y0 - dy || y > y0 + NY * dy) continue; const x = p.getX(i), z = p.getZ(i) - cz, a = Math.round((Math.atan2(x, z) / TAU + 1) * NA) % NA, q = clamp(Math.round((y - y0) / dy), 0, NY - 1), r = Math.min(0.085, Math.hypot(x, z)); if (r > T[q * NA + a]) T[q * NA + a] = r; }
+  for (let k = 0; k < 40; k++) { const S = T.slice(); let any = 0; for (let q = 0; q < NY; q++) for (let a = 0; a < NA; a++) if (!S[q * NA + a]) { let s = 0, n = 0; for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const v = q + j < 0 || q + j >= NY ? 0 : S[(q + j) * NA + (a + i + NA) % NA]; if (v) { s += v; n++; } } if (n) T[q * NA + a] = s / n; else any = 1; } if (!any) break; }
+  for (let k = 0; k < 2; k++) { const S = T.slice(); for (let q = 0; q < NY; q++) for (let a = 0; a < NA; a++) { const g = (i, j) => S[clamp(q + j, 0, NY - 1) * NA + (a + i + NA) % NA]; T[q * NA + a] = 0.4 * g(0, 0) + 0.15 * (g(1, 0) + g(-1, 0) + g(0, 1) + g(0, -1)); } }
+  const at = (x, y, z) => { const f = (Math.atan2(x, z) / TAU + 1) * NA, h = clamp((y - y0) / dy, 0, NY - 1.001), a = Math.floor(f), b = Math.floor(h), i = f - a, j = h - b, g = (u, v) => T[v * NA + u % NA]; return lerp(lerp(g(a, b), g(a + 1, b), i), lerp(g(a, b + 1), g(a + 1, b + 1), i), j); };
+  for (const k in CHAR.wear) if (kind === "skinf" ? /^skinf/.test(k) : /^skin[no]/.test(k)) { const q = CHAR.wear[k].attributes.position; for (let i = 0; i < q.count; i++) { const y = q.getY(i); if (y < 1.476) continue; const x = q.getX(i), z = q.getZ(i) - cz, r = Math.hypot(x, z), top = y > 1.492, w = Math.min(r, at(x, Math.min(y, 1.492), z) - (top ? 0.004 : 0.001)), f = w / Math.max(r, 1e-5); q.setXYZ(i, x * f, Math.min(y, 1.492), z * f + cz); } } // (and the body's own neck ends just inside the head's)
+  return M[kind] = { at, cz }; }
+function seatNeck(g, kind) { const T = neckTable(kind), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y > 1.556) continue; const x = p.getX(i), z = p.getZ(i) - T.cz, r = Math.hypot(x, z), t = smoothstep(1.556, 1.524, y);
+    const want = T.at(x, y, z) + lerp(0.0012, -0.007, smoothstep(1.489, 1.474, y)), q = lerp(r, want, t) / Math.max(r, 1e-5); p.setX(i, x * q); p.setZ(i, z * q + T.cz); } return g; }
+// the scan is cut off ragged a little below the jaw: its cut edge is drawn down, straight, to just inside the collar
+function neckHem(g, kind) { const T = neckTable(kind), idx = g.index.array, E = new Map(), key = new Map(), p0 = g.attributes.position, id = new Int32Array(p0.count), n = p0.count, k3 = i => Math.round(p0.getX(i) * 1e5) + "," + Math.round(p0.getY(i) * 1e5) + "," + Math.round(p0.getZ(i) * 1e5);
+  for (const i of idx) { const k = k3(i); let v = key.get(k); if (v === undefined) key.set(k, v = key.size); id[i] = v; } for (let t = 0; t < idx.length; t += 3) for (let k = 0; k < 3; k++) { const a = id[idx[t + k]], b = id[idx[t + (k + 1) % 3]], e = a < b ? a * n + b : b * n + a; E.set(e, (E.get(e) || 0) + 1); }
+  const rim = new Set(); for (const [e, c] of E) if (c === 1) { rim.add(Math.floor(e / n)); rim.add(e % n); }
+  const p = p0.clone(), w = g.attributes.skinWeight.clone(), done = new Uint8Array(n); for (const i of idx) { if (done[i] || !rim.has(id[i])) continue; done[i] = 1; const y = p.getY(i); if (y > 1.56) continue; const x = p.getX(i), z = p.getZ(i) - T.cz, r = Math.hypot(x, z) || 1e-5, q = (T.at(x, 1.482, z) + 0.0012) / r; p.setXYZ(i, x * q, 1.482, z * q + T.cz); w.setXYZW(i, 0, 1, 0, 0); }
+  g.setAttribute("position", p); g.setAttribute("skinWeight", w); return g; }
 function faceGeo(name) {
   name = FACES.shift[name] ? name : "scan"; if (FACES.made[name]) return FACES.made[name];
-  let geo = CHAR.headGeo;
+  let geo = CHAR.headGeo; const lady = name[0] === "w";
   if (name !== "scan") { const src = CHAR.headGeo, P = src.attributes.position, S = FACES.shift[name], n = P.count, old = src.attributes.normal, Q = new Float32Array(n * 3), idx = src.index.array;
-    for (let i = 0; i < n * 3; i++) Q[i] = P.array[i] + S[i]; const na = CHAR.headN || (CHAR.headN = faceNormals(P.array, idx)), nb = faceNormals(Q, idx), N = new Float32Array(n * 3);
+    for (let i = 0; i < n * 3; i++) Q[i] = P.array[i] + S[i]; if (lady) softenFace(Q, 1); const na = CHAR.headN || (CHAR.headN = faceNormals(P.array, idx)), nb = faceNormals(Q, idx), N = new Float32Array(n * 3);
     for (let i = 0; i < n * 3; i += 3) { const x = old.array[i] + nb[i] - na[i], y = old.array[i + 1] + nb[i + 1] - na[i + 1], z = old.array[i + 2] + nb[i + 2] - na[i + 2], l = Math.hypot(x, y, z) || 1; N[i] = x / l; N[i + 1] = y / l; N[i + 2] = z / l; }
     geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(Q, 3)); geo.setAttribute("normal", new THREE.BufferAttribute(N, 3)); for (const a of ["uv", "aOcc"]) if (src.attributes[a]) geo.setAttribute(a, src.attributes[a]); geo.setIndex(src.index); }
-  const F = FACES.made[name] = { name, geo, skin: seatNeck(skinHeadGeo(geo)), tone: FACE_TONE[name] }; let low = null;
-  Object.defineProperty(F, "lowSkin", { get: () => low || (low = lodHead(F.skin, FACES.lod[FACE_LOD[R.tier]])) });
+  const NK = lady ? "skinf" : "skino", F = FACES.made[name] = { name, geo, skin: seatNeck(skinHeadGeo(geo), NK), tone: FACE_TONE[name] }, raw = lodHead(F.skin, F.skin.index.array); neckHem(F.skin, NK); let low = null;
+  Object.defineProperty(F, "lowSkin", { get: () => low || (low = neckHem(lodHead(raw, FACES.lod[FACE_LOD[R.tier]]), NK)) });
   return F;
 }
 // ---- hair: the strands' own picture, tinted; light runs along them (a bright band near the crown, a second softer coloured one) ----
 function strandMat(color, women, U) {
-  const key = color + (women ? "w" : "m"), t = FACES.tex[women ? "hair_w" : "hair_m"];
+  const key = color + (women ? "w" : "m"), t = women ? strandTile() : FACES.tex.hair_m;
   const m = new THREE.MeshStandardMaterial({ map: t, color: 0xffffff, roughness: 0.55, side: THREE.DoubleSide, alphaTest: 0.3, alphaToCoverage: true });
   if (women) m.defines = { SOFT_EDGE: 1 }; const H = { strand: { value: toLin(color).multiplyScalar(1.7).addScalar(0.006) } }; m.userData.H = H;
   m.onBeforeCompile = sh => { Object.assign(sh.uniforms, H, { fear: U.fear, jaw: U.jaw });
@@ -62,22 +69,16 @@ function strandMat(color, women, U) {
           #if NUM_DIR_LIGHT_SHADOWS > 0
             lit *= length(directLight.color) / max(length(directionalLights[0].color), 1e-3);
           #endif
-          reflectedLight.directSpecular += directionalLights[0].color * lit * (k1 * 0.10 + k2 * 0.5 * strand * (0.5 + hl)); }
+          reflectedLight.directSpecular += directionalLights[0].color * lit * (k1 * 0.03 + k1 * 0.5 * strand + k2 * 0.32 * strand * (0.5 + hl)); }
         #endif`)
       .replace("#include <aomap_fragment>", "#include <aomap_fragment>\nreflectedLight.indirectSpecular *= 0.35 * vHA; reflectedLight.indirectDiffuse *= mix(0.4, 1.0, vHA);")
       .replace("#include <dithering_fragment>", "#include <dithering_fragment>\ngl_FragColor.a = max(hairA, 0.62);"); };
   m.customProgramCacheKey = () => "gulchStrand" + (women ? "w" : ""); return m;
 }
-// how far in from its edge each point of a head of hair lies (0 at the hairline, 1 a few rows in): the edge thins out into single strands
-function hairEdge(g) { const p = g.attributes.position, idx = g.index.array, key = new Map(), id = new Int32Array(p.count); for (let i = 0; i < p.count; i++) { const k = Math.round(p.getX(i) * 500) + "," + Math.round(p.getY(i) * 500) + "," + Math.round(p.getZ(i) * 500); let v = key.get(k); if (v === undefined) key.set(k, v = key.size); id[i] = v; }
-  const E = new Map(), n = key.size, d = new Float32Array(n).fill(9), P = new Float32Array(n * 3); for (let i = 0; i < p.count; i++) { P[id[i] * 3] = p.getX(i); P[id[i] * 3 + 1] = p.getY(i); P[id[i] * 3 + 2] = p.getZ(i); }
-  for (let t = 0; t < idx.length; t += 3) for (let k = 0; k < 3; k++) { const a = id[idx[t + k]], b = id[idx[t + (k + 1) % 3]], e = a < b ? a * n + b : b * n + a; E.set(e, (E.get(e) || 0) + 1); }
-  const L = []; for (const [e, c] of E) { const a = Math.floor(e / n), b = e % n; if (c === 1) d[a] = d[b] = 0; L.push(a, b, Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2])); }
-  for (let r = 0; r < 12; r++) for (let i = 0; i < L.length; i += 3) { const a = L[i], b = L[i + 1], l = L[i + 2]; if (d[a] + l < d[b]) d[b] = d[a] + l; else if (d[b] + l < d[a]) d[a] = d[b] + l; }
-  const o = new Float32Array(p.count); for (let i = 0; i < p.count; i++) o[i] = Math.min(1, d[id[i]] / 0.32); g.setAttribute("aEdge", new THREE.BufferAttribute(o, 1)); }
 // what a hat covers is left off (a thick head of hair would stand through the crown); once the hat's off, all of it shows
-function hairUnderHat(name) { const k = name + "|hat"; if (FACES.hair[k]) return FACES.hair[k]; const g = FACES.wear[name], p = g.attributes.position, idx = g.index.array, out = [];
-  for (let t = 0; t < idx.length; t += 3) { const y = Math.max(p.getY(idx[t]), p.getY(idx[t + 1]), p.getY(idx[t + 2])); if (y < 2.86) out.push(idx[t], idx[t + 1], idx[t + 2]); }
+function hairUnderHat(name) { const k = name + "|hat"; if (FACES.hair[k]) return FACES.hair[k]; const g = FACES.wear[name], p = g.attributes.position, idx = g.index.array, out = [], lady = name === "lady", par = new Int32Array(p.count).map((v, i) => i), f = i => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; }, box = {};
+  if (!lady) { for (let t = 0; t < idx.length; t += 3) { par[f(idx[t])] = f(idx[t + 1]); par[f(idx[t + 1])] = f(idx[t + 2]); } for (let i = 0; i < p.count; i++) { const r = f(i), b = box[r] || (box[r] = [0, 0, 0]); b[0]++; b[1] += p.getY(i); b[2] += p.getZ(i); } }
+  for (let t = 0; t < idx.length; t += 3) { const y = Math.max(p.getY(idx[t]), p.getY(idx[t + 1]), p.getY(idx[t + 2])), b = box[f(idx[t])]; if (y >= 2.86 || b && b[0] < 400 && b[2] / b[0] > 0.75 && b[1] / b[0] > 2.1) continue; out.push(idx[t], idx[t + 1], idx[t + 2]); }
   const o = new THREE.BufferGeometry(); for (const a in g.attributes) o.setAttribute(a, g.attributes[a]); o.setIndex(out); o.computeBoundingSphere(); return (FACES.hair[k] = o); }
 // ---- a felt or straw hat, its ribbon and its sweatband: one piece, told apart by aPart ----
 function hatMat(spec) {
@@ -118,12 +119,12 @@ function dressHead(ch, spec) {
   const W = FACES.wear, head = ch.head, U = ch.skin.userData.U, face = ch.face.name, hairC = spec.skin && spec.skin.hair || 0x2a1d14, cast = o => (o.userData.cast = true, o);
   if (spec.hat) { const H = spec.hat, hat = new THREE.Group(), kind = H.kind || "cattle", m = cast(new THREE.Mesh(W["hat_" + kind + (spec.lod && R.tier !== "ultra" ? "_l" : "")], hatMat(H)));
     m.position.set(-0.08, -0.31, 0.07); hat.add(m); hat.position.set(0, H.y || 2.95, 0.05); hat.rotation.x = H.tilt ?? -0.08; head.add(hat); ch.hat = hat; }
-  const kind = spec.hairStyle === true ? "hair_w" : spec.hairStyle || (spec.hat ? "hair_m1" : spec.hood ? null : null);
-  if (kind) { const mat = strandMat(hairC, kind === "hair_w", U), full = W[kind], hid = spec.hat ? hairUnderHat(kind) : null, h = new THREE.Mesh(hid || full, mat); head.add(h); ch.hair = h;
+  if (spec.hairStyle === true && !W.lady) W.lady = womanHair(); const kind = spec.hairStyle === true ? "lady" : spec.hairStyle || (spec.hat ? "hair_m1" : spec.hood ? null : null);
+  if (kind) { const mat = strandMat(hairC, kind === "lady", U), full = W[kind], hid = spec.hat ? hairUnderHat(kind) : null, h = new THREE.Mesh(hid || full, mat); head.add(h); ch.hair = h;
     if (hid) { const y0 = ch.hat.position.y; h.onBeforeRender = () => { const on = ch.hat.parent === head && ch.hat.visible && ch.hat.position.y < y0 + 0.2; h.geometry = on ? hid : full; }; } }
   const b = spec.beard === false || spec.hood || spec.mask ? null : spec.beard && BEARD_OF[face]; if (b && W[b]) { const m = new THREE.Mesh(W[b], strandMat(spec.beard === true ? hairC : spec.beard, false, U)); head.add(m); ch.beard = m; }
   if (spec.hood) { const h = cast(new THREE.Mesh(W.hood, hoodMat())); head.add(h); ch.hood = h; head.add(new THREE.Mesh(W.hoodcord, cordMat())); }
-  if (spec.mask) { const mm = bandanaMat(spec.mask), MU = mm.userData.U; ch.maskTalk = MU.talk; ch.maskU = MU; head.add(cast(new THREE.Mesh(W.bandana, mm)), new THREE.Mesh(W.knot, mm)); }
+  if (spec.mask) { const mm = bandanaMat(spec.mask), MU = mm.userData.U; ch.maskTalk = MU.talk; ch.maskU = MU; if (!W.masked) W.masked = {}; if (!W.masked[face]) { const g = W.bandana.clone(); layOver(g, [ch.face.geo], 0.05, 0.45); g.computeVertexNormals(); W.masked[face] = g; } head.add(cast(new THREE.Mesh(W.masked[face], mm)), new THREE.Mesh(W.knot, mm)); }
 }
 function dressKit(ch, spec) { const W = FACES.wear, one = V3(0, 0, 0);
   if (spec.gun) attachBone(ch, "RightUpLeg", new THREE.Mesh(W.holster, kitMat()), V3(-0.158, 0.985, 0.0), 1, new THREE.Euler(0, 0, -0.08));
