@@ -28,6 +28,19 @@ on a desktop too.
   </tr>
 </table>
 
+**The new look (v58).** The pictures above, with the buttons, are from v57. These are the same places in v58, without them:
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/12-v58-gallows.jpg" alt="The gallows and the painted storefronts in low sun, long shadows across the dirt street" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/13-v58-street.jpg" alt="Main street from the general store's porch, looking back to the gallows" width="100%"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/14-v58-shootout.jpg" alt="Two armed townsfolk behind crates and barrels at sunset" width="100%"></td>
+    <td><img src="docs/screenshots/15-v58-getaway.jpg" alt="Looking back from the saddle at the posse, the sun going down behind them" width="100%"></td>
+  </tr>
+</table>
+
 ## How it plays
 
 **The round.** A stranger stands condemned at the gallows, and the host calls your letters to the crowd. Each wrong

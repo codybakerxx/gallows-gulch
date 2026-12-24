@@ -65,9 +65,11 @@ def build(fragment=False):
     os.makedirs(path("dist", "models"))
 
     with open(path("dist", "index.html"), "w", encoding="utf-8") as f:
-        if not fragment:
-            f.write(SKELETON[0])
-        f.write(head)
+        if fragment:
+            f.write(head)
+        else:  # (the title, the description and the styles go in the head)
+            top, page = head.split("</style>\n", 1)
+            f.write(SKELETON[0].replace("</head><body>", "") + top + "</style></head><body>\n" + page)
         for v in VENDOR:
             f.write(f'\n<script src="{CDN}{VENDOR[v]}"></script>')
         f.write('\n<script>window.GULCH_ASSETS = "models/"; window.GULCH_AUDIO = "audio/";</script>\n<script>\n' + js + "\n</script>\n")

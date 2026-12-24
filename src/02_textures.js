@@ -42,7 +42,7 @@ function buildTextures() {
   TEX.rope = buildSet(256, 256, (u, v, o) => {
     const st = u * 3 % 1, prof = Math.sqrt(Math.max(0, 1 - Math.pow(st * 2 - 1, 2))), q = (u + v) * 27, id = (Math.floor(q) % 27 + 27) % 27, y = 1 - Math.pow(Math.abs((q - Math.floor(q)) * 2 - 1), 2.2), fi = gnoise((u + v) * 81, v * 9, 81, 9, 111), fine = gnoise((u + v) * 135, v * 24, 135, 24, 117), stain = fbm(u * 3, v * 3, 3, 3, 3, 119), h1 = ((id * 73 + 31) % 97) / 97;
     o.h = 0.55 * y * (0.4 + 0.6 * prof) + 0.2 * fi + 0.16 * fine; const t = (0.5 + 0.38 * y) * (0.34 + 0.66 * Math.pow(prof, 0.55)) * (0.86 + 0.28 * h1) + 0.1 * fi + 0.07 * fine + 0.05 * stain;
-    o.r = 0.86 * t + 0.03; o.g = (0.71 - 0.03 * h1) * t + 0.018; o.b = (0.47 - 0.05 * h1) * t + 0.008; o.ro = 0.93; o.ao = 0.25 + 0.75 * Math.pow(prof, 0.6);
+    o.r = 0.82 * t + 0.03; o.g = (0.715 - 0.025 * h1) * t + 0.02; o.b = (0.565 - 0.045 * h1) * t + 0.014; o.ro = 0.93; o.ao = 0.25 + 0.75 * Math.pow(prof, 0.6);
   }, 2.2);
   // skin micro-detail: pores (pits) + fine wrinkle noise, tiled over the face
   { const S = 256, H = new Float32Array(S * S);
@@ -168,7 +168,7 @@ function buildMaterials() {
   MAT.wood = timber(0xffffff); MAT.woodDark = timber(0x9a8c7e); MAT.woodRed = timber(0xb07a66);
   MAT.iron = photoMat(PH.iron, 0xffffff, { metalness: 0.72, normalScale: new THREE.Vector2(0.8, 0.8) }); // (black iron, rusting at the edges)
   MAT.brass = wornMetal("brass", { s: 2.5 }); // (05c)
-  MAT.rope = stdMat(TEX.rope, 0xe6d3b4);
+  MAT.rope = stdMat(TEX.rope, 0xd2ccc4); // (weathered: greyer than new manila, or a low sun turns it gold)
   MAT.rock = gritWorld(triMat(PH.stone, 0xffffff, 1.6, {}, { key: "rock", bump: 1.1 }), 1.2, 0.004, 0.25);
   MAT.glassLit = new THREE.MeshStandardMaterial({ color: 0x1a120a, emissive: 0xffa040, emissiveIntensity: 0.0, roughness: 0.2 });
   // lapped boards: bare and silvered, or with what is left of a coat of paint

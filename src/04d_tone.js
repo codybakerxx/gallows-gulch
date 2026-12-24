@@ -30,7 +30,7 @@ const GradeShader = {
   uniforms: { tDiffuse: { value: null }, tGuide: { value: null }, tMeter: { value: null }, exposure: { value: 1 }, time: { value: 0 }, dusk: { value: 0 }, res: { value: new THREE.Vector2(1, 1) },
     vignette: { value: 1 }, grain: { value: 0.022 }, flash: { value: 0 }, fade: { value: 0 }, zoomBlur: { value: 0 },
     tDepth: { value: null }, sun: { value: new THREE.Vector2(0.5, 0.5) }, flare: { value: 0 }, sunCol: { value: new THREE.Color(1, 0.8, 0.6) },
-    look: { value: new THREE.Vector4(1.42, 1.38, 0.22, 0.12) } },
+    look: { value: new THREE.Vector4(1.52, 1.38, 0.22, 0.08) } },
   vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
   fragmentShader: `
     uniform sampler2D tDiffuse, tDepth, tGuide, tMeter; uniform float exposure, time, dusk, vignette, grain, flash, fade, flare, zoomBlur; uniform vec2 res, sun; uniform vec3 sunCol; uniform vec4 look; varying vec2 vUv;
@@ -58,7 +58,7 @@ const GradeShader = {
       // the lens: with the sun in frame and not blocked, ghosts of the iris line up through the centre and the glare lights the dust on the glass
       if (flare > 0.001) {
         float vis = 0.0; for (int k = 0; k < 5; k++) { vec2 o = vec2(cos(float(k) * 1.2566), sin(float(k) * 1.2566)) * 0.006 * float(k > 0); vis += step(0.9999995, texture2D(tDepth, clamp(sun + o, 0.001, 0.999)).x); }
-        vis *= 0.2 * flare;
+        vec2 past = max(abs(sun - 0.5) - 0.5, 0.0); vis *= 0.2 * flare * (1.0 - smoothstep(0.0, 0.12, max(past.x, past.y))); // (gone once the sun is out of the frame)
         if (vis > 0.001) {
           vec2 axis = vec2(0.5) - sun; vec3 fl = vec3(0.0);
           fl += ghost(vUv, sun + axis * 0.55, 0.035) * vec3(0.35, 0.55, 0.32);

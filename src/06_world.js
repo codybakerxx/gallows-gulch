@@ -245,7 +245,8 @@ function plantKit() {
 function buildScrub() {
   const T = TIERS[R.tier], K = plantKit(), avoid = (x, z) => (x > -5.6 && x < 3.2 && z > -7.2 && z < 2.6) || (Math.abs(x - LAY.board.x) < 2.5 && Math.abs(z - LAY.board.z) < 2.5);
   const inStreet = (x, z) => { const dx = x - STREET.o[0], dz = z - STREET.o[1], al = dx * STREET.a[0] + dz * STREET.a[1], sd = dx * STREET.r[0] + dz * STREET.r[1]; return al > 0 && al < 70 && Math.abs(sd) < 24; }, patchy = (x, z) => tfbm(x * 0.045 + 9, z * 0.045, 2) < -0.12;
-  const bushes = [], grass = []; for (const p of scatter(Math.round(260 * T.grass), 3.5, 95, (x, z) => avoid(x, z) || inStreet(x, z) || nearTrail(x, z, 3) && Math.hypot(x, z) > 25, 5)) bushes.push(p); for (const p of scatter(Math.round(520 * T.grass), 3.5, 90, (x, z) => avoid(x, z) || inStreet(x, z) || patchy(x, z), 6)) grass.push(p);
+  const bushes = [], grass = []; for (const p of scatter(Math.round(260 * T.grass), 3.5, 95, (x, z) => avoid(x, z) || inStreet(x, z) || nearTrail(x, z, 3) && Math.hypot(x, z) > 25, 5)) if (!(nearTrail(p.x, p.z, 5.4) && Math.hypot(p.x, p.z) > 12)) bushes.push(p); // (none on the trail the horses take)
+  for (const p of scatter(Math.round(520 * T.grass), 3.5, 90, (x, z) => avoid(x, z) || inStreet(x, z) || patchy(x, z), 6)) grass.push(p);
   const pick = (L, a, b) => L.filter((p, i) => { const t = (i * 0.618034) % 1; return t >= a && t < b; }), big = p => Math.hypot(p.x + 2, p.z + 3) > 7; const B = bushes.filter(big), sh = RICH();
   plantField(K.geo.sageA, K.mat, pick(B, 0, 0.34), 1.05, sh); plantField(K.geo.sageB, K.mat, pick(B, 0.34, 0.62), 1.05, sh); plantField(K.geo.creosote, K.mat, pick(B, 0.62, 0.78), 1.1, sh); plantField(K.geo.brush, K.mat, pick(B, 0.78, 1), 0.9, sh);
   plantField(K.geo.bunchA, K.soft, pick(grass, 0, 0.36), 0.8); plantField(K.geo.bunchB, K.soft, pick(grass, 0.36, 0.7), 0.85); plantField(K.geo.seed, K.soft, pick(grass, 0.7, 0.88), 0.8); plantField(K.geo.weed, K.mat, pick(grass, 0.88, 1), 0.85);

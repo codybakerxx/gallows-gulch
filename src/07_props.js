@@ -241,7 +241,7 @@ function boardDraw() {
   g.drawImage(boardPaper(W, H), 0, 0);
   const S = STATE; if (!S || !S.word) { g.fillStyle = "rgba(60,70,90,0.18)"; g.font = `${H * 0.16}px "Permanent Marker",cursive`; g.textAlign = "center"; g.fillText("GALLOWS GULCH", W / 2, H * 0.56); BOARD.tex.needsUpdate = true; return; }
   g.textAlign = "left"; g.textBaseline = "alphabetic"; g.font = `${H * 0.07}px "Permanent Marker",cursive`;
-  g.fillStyle = "rgba(90,90,100,0.45)"; g.fillText(S.word.length + " LETTERS", W * 0.05, H * 0.12);
+  g.fillStyle = "rgba(38,40,58,0.62)"; g.fillText(S.word.length + " LETTERS", W * 0.05, H * 0.12);
   g.textAlign = "center"; g.font = `${BOARD.font}px "Permanent Marker",cursive`;
   BOARD.slots.forEach((sl, i) => {
     g.strokeStyle = "#1b2246"; g.lineWidth = BOARD.font * 0.06; g.lineCap = "round";
@@ -250,7 +250,7 @@ function boardDraw() {
     g.save(); g.beginPath(); g.rect(sl.x - sl.w / 2, sl.y - BOARD.font, sl.w * p, BOARD.font * 1.3); g.clip();
     g.fillStyle = S.lostReveal[i] ? "#a82a1e" : "#18204a"; g.fillText(S.word[i], sl.x, sl.y); g.restore();
   });
-  g.textAlign = "left"; g.font = `${BOARD.wfont * 0.5}px "Permanent Marker",cursive`; g.fillStyle = "rgba(90,90,100,0.6)"; g.fillText("MISSED", W * 0.05, BOARD.wy);
+  g.textAlign = "left"; g.font = `${BOARD.wfont * 0.5}px "Permanent Marker",cursive`; g.fillStyle = "rgba(38,40,58,0.72)"; g.fillText("MISSED", W * 0.05, BOARD.wy);
   g.textAlign = "center"; g.font = `${BOARD.wfont}px "Permanent Marker",cursive`;
   S.wrong.forEach((w, i) => { const x = BOARD.wx0 + i * BOARD.wstep + BOARD.wstep / 2; g.save(); g.beginPath(); g.rect(x - BOARD.wstep / 2, BOARD.wy - BOARD.wfont, BOARD.wstep * w.prog, BOARD.wfont * 1.3); g.clip(); g.fillStyle = "#a82a1e"; g.fillText(w.ch, x, BOARD.wy); g.restore(); });
   BOARD.tex.needsUpdate = true;
