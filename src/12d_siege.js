@@ -85,17 +85,21 @@ const GUN_GRIP = { at: new THREE.Vector3(0, -0.026, -0.05), s: new THREE.Vector3
 const _gf = new THREE.Matrix4(), _gfx = new THREE.Vector3(), _gfy = new THREE.Vector3(), _gfz = new THREE.Vector3();
 function gunFrame(dir, out) { _gfz.copy(dir).normalize(); _gfx.crossVectors(V_UP, _gfz); if (_gfx.lengthSq() < 1e-6) _gfx.set(1, 0, 0); _gfx.normalize(); _gfy.crossVectors(_gfz, _gfx);
   return out.setFromRotationMatrix(_gf.makeBasis(_gfx, _gfy, _gfz)); }
-function revolver(detail) { // barrel along +z, grip down; the muzzle sits at (0, 0.035, 0.2)
-  const g = new THREE.Group(), m = MAT.iron, w = MAT.woodDark;
-  const add = (geo, mat, x, y, z, rx = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = true; g.add(o); return o; };
-  add(new THREE.CylinderGeometry(0.011, 0.011, 0.19, detail ? 12 : 7), m, 0, 0.035, 0.1, Math.PI / 2);
-  add(new THREE.CylinderGeometry(0.023, 0.023, 0.046, detail ? 14 : 8), m, 0, 0.03, -0.005, Math.PI / 2);
-  add(new THREE.BoxGeometry(0.024, 0.05, 0.075), m, 0, 0.026, -0.012);
-  add(new THREE.BoxGeometry(0.026, 0.085, 0.036), w, 0, -0.025, -0.068, -0.4);
-  if (detail) { add(new THREE.CylinderGeometry(0.0055, 0.0055, 0.12, 8), m, 0, 0.019, 0.08, Math.PI / 2); add(new THREE.BoxGeometry(0.008, 0.022, 0.014), m, 0, 0.06, -0.05, -0.5);
-    const tg = add(new THREE.TorusGeometry(0.016, 0.0028, 5, 12, Math.PI), m, 0, 0.002, -0.022); tg.rotation.set(0, Math.PI / 2, Math.PI); add(new THREE.BoxGeometry(0.004, 0.012, 0.006), m, 0, 0.066, 0.19); }
-  return g;
+// the revolver everyone but you carries (v58): your own, thinned to three thousand triangles, each part its own metal, wood or lead
+// (RevolverLow.glb: colours, and how rough and how metal, kept on its corners). The muzzle sits at (0, 0.035, 0.2), the grip down
+const GUNLOW = { geo: null, mat: null };
+function prepGunLow(gltf) {
+  let m = null; gltf.scene.updateMatrixWorld(true); gltf.scene.traverse(o => { if (o.isMesh) m = o; }); if (!m) return; const a = m.geometry.attributes, g = new THREE.BufferGeometry(), v = new THREE.Vector3(), P = new Float32Array(a.position.count * 3), nm = new THREE.Matrix3().getNormalMatrix(m.matrixWorld), N = new Float32Array(P.length);
+  const un = (at, i, c) => { const q = at.array[i * (at.isInterleavedBufferAttribute ? at.data.stride : at.itemSize) + (at.offset || 0) + c]; return at.normalized && !(at.array instanceof Float32Array) ? q / (at.array instanceof Int8Array ? 127 : at.array instanceof Int16Array ? 32767 : at.array instanceof Uint16Array ? 65535 : 255) : q; };
+  for (let i = 0; i < a.position.count; i++) { v.set(un(a.position, i, 0), un(a.position, i, 1), un(a.position, i, 2)).applyMatrix4(m.matrixWorld).toArray(P, i * 3); v.set(un(a.normal, i, 0), un(a.normal, i, 1), un(a.normal, i, 2)).applyMatrix3(nm).normalize().toArray(N, i * 3); }
+  g.setAttribute("position", new THREE.BufferAttribute(P, 3)); g.setAttribute("normal", new THREE.BufferAttribute(N, 3)); g.setIndex(m.geometry.index); const rm = a._rm || a._RM, col = a.color, C = new Float32Array(P.length), Q = new Float32Array(a.position.count * 2);
+  for (let i = 0; i < a.position.count; i++) { for (let c = 0; c < 3; c++) { const q = un(col, i, c); C[i * 3 + c] = q * q; } Q[i * 2] = un(rm, i, 0); Q[i * 2 + 1] = un(rm, i, 1); } // (colours kept as square roots, so eight bits hold the dark ones)
+  g.setAttribute("color", new THREE.BufferAttribute(C, 3)); g.setAttribute("aRM", new THREE.BufferAttribute(Q, 2)); g.computeBoundingSphere(); GUNLOW.geo = g;
+  const mt = GUNLOW.mat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1 }); mt.customProgramCacheKey = () => "gunLow";
+  mt.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 aRM; varying vec2 vRM;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvRM = aRM;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vRM;").replace("#include <roughnessmap_fragment>", "float roughnessFactor = vRM.x;").replace("#include <metalnessmap_fragment>", "float metalnessFactor = vRM.y;"); };
 }
+function revolver() { const g = new THREE.Group(), m = new THREE.Mesh(GUNLOW.geo, GUNLOW.mat); m.castShadow = true; g.add(m); return g; }
 function buildSiege() {
   // the sword: tip in the dirt, pommel resting on the street side of the front leg left of the trap. A broad, heavy blade that reads from
   // across the street; while it can be taken up a sheen runs up the steel and small sparks twinkle at its edges (swordShine)
@@ -254,7 +258,7 @@ function armEnemies(keep) { // (keep: the one you shot from the barrel, 12q: one
     a.root.visible = true; a.place(c.pos[0], c.pos[1], Math.atan2(LAY.plat.x - c.pos[0], LAY.plat.z - c.pos[1])); a.gestureT = 99; LIFE.crowd.push(a); S.spawned.push(a); }
   const fight = LIFE.crowd.slice(0, 6); if (keep && LIFE.crowd.indexOf(keep) >= 6) fight[5] = keep;
   LIFE.crowd.forEach(a => { if (!fight.includes(a)) { a.root.visible = false; S.hiddenCrowd.push(a); } });
-  const mk = (a, spots, female, vr) => { const gun = revolver(false); gun.visible = true; R.scene.add(gun);
+  const mk = (a, spots, female, vr) => { const gun = revolver(); gun.visible = true; R.scene.add(gun);
     a.siege = true; a.lookPt = null; a.setGrip("R", 0.85); a.setGrip("L", 0.6); a.ik.R.fast = a.ik.L.fast = false; setDetail(a.ch, true); a.addRun();
     const E = { a, spots, i: 0, state: "move", t: 0, aimW: 0, kick: 0, gun, female, alive: true, gunV: null, P: playerEye(V3()), gdir: V3(0, -0.8, 0.6).normalize(), gq: new THREE.Quaternion(), poleR: V3(), poleL: V3(),
       vr, talkT: 0 }; // (vr: his voice, pitched a little up or down from the recording so no two men sound quite alike)

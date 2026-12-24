@@ -81,7 +81,7 @@ function buildChase() {
   if (CHASE.built || !LIFE.horse) return; CHASE.built = true;
   CHASE.horse = chaseHorse(0x3a2014, out => MAN.root.visible && MAN.ride ? MAN.ch.bones.LeftHand.getWorldPosition(out) : saddlePt(CHASE.horse, 0.0, 0.36, 0.5, out), { pointCol: 0x0a0807, blaze: 1, socks: [0.26, 0, 0, 0], hair: 0x140e0a }); // (a dark bay with a blaze; your hands, just over the horn: you never see them, but the reins run from there)
   CHASE.riders = POSSE.map((P, i) => { const a = new Actor(Object.assign({ boots: 0x2e2016, gloves: 0x6a5038, lod: true }, P.spec), P.name); a.root.visible = false; a.ride = true;
-    const H = chaseHorse(P.horse, out => a.ch.bones.LeftHand.getWorldPosition(out), P.coat), gun = revolver(false); gun.visible = false; R.scene.add(gun); const R0 = { i, P, kind: P.kind, a, H, gun, alive: true, state: "idle", d: 30, l: 0, dl: 0, t: 0 };
+    const H = chaseHorse(P.horse, out => a.ch.bones.LeftHand.getWorldPosition(out), P.coat), gun = revolver(); gun.visible = false; R.scene.add(gun); const R0 = { i, P, kind: P.kind, a, H, gun, alive: true, state: "idle", d: 30, l: 0, dl: 0, t: 0 };
     a.pre = (actor, dt) => riderPose(R0, dt); return R0; });
   // the lasso: a loop of rope and the length of it back to the hand
   const ropeMat = new THREE.MeshStandardMaterial({ color: 0xcaa874, roughness: 0.85, emissive: 0x2a1c0c });

@@ -108,8 +108,8 @@ const rangeYaw = () => Math.atan2(RANGE.f.x, RANGE.f.z);
 // v55: a target's own material, able to glow hot and burn away. uHeat lights it orange (the laser on it, or cooling after); uBurn eats it
 // away from uFrom (where the beam struck it, in its own frame) outward, charred ahead of a glowing edge (a cut-out on fire)
 function rangeHot(mat, g) {
-  const m = mat.clone(), U = g.U = { uHeat: { value: 0 }, uBurn: { value: 0 }, uFrom: { value: new THREE.Vector3() } }; m.customProgramCacheKey = () => "rangeHot";
-  m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
+  const m = mat.clone(), U = g.U = { uHeat: { value: 0 }, uBurn: { value: 0 }, uFrom: { value: new THREE.Vector3() } }; const ob = mat.onBeforeCompile, ck = mat.customProgramCacheKey(); m.customProgramCacheKey = () => "rangeHot" + ck;
+  m.onBeforeCompile = (sh, r) => { ob.call(m, sh, r); Object.assign(sh.uniforms, U); // (v58: over the material's own touches)
     sh.vertexShader = "varying vec3 vRgP;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vRgP = position;");
     sh.fragmentShader = `uniform float uHeat, uBurn; uniform vec3 uFrom; varying vec3 vRgP;
 float rgH(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }

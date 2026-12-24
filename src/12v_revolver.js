@@ -34,11 +34,11 @@ function revHolder(opts = {}) { const h = new THREE.Group(); h.userData.revHolde
 function revFill(h) {
   const o = h.userData.revHolder; for (const c of h.children.slice()) h.remove(c);
   let m; if (REV.proto) { m = REV.proto.clone(true); h.userData.rev = { hammer: m.getObjectByName("Hammer"), trigger: m.getObjectByName("Trigger"), cyl: m.getObjectByName("Cylinder") }; if (o.cocked) h.userData.rev.hammer.rotation.z = 0.6; }
-  else { m = revolver(true); h.userData.rev = null; if (o.blued) for (let i = 0; i < 3; i++) m.children[i].material = armsMats().blued; }
+  else { m = revolver(); h.userData.rev = null; }
   m.traverse(q => { if (!q.isMesh) return; q.castShadow = !REV.proto; q.userData.dyn = true; if (o.mat) q.material = o.mat(q.material); if (o.each) o.each(q); }); h.add(m);
   // its shadow: the simple one's, drawn into the shadow map only (the detailed one is 160,000 triangles: drawn into the sun's shadow map
   // every frame it'd cost a phone more than it shows). Not the one in your hand (hand): that casts none
-  if (REV.proto && !o.hand) { const s = revolver(false), inv = REV.noColour || (REV.noColour = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+  if (REV.proto && !o.hand) { const s = revolver(), inv = REV.noColour || (REV.noColour = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
     s.traverse(q => { if (q.isMesh) { q.material = inv; q.castShadow = true; q.userData.dyn = true; } }); h.add(s); }
 }
 // in your hand it's held as the simple one was: upright, square on, pointing straight down the sight (12d siegeLate, 12q armedLate).

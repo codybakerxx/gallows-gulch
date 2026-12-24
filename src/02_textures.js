@@ -181,7 +181,7 @@ function buildMaterials() {
   const timber = (c, k = 0.9) => weatherWood(photoMat(PH.wood, c, { normalScale: new THREE.Vector2(k, k) }));
   MAT.wood = timber(0xffffff); MAT.woodDark = timber(0x9a8c7e); MAT.woodRed = timber(0xb07a66);
   MAT.iron = photoMat(PH.iron, 0xffffff, { metalness: 0.72, normalScale: new THREE.Vector2(0.8, 0.8) }); // (black iron, rusting at the edges)
-  MAT.brass = new THREE.MeshStandardMaterial({ color: 0xb08a3e, roughness: 0.35, metalness: 1 });
+  MAT.brass = wornMetal("brass", { s: 2.5 }); // (05c)
   MAT.rope = stdMat(TEX.rope, 0xe6d3b4);
   MAT.rock = gritWorld(triMat(PH.stone, 0xffffff, 1.6, {}, { key: "rock", bump: 1.1 }), 1.2, 0.004, 0.25);
   MAT.glassLit = new THREE.MeshStandardMaterial({ color: 0x1a120a, emissive: 0xffa040, emissiveIntensity: 0.0, roughness: 0.2 });
