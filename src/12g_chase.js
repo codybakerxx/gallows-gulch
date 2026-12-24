@@ -138,9 +138,7 @@ function placeObstacle(kind, s, lat, yaw = 0, scale = 1) {
 function buildChaseDust() {
   const n = 360, g = new THREE.BufferGeometry(), pos = new Float32Array(n * 3).fill(-50), a = new Float32Array(n), sz = new Float32Array(n);
   g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("alpha", new THREE.BufferAttribute(a, 1)); g.setAttribute("size", new THREE.BufferAttribute(sz, 1));
-  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { map: { value: TEX.dust }, color: { value: new THREE.Color(0xa88762) }, scale: { value: 300 } },
-    vertexShader: "attribute float alpha; attribute float size; varying float vA; uniform float scale; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vA = alpha * smoothstep(2.0, 6.0, -mv.z); gl_PointSize = min(size * scale / -mv.z, 160.0); gl_Position = projectionMatrix * mv; }", // (thin close up, so dust kicked up behind you never fogs the view)
-    fragmentShader: "uniform sampler2D map; uniform vec3 color; varying float vA; void main() { vec4 t = texture2D(map, gl_PointCoord); gl_FragColor = vec4(color, t.a * vA); if (gl_FragColor.a < 0.01) discard; }" });
+  const m = billowMat(0xb08a62, { attr: true, near: 6, max: 260, floor: -99 }); // (thin close up, so dust kicked up behind you never fogs the view)
   const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.visible = false; pts.renderOrder = 2; R.scene.add(pts);
   CHASE.dust = { pts, n, v: new Float32Array(n * 3), life: new Float32Array(n), max: new Float32Array(n), s0: new Float32Array(n), next: 0 };
 }

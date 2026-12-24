@@ -191,9 +191,12 @@ class Actor {
   }
   updateTie() {
     if (!this.ch.spec.bound) return; const B = this.ch.bones;
-    if (!this.tie) { this.tie = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 1, 6), MAT.rope); this.tie.castShadow = true; R.scene.add(this.tie); }
-    const a = B.LeftHand.getWorldPosition(A1), b = B.RightHand.getWorldPosition(A2), d = A3.subVectors(b, a), len = d.length();
-    this.tie.position.copy(a).addScaledVector(d, 0.5); this.tie.scale.set(1, Math.max(0.01, len), 1); this.tie.quaternion.setFromUnitVectors(V_UP, d.normalize());
+    if (!this.tie) { this.tie = new THREE.Group(); const coil = [], n = 4, r = 0.0052; for (let i = 0; i <= n * 14; i++) { const a = i / 14 * TAU; coil.push(V3(Math.cos(a) * 0.036, (i / 14 - n / 2) * 0.0108 + 0.0016 * Math.sin(a * 3 + 1), Math.sin(a) * 0.031)); } // (v58: turns of rope round each wrist, and a hitch between)
+      const g = ropeGeo(coil, r, { sides: 7, seg: 1.1 }), link = ropeGeo([V3(0, -0.5, 0), V3(0.012, -0.2, 0.006), V3(-0.01, 0.15, -0.004), V3(0, 0.5, 0)].map(v => v.clone().setY(v.y * 0.1)), r, { sides: 7, seg: 1.1 });
+      for (const q of [g, g, link]) { const m = new THREE.Mesh(q, MAT.rope); m.castShadow = true; m.frustumCulled = false; this.tie.add(m); } R.scene.add(this.tie); }
+    const a = B.LeftHand.getWorldPosition(A1), b = B.RightHand.getWorldPosition(A2), [cl, cr, link] = this.tie.children, d = A3;
+    for (const [m, w, el] of [[cl, a, B.LeftForeArm], [cr, b, B.RightForeArm]]) { el.getWorldPosition(d).sub(w).normalize(); m.position.copy(w).addScaledVector(d, 0.034); m.quaternion.setFromUnitVectors(V_UP, d); }
+    d.subVectors(cr.position, cl.position); const len = d.length(); link.position.copy(cl.position).addScaledVector(d, 0.5); link.scale.set(1, Math.max(0.05, len / 0.1), 1); link.quaternion.setFromUnitVectors(V_UP, d.normalize());
   }
   // ---- stairs: one tread per step, feet planted with leg IK ----
   climbStairs(k0, k1, T = 0.5) {

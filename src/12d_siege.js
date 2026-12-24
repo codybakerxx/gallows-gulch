@@ -66,14 +66,6 @@ function starTex() {
     g.fillStyle = l; g.beginPath(); g.moveTo(-L, 0); g.lineTo(0, -w); g.lineTo(L, 0); g.lineTo(0, w); g.fill(); g.restore(); }
   return canvasTex(c);
 }
-function flashTex() { // a ragged burst of flame for muzzle flashes
-  const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d");
-  for (let k = 0; k < 9; k++) { const a = k / 9 * TAU + Math.random() * 0.3, L = 34 + Math.random() * 28; g.save(); g.translate(64, 64); g.rotate(a);
-    const l = g.createLinearGradient(0, 0, L, 0); l.addColorStop(0, "rgba(255,246,210,1)"); l.addColorStop(0.5, "rgba(255,170,60,0.7)"); l.addColorStop(1, "rgba(255,90,20,0)");
-    g.fillStyle = l; g.beginPath(); g.moveTo(0, -7); g.lineTo(L, 0); g.lineTo(0, 7); g.fill(); g.restore(); }
-  const r = g.createRadialGradient(64, 64, 0, 64, 64, 30); r.addColorStop(0, "rgba(255,255,240,1)"); r.addColorStop(1, "rgba(255,200,100,0)"); g.fillStyle = r; g.fillRect(0, 0, 128, 128);
-  return canvasTex(c);
-}
 function splatTex() { // a pool of blood: an irregular blot with a few satellite drops (alpha only)
   const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, 256, 256); g.fillStyle = "#fff";
   g.beginPath(); for (let k = 0; k <= 40; k++) { const a = k / 40 * TAU, r = 78 + 18 * Math.sin(a * 3 + 1) + 12 * Math.sin(a * 7) + Math.random() * 8; k ? g.lineTo(128 + Math.cos(a) * r, 128 + Math.sin(a) * r) : g.moveTo(128 + Math.cos(a) * r, 128 + Math.sin(a) * r); } g.fill();
@@ -132,7 +124,7 @@ function buildSiege() {
   // the player's revolver, the guns the townsfolk carry, flashes and blood
   const vm = new THREE.Group(); vm.add(revHolder({ cocked: true, hand: true, each: q => { q.castShadow = false; q.frustumCulled = false; } })); vm.visible = false; // (v56: the detailed revolver once it's in, 12v)
   vm.traverse(o => { o.castShadow = false; o.frustumCulled = false; }); R.scene.add(vm);
-  const fl = new THREE.Sprite(new THREE.SpriteMaterial({ fog: false, map: flashTex(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }));
+  const fl = new THREE.Sprite(new THREE.SpriteMaterial({ fog: false, map: flameTex(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }));
   fl.visible = false; fl.renderOrder = 6; R.scene.add(fl);
   SIEGE.vm = { gun: vm, flash: fl, kick: 0 };
   SIEGE.flashTex = fl.material.map; SIEGE.flashes = [];

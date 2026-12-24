@@ -205,16 +205,13 @@ function buildSmoke() {
   const srcs = WORLD.chimneys || []; if (!srcs.length) return;
   const per = 22, n = srcs.length * per, pos = new Float32Array(n * 3), alpha = new Float32Array(n), size = new Float32Array(n);
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("alpha", new THREE.BufferAttribute(alpha, 1)); g.setAttribute("size", new THREE.BufferAttribute(size, 1));
-  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { map: { value: TEX.dust }, col: { value: new THREE.Color(0.5, 0.48, 0.47) }, scale: { value: 300 } },
-    vertexShader: "attribute float alpha, size; varying float vA; uniform float scale; void main(){ vA = alpha; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = size * scale / -mv.z; gl_Position = projectionMatrix * mv; }",
-    fragmentShader: "uniform sampler2D map; uniform vec3 col; varying float vA; void main(){ float a = texture2D(map, gl_PointCoord).a * vA; if (a < 0.004) discard; gl_FragColor = vec4(col, a); }" });
+  const m = billowMat(0xa8a49c, { attr: true, near: 1.5, floor: -99 });
   SMOKE.pts = new THREE.Points(g, m); SMOKE.pts.frustumCulled = false; R.scene.add(SMOKE.pts);
   srcs.forEach((s, si) => { for (let k = 0; k < per; k++) SMOKE.list.push({ src: s, age: k / per * 7, life: 7, p: s.clone(), v: new THREE.Vector3(0, 0.6, 0) }); });
   for (let k = 0; k < 220; k++) updateSmoke(1 / 30); // already drifting when the curtain goes up
 }
 function updateSmoke(dt) {
   if (!SMOKE.pts) return; const g = SMOKE.pts.geometry, pos = g.attributes.position.array, al = g.attributes.alpha.array, sz = g.attributes.size.array;
-  SMOKE.pts.material.uniforms.scale.value = R.h * R.dpr * 0.5 / Math.tan(THREE.MathUtils.degToRad(R.camera.fov) / 2);
   SMOKE.list.forEach((q, i) => {
     q.age += dt; if (q.age > q.life) { q.age = 0; q.p.copy(q.src); q.v.set((Math.random() - 0.5) * 0.1, 0.55 + Math.random() * 0.2, (Math.random() - 0.5) * 0.1); }
     q.v.x += (WIND.v.x * 0.8 - q.v.x) * dt * 0.6; q.v.z += (WIND.v.z * 0.8 - q.v.z) * dt * 0.6; q.v.y *= 1 - dt * 0.12;

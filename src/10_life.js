@@ -104,15 +104,17 @@ function updateDust(dt, t) {
 // a burst of dust (trap door, body drop)
 function puff(at, n = 40, spread = 0.8, size = 0.35, life = 2.5, op = 0.6, color = 0xc9a27a) {
   const pos = new Float32Array(n * 3), vel = [];
-  for (let i = 0; i < n; i++) { pos[i * 3] = at.x; pos[i * 3 + 1] = at.y; pos[i * 3 + 2] = at.z; vel.push(V3((Math.random() - 0.5) * spread, Math.random() * spread * 0.6, (Math.random() - 0.5) * spread)); }
+  for (let i = 0; i < n; i++) { pos[i * 3] = at.x; pos[i * 3 + 1] = at.y; pos[i * 3 + 2] = at.z; { const a = Math.random() * TAU, q = Math.sqrt(Math.random()) * spread * 0.95, up = Math.random(); vel.push(V3(Math.cos(a) * q * (1.25 - 0.5 * up), up * up * spread * 0.85, Math.sin(a) * q * (1.25 - 0.5 * up))); } }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  const m = new THREE.PointsMaterial({ map: TEX.dust, size, color, transparent: true, opacity: op, depthWrite: false, sizeAttenuation: true });
+  const m = size < 0.1 ? new THREE.PointsMaterial({ map: TEX.dust, size, color: toLin(color).multiplyScalar(1.4), transparent: true, opacity: op, depthWrite: false, sizeAttenuation: true }) // (grit; anything bigger is a billow: 10d)
+    : billowMat(color, { floor: Math.min(at.y, at.y > LAY.plat.h - 0.3 && at.y < LAY.plat.h + 1.2 && Math.abs(at.x - LAY.plat.x) < 3 && Math.abs(at.z - LAY.plat.z) < 3 ? LAY.plat.h : groundVis(at.x, at.z)) }); if (m.uniforms) { m.uniforms.uSize.value = size; m.uniforms.uAlpha.value = op; }
   const pts = new THREE.Points(g, m); pts.frustumCulled = false; R.scene.add(pts); LIFE.puffs.push({ pts, vel, t: 0, size, life, op });
 }
 function updatePuffs(dt) {
+  updateBillows();
   for (let k = LIFE.puffs.length - 1; k >= 0; k--) { const P = LIFE.puffs[k]; P.t += dt; const p = P.pts.geometry.attributes.position;
     for (let i = 0; i < p.count; i++) { const v = P.vel[i]; v.x += (WIND.v.x * 0.6 - v.x) * dt * 1.5; v.z += (WIND.v.z * 0.6 - v.z) * dt * 1.5; v.y = v.y * (1 - dt * 1.5) - dt * 0.05; p.setXYZ(i, p.getX(i) + v.x * dt, Math.max(0.05, p.getY(i) + v.y * dt), p.getZ(i) + v.z * dt); }
-    p.needsUpdate = true; P.pts.material.opacity = P.op * Math.max(0, 1 - P.t / P.life); P.pts.material.size = P.size * (1 + P.t * 0.85);
+    p.needsUpdate = true; { const m = P.pts.material, u = P.t / P.life, o = P.op * Math.max(0, 1 - u), z = P.size * (1 + P.t * 0.85); if (m.uniforms) { m.uniforms.uAlpha.value = Math.min(1, o * 1.15) * Math.min(1, P.t * 22); m.uniforms.uSize.value = z * 2.1; m.uniforms.uAge.value = Math.min(1, u); } else { m.opacity = o; m.size = z; } }
     if (P.t > P.life) { R.scene.remove(P.pts); P.pts.geometry.dispose(); P.pts.material.dispose(); LIFE.puffs.splice(k, 1); } }
 }
 const CROWD_SPECS = [
