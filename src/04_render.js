@@ -165,7 +165,7 @@ function patchFog(sunAz) {
     vec3 fogCol = mix(fogColor, fogColor * vec3(1.75, 1.25, 0.82), pow(fogMu, 5.0) * 0.75 + pow(fogMu, 36.0) * 0.6);
     gl_FragColor.rgb = mix(gl_FragColor.rgb, fogCol, fogFactor);
   #endif
-  { float hiM = max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b)); if (!(hiM < 30.0)) gl_FragColor.rgb = hiM < 1.0e6 ? gl_FragColor.rgb * (30.0 / hiM) : vec3(0.02); } // (v58: a grazing glint can run away at an edge: hold it)`;
+  { float hiM = max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b)); if (!(hiM < 30.0)) gl_FragColor.rgb = hiM < 1.0e6 ? gl_FragColor.rgb * (30.0 / hiM) : vec3(0.02); }`; /* (v58: that last line: a grazing glint can run away at an edge, so it is held) */
 }
 // contact-hardening sun shadows (PCSS): find the average blocker depth, then widen the filter with the gap between blocker
 // and receiver — crisp where a boot meets the ground, soft at the far end of a long sunset shadow

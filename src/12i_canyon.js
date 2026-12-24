@@ -21,7 +21,7 @@ function canyonMat() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, side: THREE.DoubleSide, envMapIntensity: 0.8 }), T = { rockN: PH.cliff.normalMap, rockC: PH.cliff.map, gritN: PH.scrub.normalMap, gritC: PH.scrub.map };
   m.onBeforeCompile = sh => { for (const k in T) sh.uniforms[k] = { value: T[k] };
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vCP; varying vec3 vCN;")
-      .replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvCP = (modelMatrix * vec4(transformed, 1.0)).xyz; vCN = normalize(mat3(modelMatrix) * objectNormal);");
+      .replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\n\n#ifdef USE_INSTANCING\nvCP = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz; vCN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal);\n#else\nvCP = (modelMatrix * vec4(transformed, 1.0)).xyz; vCN = normalize(mat3(modelMatrix) * objectNormal);\n#endif");
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
         varying vec3 vCP; varying vec3 vCN; uniform sampler2D rockN, rockC, gritN, gritC; vec3 cbw; float cGrit;
         vec3 tri3(sampler2D t, float s, float o) { return texture2D(t, vCP.zy * s + o).rgb * cbw.x + texture2D(t, vCP.xz * s + o).rgb * cbw.y + texture2D(t, vCP.xy * s + o).rgb * cbw.z; }
@@ -33,11 +33,11 @@ function canyonMat() {
           vec3 gr = tri3(gritC, 0.17, 0.0) / vec3(0.278, 0.192, 0.105); vec2 dv = vec2((vCP.x + vCP.z) * 0.045, vCP.y * 0.0065); float run = texture2D(rockC, dv).g / 0.121 * 0.6 + texture2D(rockC, dv * vec2(3.1, 1.7) + 0.4).g / 0.121 * 0.4;
           diffuseColor.rgb *= mix(clamp(rk, 0.35, 1.9), gr * vec3(1.02, 1.0, 0.94), cGrit); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.42, 0.36, 0.36), smoothstep(1.06, 1.45, run) * (1.0 - cGrit) * 0.75); }`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
-        { vec3 pw = mix(triN(rockN, 0.21, 0.0) + triN(rockN, 0.052, 0.5) * 1.3, triN(gritN, 0.17, 0.0) * 0.9, cGrit); normal = normalize(normal + (viewMatrix * vec4(pw * 1.05, 0.0)).xyz); }`); };
+        { vec3 pw = mix(triN(rockN, 0.21, 0.0) + triN(rockN, 0.052, 0.5) * 1.5 + triN(rockN, 0.013, 0.2) * 1.3, triN(gritN, 0.17, 0.0) * 0.9 + triN(gritN, 0.04, 0.0), cGrit); normal = normalize(normal + (viewMatrix * vec4(pw * 1.05, 0.0)).xyz); }`); };
   m.customProgramCacheKey = () => "gulchCanyon2"; return m;
 }
 // the river at the bottom: brown-green and quick, its ripples sliding along it
-function riverMat() { const t = waterMat().normalMap.clone(); t.repeat.set(1, 1); t.needsUpdate = true; const m = new THREE.MeshStandardMaterial({ color: toLin(0x3b4334), roughness: 0.09, metalness: 0, envMapIntensity: 1.3, normalMap: t, normalScale: new THREE.Vector2(0.3, 0.3) }); m.userData.flow = t; return m; }
+function riverMat() { const t = waterMat().normalMap.clone(); t.repeat.set(1, 1); t.needsUpdate = true; const m = new THREE.MeshStandardMaterial({ color: toLin(0x55604a), roughness: 0.12, metalness: 0, envMapIntensity: 2.2, normalMap: t, normalScale: new THREE.Vector2(0.3, 0.3) }); m.userData.flow = t; return m; }
 // the strata, top to bottom (depth below the rim, m): colour, and how it varies
 const CANYON_BANDS = [[0, [0.9, 0.76, 0.58]], [18, [0.84, 0.62, 0.44]], [32, [0.78, 0.52, 0.36]], [36, [0.74, 0.34, 0.2]], [70, [0.62, 0.3, 0.21]], [87, [0.46, 0.34, 0.29]], [107, [0.55, 0.44, 0.34]]];
 function canyonColor(depth, lx, cliff, frac, out) {
@@ -56,13 +56,13 @@ function placeCanyon(sEdge) {
   // the profile, sampled: [depth fraction, setback, cliff?]
   const prof = []; { const tot = Q.prof.reduce((a, p) => a + p[0], 0); let d = 0, sb = 0; prof.push([0, 0, 1]);
     for (const [drop, set, cliff] of Q.prof) { const ns = RICH() ? (cliff ? 11 : 6) : cliff ? 7 : 4; for (let i = 1; i <= ns; i++) { const u = i / ns; prof.push([(d + drop * u) / tot, sb + set * (cliff ? u : Ease.sine(u)), cliff]); } d += drop; sb += set; } Q.sbTot = sb; }
-  const pos = [], col = [], idx = [], cc = [0, 0, 0], rows = prof.length;
+  const pos = [], col = [], idx = [], cc = [0, 0, 0], rows = prof.length, spots = [];
   const wall = (cols, place) => { const b = pos.length / 3; // cols: list of lx; place(lx, setback, y) → world point
     for (const lx of cols) { for (let j = 0; j < rows; j++) { const [fr, sb0, cliff] = prof[j], t0 = place.top(lx), y = lerp(t0, floor, fr), depth = (t0 - y);
         const bed = cliff ? 0.8 * smoothstep(0.6, 0.82, ((depth + 2.5 * tfbm(lx * 0.012 + place.seed, 1.7, 2)) / 6.3) % 1) : 0; // (hard beds stand out, the soft ones between weather back)
-        const fl = j === 0 ? 0 : (2.2 * tfbm(lx * 0.045 + place.seed, depth * 0.03, 3) + (cliff ? 1.3 * tfbm(lx * 0.38 + place.seed * 3, depth * 0.016, 2) : 0) + bed) * Math.min(1, fr * 12); // (buttresses and alcoves; gullies down the cliffs)
+        const fl = j === 0 ? 0 : (2.2 * tfbm(lx * 0.045 + place.seed, depth * 0.03, 3) + (cliff ? 1.3 * tfbm(lx * 0.38 + place.seed * 3, depth * 0.016, 2) + 3.4 * Math.pow(1 - Math.abs(2 * ((lx * 0.043 + 0.6 * tfbm(lx * 0.02, depth * 0.008 + place.seed, 2) + 50) % 1) - 1), 5) : 1.4 * tfbm(lx * 0.1 + place.seed, depth * 0.05, 2)) + bed) * Math.min(1, fr * 12); // (buttresses and alcoves; gullies down the cliffs)
         const fine = j === 0 ? 0 : 0.55 * tfbm(lx * 0.31 + place.seed * 5, depth * 0.27, 2) * Math.min(1, fr * 12), rec = smoothstep(0.4, 2.6, fl + fine - 1.2 * tfbm(lx * 0.045 + place.seed, depth * 0.03 + 5, 2)); // (the recesses: darker)
-        const q = place.at(lx, sb0 + fl + fine, y); pos.push(q.x, q.y, q.z); canyonColor(depth, lx, cliff, fr, cc); const ao = 1 - 0.3 * rec; col.push(cc[0] * ao, cc[1] * ao, cc[2] * ao); } }
+        const q = place.at(lx, sb0 + fl + fine, y); pos.push(q.x, q.y, q.z); if (!cliff && j > 0 && spots.length < 9000) spots.push([q.x, q.y, q.z, 0]); canyonColor(depth, lx, cliff, fr, cc); const ao = 1 - 0.3 * rec; col.push(cc[0] * ao, cc[1] * ao, cc[2] * ao); } }
     for (let i = 0; i < cols.length - 1; i++) for (let j = 0; j < rows - 1; j++) { const a = b + i * rows + j, c = a + rows; idx.push(a, a + 1, c, a + 1, c + 1, c); } };
   const xs = []; for (let lx = -half; lx <= half + 0.01; lx += Q.step) xs.push(lx);
   wall(xs, { seed: 3, top: lx => top(lx, canyonRim(lx, false)), at: (lx, sb, y) => P(lx, canyonRim(lx, false) + sb, y) });                        // the near wall
@@ -71,7 +71,7 @@ function placeCanyon(sEdge) {
     if (e2 > 0) zs.reverse(); wall(zs, { seed: 15 + e2, top: lz => top(e2 * half, lz), at: (lz, sb, y) => P(e2 * (half - sb), lz, y) }); }
   // the floor: gravel and sand between the walls' feet, and the river winding down it
   { const b = pos.length / 3, nz = 14; for (const lx of xs) { const z0 = canyonRim(lx, false) + Q.sbTot, z1 = W + canyonRim(lx, true) - Q.sbTot;
-      for (let j = 0; j <= nz; j++) { const lz = lerp(z0 - 2, z1 + 2, j / nz), q = P(lx, lz, floor + 0.6 * tfbm(lx * 0.08, lz * 0.08, 2) - 0.4); pos.push(q.x, q.y, q.z); const k = 0.38 + 0.08 * tfbm(lx * 0.2, lz * 0.2, 2); col.push(k * 1.05, k * 0.93, k * 0.8); } }
+      for (let j = 0; j <= nz; j++) { const lz = lerp(z0 - 2, z1 + 2, j / nz), q = P(lx, lz, floor + 0.6 * tfbm(lx * 0.08, lz * 0.08, 2) - 0.4); pos.push(q.x, q.y, q.z); { const zr = lerp(z0, z1, 0.5 + 0.22 * Math.sin(lx * 0.013 + 1.1)), dr = Math.abs(lz - zr); if (dr > 9) spots.push([q.x, q.y, q.z, dr < 20 ? 2 : 1]); } const k = 0.38 + 0.08 * tfbm(lx * 0.2, lz * 0.2, 2); col.push(k * 1.05, k * 0.93, k * 0.8); } }
     for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < nz; j++) { const a = b + i * (nz + 1) + j, c = a + nz + 1; idx.push(a, c, a + 1, a + 1, c, c + 1); } }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
   if (!C.canyon) { C.canyon = new THREE.Mesh(g, canyonMat()); C.canyon.receiveShadow = true; C.canyon.castShadow = true; C.canyon.userData.dyn = true; C.canyon.frustumCulled = false; R.scene.add(C.canyon); }
@@ -81,9 +81,21 @@ function placeCanyon(sEdge) {
     const rg = new THREE.BufferGeometry(); rg.setAttribute("position", new THREE.Float32BufferAttribute(rp, 3)); rg.setAttribute("uv", new THREE.Float32BufferAttribute(ruv, 2)); rg.setIndex(ri); rg.computeVertexNormals();
     if (!C.river) { C.river = new THREE.Mesh(rg, riverMat()); C.river.onBeforeRender = () => { C.river.material.userData.flow.offset.y = (performance.now() * 0.00022) % 1; }; C.river.userData.dyn = true; C.river.frustumCulled = false; R.scene.add(C.river); }
     else { C.river.geometry.dispose(); C.river.geometry = rg; } C.river.visible = true; }
+  canyonDress(spots);
   C.canyonAt = { p: V3(e.x, groundVis(e.x, e.z), e.z), n, h, floor, W, half };
   const M = new THREE.Matrix4().makeBasis(n.clone().multiplyScalar(half), V3(0, 1, 0), h.clone().multiplyScalar(W)).setPosition(e.x, 0, e.z); WORLD.canyonU.inv.value.copy(M).invert(); WORLD.canyonU.size.value.set(half, W); WORLD.canyonU.on.value = 1;
   canyonClearScenery(true);
+}
+// what lies and grows down there (v58): fallen blocks on the talus and the benches, brush in the grit, cottonwoods and willows along the water.
+// spots: [x, y, z, 0 a ledge | 1 the floor | 2 by the river]
+function canyonDress(spots) {
+  const C = CHASE, K = plantKit(), rich = RICH(), nR = rich ? 210 : 90, nB = rich ? 330 : 130, nT = rich ? 120 : 50, r = rng(808), M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = V3(), c = new THREE.Color();
+  if (!C.canyonSet) { const rock = canyonMat(), mk = (g, m, n) => { const im = new THREE.InstancedMesh(g, m, n); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.userData.dyn = true; im.userData.n = n; im.setColorAt(0, c.setRGB(1, 1, 1)); R.scene.add(im); return im; };
+    C.canyonSet = [mk(birdTint(boulderGeo(3), [0.36, 0.22, 0.14]), rock, nR), mk(birdTint(boulderGeo(8), [0.4, 0.29, 0.2]), rock, nR), mk(K.geo.sageA, K.mat, nB), mk(K.geo.creosote, K.mat, nB), mk(K.geo.creosote, K.mat, nT)]; }
+  const led = spots.filter(p => p[3] === 0), flo = spots.filter(p => p[3] === 1), riv = spots.filter(p => p[3] === 2), one = L => L[r() * L.length | 0];
+  C.canyonSet.forEach((im, k) => { im.visible = true; for (let i = 0; i < im.userData.n; i++) { const L = k === 4 ? riv : r() < 0.7 ? led : flo; if (!L.length) { im.count = 0; break; } const p = one(L), s = k < 2 ? 0.7 + 3.4 * Math.pow(r(), 3.2) : k === 4 ? 2.6 + r() * 3.2 : 1.3 + r() * 1.5;
+      M4.compose(V3(p[0] + (r() - 0.5) * 3, p[1] - (k < 2 ? 0.12 : 0.25) * s, p[2] + (r() - 0.5) * 3), q.setFromEuler(k < 2 ? e.set(r() * 0.8, r() * TAU, r() * 0.8) : e.set(0, r() * TAU, 0)), sc.set(s * (0.8 + r() * 0.5), s, s)); im.setMatrixAt(i, M4); const t = 0.7 + r() * 0.5; im.setColorAt(i, k === 4 ? c.setRGB(t * 0.8, t * 1.15, t * 0.6) : c.setRGB(t, t * 0.97, t * 0.93)); }
+    im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; });
 }
 // the desert's bushes and rocks (12h) that would stand over the drop: tucked away while the canyon's there. v40: and anything else that
 // would be left hanging over it with the ground cut away from under it. The trail curls back, and the canyon's far end reaches the town:
@@ -99,7 +111,7 @@ function canyonClearScenery(on) {
     if (ch) im.instanceMatrix.needsUpdate = true; }
   if (!on) return;
   // everything else standing in the scene: not the canyon, the river, the sky or the ground (cut by the canyon's own shader), nor anything that moves
-  const keep = new Set([C.canyon, C.river, ...(C.scenery || [])]), mov = [C.horse && C.horse.grp, MAN && MAN.root, ...(C.riders || []).flatMap(R0 => [R0.a.root, R0.H.grp, R0.gun])];
+  const keep = new Set([C.canyon, C.river, ...(C.canyonSet || []), ...(C.scenery || [])]), mov = [C.horse && C.horse.grp, MAN && MAN.root, ...(C.riders || []).flatMap(R0 => [R0.a.root, R0.H.grp, R0.gun])];
   for (const r of mov) if (r) r.traverse(o => keep.add(o));
   C.canyonHid = []; C.canyonIm = [];
   R.scene.traverse(o => { if (!o.isMesh || keep.has(o) || !o.visible || o.userData.dyn || o.isSkinnedMesh || !o.frustumCulled || !o.geometry) return; // (not the effects drawn in world space: beams, ropes, the trail's ribbon)
@@ -110,7 +122,7 @@ function canyonClearScenery(on) {
     if (bs.radius * o.matrixWorld.getMaxScaleOnAxis() > 250) return; // (the ground, the sky, the far mesas' plain)
     v.copy(bs.center).applyMatrix4(o.matrixWorld); if (over(v.x, v.z, 6)) { o.visible = false; C.canyonHid.push(o); } });
 }
-function canyonClear() { const C = CHASE; if (C.canyon) C.canyon.visible = false; if (C.river) C.river.visible = false; WORLD.canyonU.on.value = 0; if (C.canyonAt) canyonClearScenery(false); canyonShadow(false); for (const p of C.pebbles || []) p.m.visible = false; }
+function canyonClear() { const C = CHASE; if (C.canyon) C.canyon.visible = false; for (const im of C.canyonSet || []) im.visible = false; if (C.river) C.river.visible = false; WORLD.canyonU.on.value = 0; if (C.canyonAt) canyonClearScenery(false); canyonShadow(false); for (const p of C.pebbles || []) p.m.visible = false; }
 // at the end the sun's shadows cover the whole canyon (the rim's shadow down the far wall, the depths in shade), not just round the horse
 function canyonShadow(on) { SKY.fogK = on ? 0.5 : 1; SKY.hemiK = on ? 2.4 : 1; setDusk(STATE.dusk); // (the air clears for the long views across, and the sunlit rock lights the shade)
   const sc = SKY.sun.shadow.camera, k = on ? 170 : 15; if (sc.right === k) return; sc.left = sc.bottom = -k; sc.right = sc.top = k; sc.far = on ? 700 : 160; sc.updateProjectionMatrix();
