@@ -51,12 +51,13 @@ function buildTextures() {
   }, 1.2);
   // felt (hats) and generic noise
   TEX.felt = buildSet(128, 128, (u, v, o) => { const f = fbm(u * 8, v * 8, 8, 8, 4, 101); o.h = f; o.r = o.g = o.b = 0.88 + 0.12 * f; o.ro = 0.92; }, 0.6);
-  // hemp rope: three twisted strands
-  TEX.rope = buildSet(64, 256, (u, v, o) => {
-    const ph = u * 3 + v * 10, s = 0.5 + 0.5 * Math.cos(ph * TAU), fi = gnoise(u * 24, v * 96, 24, 96, 111), lay = gnoise(u * 6 + v * 20, v * 40, 26, 40, 113);
-    o.h = Math.pow(s, 0.6) + 0.25 * fi; const t = 0.55 + 0.45 * Math.pow(s, 0.5) + 0.06 * fi;
-    o.r = 0.66 * t + 0.03 * lay; o.g = 0.55 * t; o.b = 0.37 * t; o.ro = 0.9; o.ao = 0.5 + 0.5 * s;
-  }, 2.5);
+  // manila rope, laid flat: u goes round it with the strands (three of them, so they stand upright here), v runs one full turn of the lay.
+  // The yarns inside each strand are twisted the other way, so they come out nearly straight along the rope: that is what makes rope look like rope
+  TEX.rope = buildSet(256, 256, (u, v, o) => {
+    const st = u * 3 % 1, prof = Math.sqrt(Math.max(0, 1 - Math.pow(st * 2 - 1, 2))), q = (u + v) * 27, id = (Math.floor(q) % 27 + 27) % 27, y = 1 - Math.pow(Math.abs((q - Math.floor(q)) * 2 - 1), 2.2), fi = gnoise((u + v) * 81, v * 9, 81, 9, 111), fine = gnoise((u + v) * 135, v * 24, 135, 24, 117), stain = fbm(u * 3, v * 3, 3, 3, 3, 119), h1 = ((id * 73 + 31) % 97) / 97;
+    o.h = 0.55 * y * (0.4 + 0.6 * prof) + 0.2 * fi + 0.16 * fine; const t = (0.5 + 0.38 * y) * (0.34 + 0.66 * Math.pow(prof, 0.55)) * (0.86 + 0.28 * h1) + 0.1 * fi + 0.07 * fine + 0.05 * stain;
+    o.r = 0.86 * t + 0.03; o.g = (0.71 - 0.03 * h1) * t + 0.018; o.b = (0.47 - 0.05 * h1) * t + 0.008; o.ro = 0.93; o.ao = 0.25 + 0.75 * Math.pow(prof, 0.6);
+  }, 2.2);
   // skin micro-detail: pores (pits) + fine wrinkle noise, tiled over the face
   { const S = 256, H = new Float32Array(S * S);
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const u = x / S, v = y / S, w = worley(u * 26, v * 26, 26, 26, 131), pit = smoothstep(0.24, 0.03, w.f1) * (0.45 + 0.55 * ((w.id >>> 4) & 255) / 255);
@@ -201,7 +202,7 @@ function buildMaterials() {
   MAT.wood = timber(0xffffff); MAT.woodDark = timber(0x9a8c7e); MAT.woodRed = timber(0xb07a66);
   MAT.iron = photoMat(PH.iron, 0xffffff, { metalness: 0.72, normalScale: new THREE.Vector2(0.8, 0.8) }); // (black iron, rusting at the edges)
   MAT.brass = new THREE.MeshStandardMaterial({ color: 0xb08a3e, roughness: 0.35, metalness: 1 });
-  MAT.rope = stdMat(TEX.rope, 0xd9c2a0);
+  MAT.rope = stdMat(TEX.rope, 0xe6d3b4);
   MAT.rock = gritWorld(triMat(PH.stone, 0xffffff, 1.6, {}, { key: "rock", bump: 1.1 }), 1.2, 0.004, 0.25);
   MAT.glassLit = new THREE.MeshStandardMaterial({ color: 0x1a120a, emissive: 0xffa040, emissiveIntensity: 0.0, roughness: 0.2 });
   // lapped boards: bare and silvered, or with what is left of a coat of paint
