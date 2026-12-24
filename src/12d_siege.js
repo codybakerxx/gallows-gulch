@@ -39,8 +39,8 @@ const EXEC_SPOTS = [[-4.55, -4.15], [-4.5, -5.95]]; // (up and down the deck bes
 // up near it, where the false front comes no higher than his hips: standing, you see him from the waist up (from the street, looking up and
 // across, from the chest up); ducked, he's out of sight (crossing the ridge his hat shows)
 const ROOF_MEN = [
-  { roof: "SHERIFF", vr: 1.04, spec: { body: { coat: true, kerchief: true }, shirt: 0x7a6a52, trousers: 0x2e2822, coat: 0x4a3c2c, kerchief: 0x6a1e16, skin: { tint: 0xd2a284, hair: 0x2a1c12, stubble: 0.8 }, hat: { color: 0x2c241c, y: 2.93 } } },
-  { roof: "GENERAL STORE", vr: 0.95, spec: { body: { vest: true, kerchief: true }, shirt: 0xa89878, trousers: 0x3a3430, vest: 0x2a2018, kerchief: 0x2a3a52, skin: { tint: 0xe0b89c, hair: 0x5a3a22, stubble: 0.5 }, hat: { color: 0x6a5238, y: 2.94, tilt: 0.04 } } }];
+  { roof: "SHERIFF", vr: 1.04, spec: { body: { coat: true, kerchief: true }, shirt: 0x7a6a52, trousers: 0x2e2822, coat: 0x4a3c2c, kerchief: 0x6a1e16, face: "m5", beard: true, skin: { hair: 0x2a1c12, stubble: 0.5 }, hat: { color: 0x2c241c, y: 2.93, kind: "plains" } } },
+  { roof: "GENERAL STORE", vr: 0.95, spec: { body: { vest: true, kerchief: true }, shirt: 0xa89878, trousers: 0x3a3430, vest: 0x2a2018, kerchief: 0x2a3a52, face: "m4", beard: true, build: 0.4, skin: { hair: 0x5a3a22, stubble: 0.3 }, hat: { color: 0x6a5238, y: 2.94, tilt: 0.04, kind: "cattle" } } }];
 const ROOF_SPOT = 1.1; // (how far either side of the ridge, along the front: the roof there sits 0.66 m below the top of the false front)
 function roofSpot(Rf, lx, back = 0.32) { const p = roofWorld(Rf, lx, 0, Rf.d / 2 - back); return [p.x, p.z]; }
 // cover for the gunmen, set out (like yours) only for the fight: a water trough, a stack of crates and a pair of barrels, each a stride

@@ -101,7 +101,7 @@ const PostShader = {
             float fi = (float(i) + 0.5) / float(SSS_N), r = sqrt(fi), a = float(i) * 2.39996 + rot;
             vec2 uv = vUv + vec2(cos(a), sin(a)) * r * rpx / res;
             vec4 s = texture2D(tDiffuse, uv); float dz = lzd(texture2D(tDepth, uv).x) - z0;
-            vec3 w = skinW(s.a) * exp(-dz * dz * 90000.0) * exp(-r * r / vec3(0.72, 0.2, 0.09));
+            vec3 w = skinW(s.a) * exp(-dz * dz * 90000.0) * exp(-r * r / vec3(0.34, 0.16, 0.09));
             acc += s.rgb * w; ws += w;
           }
           vec3 sc = acc / ws; float lc = dot(col, vec3(0.2126, 0.7152, 0.0722)), ls = dot(sc, vec3(0.2126, 0.7152, 0.0722));

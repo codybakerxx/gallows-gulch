@@ -3,11 +3,13 @@ const CHAR = { gltf: null, clips: {}, add: {}, bind: {}, boneIdx: {}, boneInv: {
 // people.glb: garments simulated as cloth over a body in Blender (see ASSETS.md), each at two sizes ("_l" for townsfolk further off).
 // aPart says what a point is made of: 0 shirt, 1 trousers, 2 coat, 3 vest, 4 boots, 5 belt and braces, 6 skirt, 7 kerchief, 8 skin, 9 horn buttons, 10 brass
 const PARTS = 11;
-function readWear(buf) {
+function readWear(buf, onFace) {
   const dv = new DataView(buf), jl = dv.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jl))), o0 = 28 + jl, out = {};
   const T = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array }, N = { VEC4: 4, VEC2: 2, SCALAR: 1 };
   const raw = i => { const a = J.accessors[i], b = J.bufferViews[a.bufferView]; return new T[a.componentType](buf.slice(o0 + b.byteOffset, o0 + b.byteOffset + b.byteLength), 0, a.count * N[a.type]); };
-  for (const m of J.meshes) { const p = m.primitives[0], A = p.attributes, P = raw(A.POSITION), Q = raw(A._NRM), U = raw(A._UV), I = raw(A._SI), W = raw(A._SW), E = raw(A._EX), n = P.length / 4;
+  for (const m of J.meshes) { const p = m.primitives[0], A = p.attributes, P = raw(A.POSITION);
+    if (/^(face|lod)_/.test(m.name)) { if (/^lod_/.test(m.name)) { if (onFace) onFace(m.name, P); continue; } const n = P.length / 4, S = new Float32Array(n * 3); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) S[i * 3 + k] = P[i * 4 + k] / 32767; if (onFace) onFace(m.name, S); continue; }
+    const Q = raw(A._NRM), U = raw(A._UV), I = raw(A._SI), W = raw(A._SW), E = raw(A._EX), n = P.length / 4;
     const pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3), uv = new Float32Array(n * 2), si = new Uint16Array(I), sw = new Float32Array(n * 4), part = new Float32Array(n), ao = new Float32Array(n);
     for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) { pos[i * 3 + k] = P[i * 4 + k] / 32767 * 2; nrm[i * 3 + k] = Q[i * 4 + k] / 127; } uv[i * 2] = U[i * 2] / 32767 * 8; uv[i * 2 + 1] = U[i * 2 + 1] / 32767 * 8;
       for (let k = 0; k < 4; k++) sw[i * 4 + k] = W[i * 4 + k] / 255; ao[i] = E[i * 4] / 255; part[i] = E[i * 4 + 1]; }

@@ -106,19 +106,20 @@ async function boot() {
   setProgress(0.05, "Loading fonts…");
   try { await Promise.race([Promise.all(['100px "Permanent Marker"', '60px "Sancreek"', '700 30px "Zilla Slab"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
   Sound.loadSong((window.GULCH_AUDIO || "audio/") + "soundtrack.mp3"); Sound.preloadVoices(Object.values(VOICE_LINES).map(v => v[0]));
-  const models = Promise.all(["Xbot.glb", "LeePerrySmith.glb", "Horse.glb", "Stork.glb"].map(f => loadGLB(ASSETS + f)).concat(loadBin(ASSETS + "people.glb").then(readWear)));
-  const tl = new THREE.TextureLoader(), texs = Promise.all(["Map-COL.jpg", "Infinite-Level_02_Tangent_SmoothUV.jpg", "skin-spec.jpg"].map(f => tl.loadAsync(ASSETS + f)));
+  const models = Promise.all(["Xbot.glb", "LeePerrySmith.glb", "Horse.glb", "Stork.glb"].map(f => loadGLB(ASSETS + f)).concat(loadBin(ASSETS + "people.glb").then(readWear), loadBin(ASSETS + "heads.glb")));
+  const tl = new THREE.TextureLoader(), skins = {}, skinT = Promise.all(["skin_w1.jpg", "skin_w2.jpg", "skin_w3.jpg", "skin_m1.jpg", "skin_m2.jpg", "skin_m3.jpg", "skin_m4.jpg", "skin_m5.jpg", "skin_hand.jpg", "hair_w.webp", "hair_m.webp"].map(f => tl.loadAsync(ASSETS + f).then(t => { skins[f.split(".")[0]] = t; })));
+  const texs = Promise.all(["Map-COL.jpg", "Infinite-Level_02_Tangent_SmoothUV.jpg", "skin-spec.jpg"].map(f => tl.loadAsync(ASSETS + f)));
   setProgress(0.12, "Weathering the lumber…"); await nextFrame(); buildTextures(); buildMaterials();
   setProgress(0.35, "Raising the town…"); await nextFrame(); initSky(); buildGround(); buildMesas(); buildRocks(); buildCacti(); buildScrub(); buildTown(); buildClutter(); buildTownWeeds(); buildTumbleweeds(); buildWindmill();
   setProgress(0.55, "Building the gallows…"); await nextFrame(); buildGallows(); buildBoard(); buildWeed(); buildDust(); buildSmoke();
   setProgress(0.7, "Waking the townsfolk…");
-  let xbot, head, horse, stork, wear, col, nrm, spec;
-  try { [[xbot, head, horse, stork, wear], [col, nrm, spec]] = await Promise.all([models, texs]); }
+  let xbot, head, horse, stork, wear, heads, col, nrm, spec;
+  try { [[xbot, head, horse, stork, wear, heads], [col, nrm, spec]] = await Promise.all([models, texs, skinT]); }
   catch (e) { $("loadText").textContent = "The characters couldn't load. Check your connection and reload the page."; console.error(e); return; }
-  await nextFrame(); prepareCharacters(xbot, head, col, nrm, spec, wear);
+  await nextFrame(); prepareCharacters(xbot, head, col, nrm, spec, wear, heads, skins);
   HOST = new Actor({ body: { coat: true }, shirt: 0x7d6a54, trousers: 0x3b3129, coat: 0x4a3526, boots: 0x2b1b10, gloves: 0x5a3a22, belt: 0x2a1a10,
-    skin: { tint: 0xe2c0a6, hairAmt: 0, stubble: 0.5 }, hat: { color: 0x6e5236, y: 2.86, tilt: -0.15 }, mask: 0x7a2418, gun: true, spurs: true, marker: true }, "host");
-  MAN = new Actor({ body: { vest: true, openCollar: true }, openCollar: true, grime: 0.8, bound: true, sweatDrops: true, shells: true, iris: 0x5b6a4a, shirt: 0x7c705d, trousers: 0x4e4034, vest: 0x2e2620, boots: 0x3a2516, bareHands: 0x9a6a50, skin: { tint: 0xeccab4, hair: 0x3a2a1c, stubble: 0.65 } }, "man");
+    face: "m5", skin: { hair: 0x4a2f1a, stubble: 0.25 }, hat: { color: 0x6e5236, y: 2.86, tilt: -0.15, kind: "cattle" }, mask: 0x7a2418, gun: true, spurs: true, marker: true }, "host");
+  MAN = new Actor({ body: { vest: true, openCollar: true }, openCollar: true, grime: 0.8, hairStyle: "hair_m2", bound: true, sweatDrops: true, shells: true, iris: 0x5b6a4a, shirt: 0x7c705d, trousers: 0x4e4034, vest: 0x2e2620, boots: 0x3a2516, bareHands: 0x9a6a50, skin: { tint: 0xeccab4, hair: 0x3a2a1c, stubble: 0.65 } }, "man");
   EXEC = new Actor({ body: {}, shirt: 0x1c1a19, trousers: 0x161413, boots: 0x111111, gloves: 0x141210, belt: 0x0e0d0c, hood: true, skin: {} }, "exec");
   const stepSnd = (spurs, k = 1) => a => { const wood = a.pos.y > 0.2; Sound.step(a.pos, wood ? "wood" : "dirt", spurs && !wood, k); };
   HOST.onStep = stepSnd(true); MAN.onStep = stepSnd(false, 1.25); EXEC.onStep = stepSnd(false, 0.9);
