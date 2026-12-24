@@ -71,7 +71,7 @@ function seatRider(a, H, opt) {
     twoBoneIK(B[S + "UpLeg"], B[S + "Leg"], B[S + "Foot"], foot, pole, 1); }
   turnBone(B.Spine, a, (opt.twist || 0) * 0.35, (opt.lean ?? 0.18) * 0.5, 0); turnBone(B.Spine1, a, (opt.twist || 0) * 0.35, (opt.lean ?? 0.18) * 0.3, 0); turnBone(B.Spine2, a, (opt.twist || 0) * 0.3, (opt.lean ?? 0.18) * 0.2, 0);
   if (opt.tall !== undefined) { // (v42: sat up tall, whatever the clip and the gallop do: the line from his spine to his head stood up straight, leaning forward opt.tall and no more, and never to the side)
-    B.Head.getWorldPosition(_c2); B.Spine.getWorldPosition(_c3); const d = _c2.sub(_c3).applyQuaternion(_cq1.copy(a.root.quaternion).invert()), fw = Math.atan2(d.z, d.y), sd = Math.atan2(d.x, d.y);
+    B.Head.getWorldPosition(_c2); B.Spine.getWorldPosition(_c3); const d = _c2.sub(_c3).applyQuaternion(_cq1.copy(a.root.quaternion).invert()), fw = Math.atan2(d.z, d.y), sd = Math.atan2(d.x, d.y) - (opt.side || 0);
     turnBone(B.Spine, a, 0, clamp(opt.tall - fw, -0.6, 0.6), clamp(sd, -0.6, 0.6)); }
   for (const [S, k] of [["Left", "L"], ["Right", "R"]]) { const tgt = opt[k]; if (!tgt) continue; const sh = B[S + "Arm"].getWorldPosition(_c4), e = S === "Left" ? 1 : -1;
     const pole = sh.clone().add(_c2.set(e * 0.55, -0.9, -0.35).applyQuaternion(g.quaternion)); twoBoneIK(B[S + "Arm"], B[S + "ForeArm"], B[S + "Hand"], tgt, pole, 1); }
@@ -298,7 +298,7 @@ function placeHorse(H, s, lat, latV, speed, dt, latA = 0, lift = 0, pitchAdd = 0
   const yaw = p2.yaw + Math.atan2(latV, Math.max(2, speed)) * CHASE_CFG.turnYaw, pitch = Math.atan2(yBack - yAhead, 3.2); // (it moves across the trail with its body still straight on: no crabbing)
   H.yaw = yaw; H.pitch += (pitch - H.pitch) * Math.min(1, dt * 6); H.roll += (clamp(-latA * 0.012, -0.07, 0.07) - H.roll) * Math.min(1, dt * 5);
   H.grp.position.set(p2.x, p2.y + lift, p2.z); H.grp.rotation.set(H.pitch + pitchAdd, yaw, H.roll, "YXZ");
-  H.v = speed; H.act.timeScale = Math.max(0.2, speed / 4.4) * animK; H.mixer.update(dt); H.grp.updateMatrixWorld(true); horseTackUpdate(H, dt); return p2;
+  H.v = speed; H.act.timeScale = Math.max(0.2, speed / 4.2) * animK; H.mixer.update(dt); H.grp.updateMatrixWorld(true); horseTackUpdate(H, dt); return p2;
 }
 function gallopFeet(H, dt, pos, k) { // the four beats of a stride: a hoof hits at each, and throws up a little dust
   const ph = H.act.time / H.act.getClip().duration % 1, prev = H.ph ?? ph; H.ph = ph;
@@ -412,18 +412,26 @@ function updateRiders(dt) {
     a.pos.copy(H.grp.position); a.yaw = H.yaw; a.lookPt = (a.lookPt || V3()).copy(eye); if (!hide) a.update(dt);
     if (fight) updateAttack(R0, dt);
     // his gun in his right hand, along his arm
-    if (R0.gun.visible) { const hand = a.ch.bones.RightHand.getWorldPosition(_c1), dir = R0.gdir || _c2.set(Math.sin(H.yaw), -0.4, Math.cos(H.yaw)).normalize(); R0.gun.position.copy(hand).addScaledVector(dir, 0.035); R0.gun.lookAt(_c3.copy(R0.gun.position).add(dir)); }
+    if (R0.gun.visible) { const dir = R0.gdir || _c2.set(Math.sin(H.yaw), -0.4, Math.cos(H.yaw)).normalize(); gunFrame(dir, R0.gun.quaternion); R0.gun.position.copy(GUN_GRIP.at).applyQuaternion(R0.gun.quaternion).negate().add(gripPt(a, "R", _c1)); } // (v58: its grip in his palm, as the men in the street hold theirs)
   }
 }
 function riderPose(R0, dt) {
-  const a = R0.a, H = R0.H, B = a.ch.bones, C = CHASE, eye = R.camera.position, ph = H.act.time / H.act.getClip().duration % 1, bob = Math.sin(ph * TAU * 2) * 0.05;
-  const head = B.Head.getWorldPosition(_c4).clone(), rein = H.grp.localToWorld(V3(0.04, 1.95, SEAT.z + 0.5)), opt = { bob, lean: 0.06, tall: 0.05, L: rein, R: null }; /* (v42: upright in the saddle, was a 0.22 lean) */
+  const a = R0.a, H = R0.H, B = a.ch.bones, C = CHASE, eye = R.camera.position, ph = H.act.time / H.act.getClip().duration % 1, bob = Math.sin(ph * TAU) * 0.035;
+  // (v58: he rides it rather than sits on it: the horse's back throws him up and he sinks again a beat late, his weight taken in the knees; his
+  // back gives as it comes up under him and straightens as it drops, a little to each side with its turns, and his head stays steadier than the rest)
+  const Bk = H.tack.back, bv = clamp(((Bk.y - (R0.by ?? Bk.y)) / Math.max(dt, 1e-3)), -1.5, 1.5), sp = R0.sp || (R0.sp = { y: 0, v: 0, r: 0, rv: 0, k: 0 }); R0.by = Bk.y;
+  { const h = Math.min(dt, 0.04), n = 2; for (let i = 0; i < n; i++) { sp.v += ((bv * 0.16 - sp.y) * 130 - sp.v * 13) * h / n; sp.y += sp.v * h / n; sp.rv += (((H.roll || 0) * -0.35 - sp.r) * 60 - sp.rv * 9) * h / n; sp.r += sp.rv * h / n; } sp.y = clamp(sp.y, -0.09, 0.09); sp.k = Math.max(0, sp.k - dt * 5); }
+  const head = B.Head.getWorldPosition(_c4).clone(), rein = H.grp.localToWorld(V3(0.04, 1.95, SEAT.z + 0.5)), opt = { bob: bob * 0.6 + sp.y * 0.5, lean: 0.06, tall: 0.05 + sp.y * 0.6, side: clamp(sp.r, -0.045, 0.045), L: rein.addScaledVector(V_UP, sp.y * 0.6), R: null }; /* (v42: upright in the saddle, was a 0.22 lean) */
   if (R0.kind === "lasso" && (R0.state === "windup")) { const t = R0.spin || 0; opt.R = head.clone().add(V3(Math.cos(t) * 0.22, 0.42, Math.sin(t) * 0.22)); }
   else if (R0.kind === "lasso") opt.R = H.grp.localToWorld(V3(-0.25, 1.9, SEAT.z + 0.3));
   else { const sh = B.RightArm.getWorldPosition(_c3).clone(), to = eye.clone().sub(sh).normalize(), aim = R0.state === "windup" || R0.state === "attack" ? 1 : 0; R0.aimW = (R0.aimW || 0) + (aim - (R0.aimW || 0)) * Math.min(1, dt * 6);
-    const low = H.grp.localToWorld(V3(-0.28, 1.85, SEAT.z + 0.35)), out = sh.clone().addScaledVector(to, 0.55); opt.R = low.lerp(out, R0.aimW); opt.twist = 0;
-    R0.gdir = (R0.gdir || V3()).set(Math.sin(H.yaw), -0.6, Math.cos(H.yaw)).normalize().lerp(to, R0.aimW).normalize(); }
-  seatRider(a, H, opt);
+    // carried low by his thigh, or up beside his head as he works to a place, or out at arm's length on the line to you; it jumps when he fires
+    const up = R0.kind === "last" ? 0.35 : 0.5 + 0.5 * Math.sin(R0.wob * 0.5 + R0.i * 2.1), low = H.grp.localToWorld(V3(-0.3, 1.86 + 0.42 * up * up, SEAT.z + 0.34 - 0.06 * up)).addScaledVector(V_UP, sp.y * 0.7), out = sh.clone().addScaledVector(to, 0.6); out.y += 0.05 + 0.1 * sp.k; out.addScaledVector(to, -0.09 * sp.k);
+    const g = low.lerp(out, R0.aimW); opt.twist = 0;
+    R0.gdir = (R0.gdir || V3()).set(Math.sin(H.yaw), lerp(-0.7, 1.6, up * up), Math.cos(H.yaw)).normalize().lerp(to, R0.aimW); R0.gdir.y += 0.75 * sp.k * R0.aimW + sp.y * 0.6; R0.gdir.normalize();
+    gunFrame(R0.gdir, _cq2); const T = a.hold || (a.hold = { R: { s: V3(), n: V3(), w: 1 }, L: null }); T.R.s.copy(GUN_GRIP.s).applyQuaternion(_cq2); T.R.n.set(1, 0, 0).applyQuaternion(_cq2); // (v58: the grip in his palm)
+    opt.R = handWrist(a, "R", g, T.R.s, T.R.n, V3()); opt.Rg = T.R; }
+  seatRider(a, H, opt); if (opt.Rg) { alignHand(a, "R", opt.Rg.s, opt.Rg.n, 1); a.ch.root && a.root.updateMatrixWorld(true); }
 }
 function startAttack(R0) {
   const C = CHASE, K = CHASE_CFG; C.attacker = R0; R0.state = "windup"; R0.lockL = R0.l; R0.t = 0; R0.spin = 0;
@@ -437,7 +445,7 @@ function updateAttack(R0, dt) {
     if (R0.t >= R0.wind) { R0.state = "attack"; R0.t = 0;
       if (R0.kind === "lasso") { const from = lassoAt(R0, _c1).clone(); C.lasso.fly = { R0, from, t: 0 }; }
       else { // the shot: through the dust at you
-        const muzzle = R0.gun.localToWorld(V3(0, 0.035, 0.21)); muzzleFlash(muzzle, 0.3); puff(muzzle, 7, 0.3, 0.25, 1.6, 0.32, 0xd8d3c8); Sound.clip(siegePick("far", 4), muzzle, 1.0, 0, 0.35, rnd(0.94, 1.06), 7);
+        const muzzle = R0.gun.localToWorld(V3(0, 0.035, 0.21)); muzzleFlash(muzzle, 0.3); if (R0.sp) R0.sp.k = 1; puff(muzzle, 7, 0.3, 0.25, 1.6, 0.32, 0xd8d3c8); Sound.clip(siegePick("far", 4), muzzle, 1.0, 0, 0.35, rnd(0.94, 1.06), 7);
         const hit = C.safeT <= 0 && Math.random() < (R0.kind === "last" ? 0.85 : K.gun.hit); if (!onScreenR(R0)) C.threat = { R0, t: 0.7, hit };
         if (hit) chaseHit(R0, "Shot!"); else Sound.clip(siegePick("whiz", 3), R.camera.position.clone().add(V3(rnd(-0.6, 0.6), 0.25, rnd(-0.6, 0.6))), 0.9, 0.05, 0.05, rnd(0.9, 1.1), 2);
         endAttack(R0); } } }
@@ -657,7 +665,7 @@ function placeChaseCamera(rdt, hold) {
     C.ay = clamp(C.cy + sw.y * camK - Math.atan(C.mouse.x * th * cam.aspect), -K.yawLim, K.yawLim); C.ap = clamp(pitch - sw.p * camK + Math.atan(C.mouse.y * th), K.pitchLo, K.pitchHi); }
   const roll = H.roll * 0.6 * rm, look = _c2.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
   cam.position.copy(eye); cam.up.set(Math.sin(roll) * Math.cos(yaw), Math.cos(roll), -Math.sin(roll) * Math.sin(yaw)); cam.lookAt(_c3.copy(eye).add(look)); cam.up.set(0, 1, 0);
-  const shake = CAM.shake * 0.05 * (reduceMotion() ? 0.25 : 1); if (shake > 0) { cam.position.x += (Math.random() - 0.5) * shake; cam.position.y += (Math.random() - 0.5) * shake; } // (it dies away in updateCamera)
+  const shake = CAM.shake * 0.05 * (reduceMotion() ? 0.25 : 1); if (shake > 0) { const q = CAM.shT || 0; cam.position.x += (Math.sin(q * 71) + 0.7 * Math.sin(q * 43 + 1.1)) * 0.36 * shake; cam.position.y += (Math.sin(q * 83 + 2) + 0.7 * Math.sin(q * 37 + 0.3)) * 0.36 * shake; } // (a ringing, not noise; it dies away in updateCamera)
   cam.position.y += (CAM.ky || 0) * (reduceMotion() ? 0.3 : 1); // a jolt (a collision, a hit), sprung in updateCamera
   const vt = C.state === "victory" && C.cine ? C.cine.t - KC.celebrate - KC.turn : -1; // (the realization: the view stretches as the ground ahead runs out, a dolly zoom)
   const fast = C.state === "ride" ? clamp((C.speed - RUN.fx0) / (RUN.speed1 - RUN.fx0), 0, 1) : 0; // (in the run, the view widens and its edges smear as the speed builds)
