@@ -88,6 +88,7 @@ async function loadGLB(url) { // models ship as base64 text so the host serves t
   const s = atob((await r.text()).trim()), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
   return new Promise((res, rej) => new THREE.GLTFLoader().parse(b.buffer, "", res, rej));
 }
+async function loadBin(url) { const r = await fetch(url + ".txt"); if (!r.ok) throw new Error("HTTP " + r.status + " for " + url); const s = atob((await r.text()).trim()), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b.buffer; }
 const ASSETS = window.GULCH_ASSETS || "models/";
 async function boot() {
   const prefs = loadPrefs();
@@ -105,16 +106,16 @@ async function boot() {
   setProgress(0.05, "Loading fonts…");
   try { await Promise.race([Promise.all(['100px "Permanent Marker"', '60px "Sancreek"', '700 30px "Zilla Slab"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
   Sound.loadSong((window.GULCH_AUDIO || "audio/") + "soundtrack.mp3"); Sound.preloadVoices(Object.values(VOICE_LINES).map(v => v[0]));
-  const models = Promise.all(["Xbot.glb", "LeePerrySmith.glb", "Horse.glb", "Stork.glb"].map(f => loadGLB(ASSETS + f)));
+  const models = Promise.all(["Xbot.glb", "LeePerrySmith.glb", "Horse.glb", "Stork.glb"].map(f => loadGLB(ASSETS + f)).concat(loadBin(ASSETS + "people.glb").then(readWear)));
   const tl = new THREE.TextureLoader(), texs = Promise.all(["Map-COL.jpg", "Infinite-Level_02_Tangent_SmoothUV.jpg", "skin-spec.jpg"].map(f => tl.loadAsync(ASSETS + f)));
   setProgress(0.12, "Weathering the lumber…"); await nextFrame(); buildTextures(); buildMaterials();
   setProgress(0.35, "Raising the town…"); await nextFrame(); initSky(); buildGround(); buildMesas(); buildRocks(); buildCacti(); buildScrub(); buildTown(); buildClutter(); buildTownWeeds(); buildTumbleweeds(); buildWindmill();
   setProgress(0.55, "Building the gallows…"); await nextFrame(); buildGallows(); buildBoard(); buildWeed(); buildDust(); buildSmoke();
   setProgress(0.7, "Waking the townsfolk…");
-  let xbot, head, horse, stork, col, nrm, spec;
-  try { [[xbot, head, horse, stork], [col, nrm, spec]] = await Promise.all([models, texs]); }
+  let xbot, head, horse, stork, wear, col, nrm, spec;
+  try { [[xbot, head, horse, stork, wear], [col, nrm, spec]] = await Promise.all([models, texs]); }
   catch (e) { $("loadText").textContent = "The characters couldn't load. Check your connection and reload the page."; console.error(e); return; }
-  await nextFrame(); prepareCharacters(xbot, head, col, nrm, spec);
+  await nextFrame(); prepareCharacters(xbot, head, col, nrm, spec, wear);
   HOST = new Actor({ body: { coat: true }, shirt: 0x7d6a54, trousers: 0x3b3129, coat: 0x4a3526, boots: 0x2b1b10, gloves: 0x5a3a22, belt: 0x2a1a10,
     skin: { tint: 0xe2c0a6, hairAmt: 0, stubble: 0.5 }, hat: { color: 0x6e5236, y: 2.86, tilt: -0.15 }, mask: 0x7a2418, gun: true, spurs: true, marker: true }, "host");
   MAN = new Actor({ body: { vest: true, openCollar: true }, openCollar: true, grime: 0.8, bound: true, sweatDrops: true, shells: true, iris: 0x5b6a4a, shirt: 0x7c705d, trousers: 0x4e4034, vest: 0x2e2620, boots: 0x3a2516, bareHands: 0x9a6a50, skin: { tint: 0xeccab4, hair: 0x3a2a1c, stubble: 0.65 } }, "man");

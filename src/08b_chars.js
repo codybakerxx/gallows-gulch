@@ -1,6 +1,6 @@
 // ---------- CHARACTER ASSEMBLY: mocap rig + lofted clothing + scanned head + hats/hood/mask ----------
-function prepareCharacters(xbot, head, col, nrm, spec) {
-  CHAR.gltf = xbot;
+function prepareCharacters(xbot, head, col, nrm, spec, wear) {
+  CHAR.gltf = xbot; CHAR.wear = wear;
   for (const c of xbot.animations) CHAR.clips[c.name] = c;
   const hp = CHAR.clips.walk.tracks.find(t => t.name === "mixamorigHips.position"), ip = CHAR.clips.idle.tracks.find(t => t.name === "mixamorigHips.position");
   const dz = ip.values[2] - hp.values[2]; for (let i = 2; i < hp.values.length; i += 3) hp.values[i] += dz;
@@ -14,8 +14,7 @@ function prepareCharacters(xbot, head, col, nrm, spec) {
   let surf, joints; xbot.scene.traverse(o => { if (o.isSkinnedMesh) { if (o.name === "Beta_Surface") surf = o; else joints = o; } });
   const sk = surf.skeleton;
   sk.bones.forEach((b, i) => { const n = b.name.replace("mixamorig", ""); CHAR.boneIdx[n] = i; CHAR.boneInv[n] = sk.boneInverses[i].clone(); CHAR.bind[n] = new THREE.Vector3().setFromMatrixPosition(_m1.copy(sk.boneInverses[i]).invert()); });
-  const hands = (x, y) => Math.abs(x) > 0.686, feet = (x, y) => y < 0.125;
-  CHAR.partGeo.surface = splitGeo(surf.geometry, [hands, feet]); CHAR.partGeo.joints = splitGeo(joints.geometry, [hands, feet]); CHAR.partGeo.surfaceLow = decimateSkinned(CHAR.partGeo.surface, 0.018);
+  for (const [k, n] of [["hands", "hands"], ["gloves", "gloves"]]) CHAR.partGeo[k] = wear[n], CHAR.partGeo[k + "Low"] = wear[n + "_l"];
   let hm; head.scene.traverse(o => { if (o.isMesh) hm = o; });
   { const raw = atob(HEAD_OCC_B64), occ = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) occ[i] = raw.charCodeAt(i);
     if (occ.length === hm.geometry.attributes.position.count) hm.geometry.setAttribute("aOcc", new THREE.BufferAttribute(occ, 1, true)); }
@@ -50,19 +49,6 @@ function decimate(geo, cell) {
   for (let c = 0; c < C.length; c++) { P[c * 3] /= C[c]; P[c * 3 + 1] /= C[c]; P[c * 3 + 2] /= C[c]; U[c * 2] /= C[c]; U[c * 2 + 1] /= C[c]; }
   const out = []; for (let t = 0; t < idx.length; t += 3) { const a = remap[idx[t]], b = remap[idx[t + 1]], c = remap[idx[t + 2]]; if (a !== b && b !== c && a !== c) out.push(a, b, c); }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(U, 2)); g.setIndex(out); g.computeVertexNormals(); return g;
-}
-function decimateSkinned(geo, cell) {
-  const pos = geo.attributes.position, si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight, idx = geo.index.array, map = new Map(), remap = new Int32Array(pos.count).fill(-1), P = [], C = [], rep = [];
-  for (let t = 0; t < idx.length; t++) { const i = idx[t]; if (remap[i] >= 0) continue;
-    const k = Math.floor(pos.getX(i) / cell) + "," + Math.floor(pos.getY(i) / cell) + "," + Math.floor(pos.getZ(i) / cell);
-    let c = map.get(k); if (c === undefined) { c = C.length; map.set(k, c); P.push(0, 0, 0); C.push(0); rep.push(i); }
-    remap[i] = c; P[c * 3] += pos.getX(i); P[c * 3 + 1] += pos.getY(i); P[c * 3 + 2] += pos.getZ(i); C[c]++; }
-  const n = C.length, SI = new Uint16Array(n * 4), SW = new Float32Array(n * 4);
-  for (let c = 0; c < n; c++) { P[c * 3] /= C[c]; P[c * 3 + 1] /= C[c]; P[c * 3 + 2] /= C[c]; const r = rep[c]; SI.set([si.getX(r), si.getY(r), si.getZ(r), si.getW(r)], c * 4); SW.set([sw.getX(r), sw.getY(r), sw.getZ(r), sw.getW(r)], c * 4); }
-  const g = new THREE.BufferGeometry(), out = [];
-  g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("skinIndex", new THREE.BufferAttribute(SI, 4)); g.setAttribute("skinWeight", new THREE.BufferAttribute(SW, 4));
-  for (const gr of geo.groups) { const st = out.length; for (let t = gr.start; t < gr.start + gr.count; t += 3) { const a = remap[idx[t]], b = remap[idx[t + 1]], c = remap[idx[t + 2]]; if (a !== b && b !== c && a !== c) out.push(a, b, c); } g.addGroup(st, out.length - st, gr.materialIndex); }
-  g.setIndex(out); g.computeVertexNormals(); g.computeBoundingSphere(); return g;
 }
 // ---- headwear (built in head-scan units: head ≈ 3.8 wide, crown at y≈4) ----
 function hatGeo() {
@@ -141,31 +127,12 @@ function clothMat(color, fine, opts) {
   return new THREE.MeshStandardMaterial(Object.assign({ color, map: T.map, normalMap: T.normalMap, roughnessMap: T.roughnessMap || T.orm, normalScale: new THREE.Vector2(0.7, 0.7) }, opts || {}));
 }
 function leatherMat(color, rough = 1) { return new THREE.MeshStandardMaterial({ color, map: TEX.leather.map, normalMap: TEX.leather.normalMap, roughnessMap: TEX.leather.orm, roughness: rough, normalScale: new THREE.Vector2(0.8, 0.8) }); }
-// clothing: one material, colour/roughness per part; folds are bump-mapped from bind-space position so they ride with the cloth
+// clothing: one material, colour/roughness per part; the folds are in the garments themselves (people.glb), the shader adds weave, seams, wear and dirt
 const CLOTH_GLSL = `
   float ch3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
   float cn3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(mix(ch3(i), ch3(i + vec3(1, 0, 0)), f.x), mix(ch3(i + vec3(0, 1, 0)), ch3(i + vec3(1, 1, 0)), f.x), f.y),
-               mix(mix(ch3(i + vec3(0, 0, 1)), ch3(i + vec3(1, 0, 1)), f.x), mix(ch3(i + vec3(0, 1, 1)), ch3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
-  float clothFolds(vec3 p, int gp) {
-    float ax = abs(p.x), h = 0.0, n = cn3(p * 7.0) * 2.0 - 1.0;
-    if (gp == 0 || gp == 2 || gp == 6 || gp == 3) {
-      if (ax < 0.2 || gp == 6 || (gp == 2 && p.y < 1.4)) {
-        float drape = sin(p.x * 52.0 + n * 3.0 + p.z * 16.0) * mix(0.35, 1.0, smoothstep(1.36, 1.0, p.y));
-        float tuck = sin(p.y * 75.0 + n * 3.0) * smoothstep(1.17, 1.06, p.y) * smoothstep(0.98, 1.05, p.y);
-        float pull = sin((p.y - ax * 1.3) * 62.0 + n * 2.0) * smoothstep(0.1, 0.17, ax) * smoothstep(1.2, 1.37, p.y) * smoothstep(1.48, 1.41, p.y);
-        h = drape * 0.55 + tuck * 0.8 + pull * 0.6;
-        if (gp == 3) h *= 0.35; if (gp == 2) h = (sin(p.x * 22.0 + n * 5.0 + p.z * 9.0) * 0.6 + (cn3(p * vec3(9.0, 2.5, 9.0)) - 0.5) * 1.2) * smoothstep(1.3, 0.4, p.y) * 0.7 + pull * 0.4;
-      } else {
-        float e = exp(-pow((ax - 0.44) / 0.06, 2.0)) + 0.7 * exp(-pow((ax - 0.67) / 0.035, 2.0)) + 0.4 * exp(-pow((ax - 0.2) / 0.04, 2.0));
-        h = sin(ax * 95.0 + n * 3.0 + atan(p.z + 0.05, p.y - 1.438) * 2.0) * (0.2 + e);
-      }
-    } else if (gp == 1) {
-      float k = exp(-pow((p.y - 0.53) / 0.06, 2.0)) + 0.9 * exp(-pow((p.y - 0.37) / 0.05, 2.0)) + 0.6 * smoothstep(0.84, 0.96, p.y) * smoothstep(0.14, 0.0, ax);
-      h = sin(p.y * 85.0 + n * 3.0 + p.x * 25.0) * (0.22 + k) + 0.45 * sin(p.x * 55.0 + p.z * 45.0 + n * 3.0) * smoothstep(0.75, 0.15, p.y);
-    }
-    return h;
-  }`;
+               mix(mix(ch3(i + vec3(0, 0, 1)), ch3(i + vec3(1, 0, 1)), f.x), mix(ch3(i + vec3(0, 1, 1)), ch3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }`;
 // ---- gunshot wounds, painted in the body's rest-pose space so they ride the skin and clothes however the body moves:
 // a dark hole, a stain that soaks outward over a few seconds, and a run of blood below it ----
 const WOUND_T = { value: 0 }, WOUND_MAX = 6;
@@ -203,15 +170,17 @@ function bodyMat(cols, opt = {}) {
   if (!FABRIC_FINE) clothMat(0xffffff, true);
   const m = new THREE.MeshPhysicalMaterial({ map: FABRIC_FINE.map, normalMap: FABRIC_FINE.normalMap, roughnessMap: FABRIC_FINE.roughnessMap, side: THREE.DoubleSide, normalScale: new THREE.Vector2(0.7, 0.7),
     sheen: 0.5, sheenRoughness: 0.75, sheenColor: new THREE.Color(0.32, 0.3, 0.28) });
-  const U = { coatD: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3()) }, coatA: { value: [2.07, 1.07, 3.17, -0.03, 4.17, 5.25] }, partCol: { value: cols.map(c => new THREE.Color(c)) }, partRough: { value: [0.95, 0.95, 0.92, 0.9, 0.58, 0.62, 0.92, 0.9, 0.55] },
-    grime: { value: opt.grime ?? 0.5 }, sweat: { value: 0 }, openV: { value: opt.openV ? 1 : 0 }, ...woundUniforms() }; m.userData.U = U;
+  const U = { coatD: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3()) }, coatA: { value: [2.07, 1.07, 3.17, -0.03, 4.17, 5.25] }, partCol: { value: cols.concat([0x2a2018, 0xb08a48]).map(c => new THREE.Color(c)) },
+    partRough: { value: [0.95, 0.95, 0.92, 0.9, 0.62, 0.66, 0.92, 0.9, 0.7, 0.35, 0.32] }, hideN: { value: TEX.leather.normalMap }, hideC: { value: TEX.leather.map },
+    grime: { value: opt.grime ?? 0.5 }, sweat: { value: 0 }, build: { value: opt.build || 0 }, ...woundUniforms() }; m.userData.U = U;
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float aPart; varying float vPart; varying vec3 vBP;" + CLOTH_GLSL).replace("#include <begin_vertex>", `#include <begin_vertex>
-      vPart = aPart; vBP = position;
-      { int vp = int(aPart + 0.5); float fa = vp == 1 ? 0.004 : vp == 0 ? 0.0045 : vp == 2 ? 0.004 : vp == 6 ? 0.008 : vp == 3 ? 0.0015 : 0.0;
-        if (vp == 0 && position.y > 1.44) fa *= smoothstep(1.5, 1.44, position.y);
-        transformed += normalize(objectNormal) * clothFolds(position, vp) * fa; }`)
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float aPart, aAO; uniform float build; varying float vPart, vAO; varying vec3 vBP;").replace("#include <begin_vertex>", `#include <begin_vertex>
+      vPart = aPart; vBP = position; vAO = aAO;
+      { // stout or spare: the belly, the flanks and the seat
+        float bx = abs(position.x), by = exp(-pow((position.y - 1.08) / 0.13, 2.0)) * smoothstep(0.3, 0.22, bx), fr = smoothstep(-0.02, 0.12, position.z);
+        float ch = exp(-pow((position.y - 1.3) / 0.12, 2.0)) * smoothstep(0.2, 0.14, bx);
+        transformed += vec3(sign(position.x) * smoothstep(0.03, 0.15, bx) * 0.032, 0.0, mix(-0.012, 0.062, fr)) * by * build + vec3(0.0, 0.0, 0.016 * fr) * ch * build; }`)
       .replace("#include <skinning_vertex>", `#include <skinning_vertex>
       #ifdef COAT_SIM
         if (int(aPart + 0.5) == 2 && position.y < 1.0) { // duster tails: lag, swing and flap from the spring simulation (Actor.updateCoat)
@@ -222,45 +191,40 @@ function bodyMat(cols, opt = {}) {
         }
       #endif`);
     if (opt.coatSim) sh.vertexShader = "#define COAT_SIM\nuniform vec3 coatD[6]; uniform float coatA[6];\n" + sh.vertexShader;
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vPart; varying vec3 vBP; uniform vec3 partCol[9]; uniform float partRough[9]; uniform float grime, sweat, openV;" + CLOTH_GLSL + WOUND_GLSL)
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vPart, vAO; varying vec3 vBP; uniform vec3 partCol[11]; uniform float partRough[11]; uniform float grime, sweat; uniform sampler2D hideN, hideC; float gpr, gHide, gSkin;" + CLOTH_GLSL + WOUND_GLSL)
       .replace("#include <map_fragment>", `#include <map_fragment>
         int gp = int(vPart + 0.5);
-        // the neck above the collar and an open shirt front show skin
-        float vth = atan(vBP.z - 0.01, vBP.x), vphi = mix(0.09, 0.8, smoothstep(1.26, 1.47, vBP.y)), vEdge = abs(vth - 1.5708) - vphi;
-        vec3 gpc = partCol[0]; float gpr = partRough[0];
-        for (int k = 0; k < 9; k++) { if (k == gp) { gpc = partCol[k]; gpr = partRough[k]; } }
-        if (gp == 8) diffuseColor.rgb = vec3(1.0);
-        diffuseColor.rgb *= gpc;
-        float fh = clothFolds(vBP, gp);
-        if (gp == 3) { // vest: bound edges and welt pockets
-          diffuseColor.rgb *= 1.0 - 0.35 * smoothstep(0.07, 0.03, vEdge) * step(0.0, vBP.z);
-          float pk = smoothstep(0.004, 0.0, abs(vBP.y - 1.12)) * smoothstep(0.03, 0.05, abs(vBP.x)) * smoothstep(0.12, 0.1, abs(vBP.x)) * step(0.0, vBP.z);
-          diffuseColor.rgb *= 1.0 - 0.5 * pk;
-        }
-        if (gp == 0) { // shirt: front placket and shoulder/armhole seams
-          diffuseColor.rgb *= 1.0 - 0.25 * smoothstep(0.004, 0.0, abs(abs(vBP.x) - 0.013)) * step(0.0, vBP.z) * step(vBP.y, 1.46);
-          diffuseColor.rgb *= 1.0 - 0.3 * smoothstep(0.005, 0.0, abs(abs(vBP.x) - 0.185)) * step(1.3, vBP.y);
-        }
-        diffuseColor.rgb *= 1.0 - 0.42 * max(0.0, -fh) * (gp == 8 ? 0.0 : 1.0);
-        // cloth in the armpits and under the arms sees less light
-        diffuseColor.rgb *= 1.0 - 0.25 * smoothstep(0.03, 0.0, abs(abs(vBP.x) - 0.17)) * smoothstep(1.2, 1.36, vBP.y) * smoothstep(1.46, 1.38, vBP.y);
-        // wear: grime blotches, dusty legs, sweat
+        gHide = gp == 4 || gp == 5 ? 1.0 : 0.0; gSkin = gp == 8 ? 1.0 : 0.0; float hard = gp >= 9 ? 1.0 : 0.0;
+        vec3 gpc = partCol[0]; gpr = partRough[0];
+        for (int k = 0; k < 11; k++) { if (k == gp) { gpc = partCol[k]; gpr = partRough[k]; } }
         float gn = cn3(vBP * 9.0) * 0.6 + cn3(vBP * 23.0) * 0.4;
+        vec3 weave = diffuseColor.rgb; if (gHide > 0.5) weave = texture2D(hideC, vUv * 1.4).rgb * 1.15;
+        diffuseColor.rgb = mix(weave, vec3(1.0), max(gSkin, hard)) * gpc;
+        if (gHide > 0.5) { float wr = smoothstep(0.5, 0.85, cn3(vBP * vec3(30.0, 14.0, 30.0))) * smoothstep(0.02, 0.2, vBP.y); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.7 + 0.012, wr * 0.35); gpr -= wr * 0.12; } // scuffed high spots
+        if (gSkin > 0.5) diffuseColor.rgb *= 0.9 + 0.2 * cn3(vBP * 60.0);
+        // wear: faded high spots, grime blotches, dusty legs, sweat
         if (gp != 8 && gp != 4) {
-          diffuseColor.rgb *= 1.0 - grime * 0.22 * smoothstep(0.45, 0.85, gn);
-          float dust = smoothstep(0.55, 0.12, vBP.y) * grime * (0.5 + 0.5 * gn);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.34, 0.26), dust * 0.45);
+          diffuseColor.rgb *= mix(1.0, 0.86 + 0.28 * cn3(vBP * 5.0 + 7.0), 1.0 - hard);
+          diffuseColor.rgb *= 1.0 - grime * 0.3 * smoothstep(0.45, 0.85, gn) * (1.0 - hard);
+          float dust = smoothstep(0.6, 0.08, vBP.y) * grime * (0.4 + 0.7 * gn);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.34, 0.26), dust * 0.55);
           float sw = sweat * (smoothstep(0.06, 0.0, abs(abs(vBP.x) - 0.165)) * smoothstep(1.24, 1.32, vBP.y) * smoothstep(1.46, 1.38, vBP.y)
             + smoothstep(0.07, 0.0, abs(vBP.x)) * smoothstep(1.16, 1.3, vBP.y) * step(0.0, vBP.z) + smoothstep(1.43, 1.5, vBP.y)) * (0.6 + 0.4 * gn);
           if (gp == 0) diffuseColor.rgb *= 1.0 - 0.3 * min(sw, 1.0);
-        }` + WOUND_PAINT.replace("WBP", "vBP") + `
+        } else if (gp == 4) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.34, 0.26), smoothstep(0.16, 0.0, vBP.y) * grime * (0.3 + 0.7 * gn) * 0.7);
+        diffuseColor.rgb *= mix(0.55, 1.0, smoothstep(0.05, 0.8, vAO)); // dirt and shade gather where cloth meets cloth` + WOUND_PAINT.replace("WBP", "vBP") + `
         `)
-      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor *= gpr; roughnessFactor = mix(roughnessFactor, 0.28, wnd.x * 0.8);")
-      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
-        { float hb = fh * (gp == 1 ? 0.0032 : gp == 3 ? 0.0012 : gp == 8 ? 0.0 : 0.0036);
-          vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx);
-          float fd = dot(sx, r1) * faceDirection; vec3 gr = sign(fd) * (dFdx(hb) * r1 + dFdy(hb) * r2);
-          normal = normalize(abs(fd) * normal - gr); }`);
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 1.0, max(gHide, gSkin)) * gpr; roughnessFactor = mix(roughnessFactor, 0.28, wnd.x * 0.8);")
+      .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor = step(9.5, vPart) * 0.9;")
+      .replace("#include <normal_fragment_maps>", `
+        { vec3 mN = gHide > 0.5 ? texture2D(hideN, vUv * 1.4).xyz * 2.0 - 1.0 : texture2D(normalMap, vUv).xyz * 2.0 - 1.0; mN.xy *= normalScale * (1.0 - max(gSkin, step(8.5, vPart)));
+          #ifdef USE_TANGENT
+            normal = normalize(vTBN * mN);
+          #else
+            normal = perturbNormal2Arb(-vViewPosition, normal, mN, faceDirection);
+          #endif
+        }`)
+      .replace("#include <aomap_fragment>", "#include <aomap_fragment>\n{ float occ = mix(0.25, 1.0, vAO); reflectedLight.indirectDiffuse *= occ; reflectedLight.indirectSpecular *= occ; reflectedLight.directDiffuse *= mix(0.8, 1.0, vAO); }");
   };
   m.customProgramCacheKey = () => "gulchBody";
   return m;
@@ -627,10 +591,10 @@ const HAT_FIT = [0.8, 0.92, 0.85, -0.34, 0.16]; // a townsman's hat: scale x, y,
 function setDetail(ch, hi) {
   if (!ch.spec.lod) return;
   if (!ch.detail) { let surf = null, joints = null; ch.root.traverse(o => { if (o.isSkinnedMesh && o !== ch.body && o !== ch.headMesh) { if (o.name === "Beta_Surface") surf = o; else joints = o; } });
-    ch.detail = { surf, joints, lo: { head: ch.headMesh.geometry, surf: surf && surf.geometry, eye: ch.eyes.length ? ch.eyes[0].geometry : null }, hi: null }; }
-  const D = ch.detail; if (hi && !D.hi) D.hi = { head: CHAR.headSkin, surf: CHAR.partGeo.surface, eye: CHAR.eyeGeo };
-  const g = hi ? D.hi : D.lo; ch.headMesh.geometry = g.head; if (D.surf) D.surf.geometry = g.surf; if (g.eye) for (const e of ch.eyes) e.geometry = g.eye;
-  if (D.joints) D.joints.visible = hi; ch.skin.normalMap = hi ? CHAR.headTex.nrm : null; ch.skin.needsUpdate = true;
+    ch.detail = { surf, lo: { head: ch.headMesh.geometry, surf: surf && surf.geometry, body: ch.body.geometry, eye: ch.eyes.length ? ch.eyes[0].geometry : null }, hi: null }; }
+  const D = ch.detail; if (hi && !D.hi) D.hi = { head: CHAR.headSkin, surf: CHAR.partGeo[ch.handKind], body: buildBodyGeo(ch.spec.body || {}), eye: CHAR.eyeGeo };
+  const g = hi ? D.hi : D.lo; ch.headMesh.geometry = g.head; ch.body.geometry = g.body; if (D.surf) D.surf.geometry = g.surf; if (g.eye) for (const e of ch.eyes) e.geometry = g.eye;
+  ch.skin.normalMap = hi ? CHAR.headTex.nrm : null; ch.skin.needsUpdate = true;
   if (!ch.spec.mask && !ch.spec.hood) {
     if (hi && !D.lashes) { D.lashes = EYE.list.map(() => { const l = new THREE.Mesh(lashGeo(), LASH_MAT || (LASH_MAT = lashMat())); l.frustumCulled = false; l.renderOrder = 2; ch.head.add(l); return l; });
       D.teeth = new THREE.Mesh(CHAR.teethGeo || (CHAR.teethGeo = teethGeo()), TEETH_MAT || (TEETH_MAT = teethMat())); ch.head.add(D.teeth); }
@@ -650,25 +614,18 @@ function buildCharacter(spec) {
   let surf, joints; root.traverse(o => { if (o.isSkinnedMesh) { if (o.name === "Beta_Surface") surf = o; else joints = o; } });
   const ch = { root, bones: {}, skeleton: surf.skeleton, spec };
   surf.skeleton.bones.forEach(b => ch.bones[b.name.replace("mixamorig", "")] = b);
-  const boots = leatherMat(spec.boots || 0x3a2516, 0.9);
-  const hands = spec.bareHands ? handMat(spec.bareHands) : leatherMat(spec.gloves || 0x4a3020, 0.85);
-  surf.geometry = spec.lod ? CHAR.partGeo.surfaceLow : CHAR.partGeo.surface; surf.material = [hands, boots]; joints.geometry = CHAR.partGeo.joints; joints.material = [hands, boots];
+  const hk = spec.bareHands ? "hands" : "gloves"; ch.handKind = hk; joints.visible = false; joints.geometry = CHAR.partGeo[hk + "Low"];
+  surf.geometry = CHAR.partGeo[spec.lod ? hk + "Low" : hk]; surf.material = spec.bareHands ? handMat(spec.bareHands) : leatherMat(spec.gloves || 0x4a3020, 0.85);
   const sk = new THREE.Color(spec.skin && spec.skin.tint || 0xe8c4ac).multiply(new THREE.Color(0.86, 0.66, 0.56));
   const mats = bodyMat([spec.shirt || 0xb9ad97, spec.trousers || 0x4a4038, spec.coat || 0x5a4330, spec.vest || 0x2c2420, spec.boots || 0x3a2516, spec.belt || 0x2a1a10, spec.skirt || 0x5b3a3a, spec.kerchief || 0x8f2b1d, sk.getHex()],
-    { grime: spec.grime ?? 0.45, openV: spec.openCollar, coatSim: !!(spec.body && spec.body.coat && !spec.lod) });
+    { grime: spec.grime ?? 0.45, build: spec.build, coatSim: !!(spec.body && spec.body.coat && !spec.lod) });
   if (spec.body && spec.body.coat && !spec.lod) { mats.customProgramCacheKey = () => "gulchBodyCoat"; ch.coatU = mats.userData.U.coatD.value; }
   const body = new THREE.SkinnedMesh(buildBodyGeo(spec.body || {}, spec.lod), mats); body.bind(ch.skeleton, new THREE.Matrix4()); root.add(body); ch.body = body;
-  if (spec.body && spec.body.vest && !spec.lod) { // vest buttons, shirt buttons below the open collar, a watch chain
-    const bm = BUTTON_MAT || (BUTTON_MAT = new THREE.MeshStandardMaterial({ color: 0x3b3128, roughness: 0.45, metalness: 0.2 })), bg = new THREE.CylinderGeometry(0.0065, 0.0065, 0.004, 12); bg.rotateX(Math.PI / 2);
-    for (const y of [1.04, 1.095, 1.15, 1.205, 1.258]) { const [hw, hdF, hdB, zc] = sampleKeys(TORSO, y); attachBone(ch, y < 1.19 ? "Spine" : "Spine1", new THREE.Mesh(bg, bm), V3(-0.016, y, zc + hdF + 0.017)); }
-    const chain = new THREE.CatmullRomCurve3([V3(-0.02, 1.15, 0.13), V3(0.04, 1.122, 0.132), V3(0.09, 1.135, 0.125)].map(v => { const [, hdF, , zc] = sampleKeys(TORSO, v.y); v.z = zc + hdF + 0.016; return v; }));
-    attachBone(ch, "Spine", new THREE.Mesh(new THREE.TubeGeometry(chain, 16, 0.0016, 5, false), MAT.brass), V3(0, 0, 0));
-  }
   // scanned head on the head bone
   const sm = skinMat(spec.skin || {}); ch.skin = sm; mats.userData.U.sweat = sm.userData.U.sweat;
   const hm = new THREE.SkinnedMesh(spec.lod ? CHAR.headLowSkin : CHAR.headSkin, sm); hm.bind(ch.skeleton, new THREE.Matrix4()); root.add(hm); ch.headMesh = hm;
   const head = new THREE.Group(); ch.head = head; attachBone(ch, "Head", head, V3(0, 1.578, -0.008), 0.0555); // scan-space anchor for eyes, hats, hoods
-  if (spec.lod) { joints.visible = false; sm.normalMap = null; }
+  if (spec.lod) sm.normalMap = null;
   if (spec.shells && R.tier !== "low") root.add(ch.shells = hairShells(ch.skeleton, sm.userData.U, R.tier === "ultra" ? 18 : R.tier === "high" ? 14 : 9));
   ch.eyes = [];
   for (const E of EYE.list) { const em = eyeMat(spec.iris || 0x4a3624, sm.userData.U); const e = new THREE.Mesh(spec.lod ? CHAR.eyeGeoLow : CHAR.eyeGeo, em);
