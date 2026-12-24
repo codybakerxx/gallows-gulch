@@ -30,8 +30,8 @@ window.__live = K => K.P.filter(D => D.on).length; 1""")
 # ---- the model comes in (fetched once the game's up), and takes the simple one's place on the barrel ----
 E("""new Promise(res => { const t0 = performance.now(), iv = setInterval(() => { if ((REV.proto && LASER.ready) || performance.now() - t0 > 90000) { clearInterval(iv); res(1); } }, 100); })""")
 E("""(async () => { await __go(200, () => !STATE.locked); STATE.hintShown = true; await __go(60); const g = GUNPROP.gun, m = __rev(g); let gleam = 0, n = 0, lit = 0, mats = new Set(); if (m) m.traverse(o => { if (o.isMesh) { n++; if (o.castShadow) lit++; mats.add(o.material); if (o.material.customProgramCacheKey && /gunPropShine/.test(o.material.customProgramCacheKey())) gleam++; } });
-  let stand = 0; g.traverse(o => { if (o.isMesh && o.castShadow && o.material === REV.noColour) stand++; }); /* (its shadow from the simple one, drawn into the shadow map only) */
-  return __check('the detailed revolver on the barrel by the gallows, gleaming (its shadow cast by the simple one)', !!REV.proto && !!m && __tris(m) > 100000 && gleam === n && mats.size >= 10 && GUNPROP.shine.k.value > 0.5 && !!g.userData.rev && lit === 0 && stand >= 3,
+  let stand = 0; g.traverse(o => { if (o.isMesh && o.castShadow && o.material === REV.noColour) stand += o.geometry.index ? o.geometry.index.count / 3 : o.geometry.attributes.position.count / 3; }); /* (its shadow from the simple one, drawn into the shadow map only) */
+  return __check('the detailed revolver on the barrel by the gallows, gleaming (its shadow cast by the simple one)', !!REV.proto && !!m && __tris(m) > 100000 && gleam === n && mats.size >= 10 && GUNPROP.shine.k.value > 0.5 && !!g.userData.rev && lit === 0 && stand >= 300,
     { loaded: !!REV.proto, tris: m && __tris(m), parts: n, materials: mats.size, gleaming: gleam, castShadow: lit, shadowStandIn: stand, k: +GUNPROP.shine.k.value.toFixed(2) }); })()""")
 shot("a_on_barrel")
 # ---- the door to the range: in the side wall of the GUNS & AMMUNITION store, glimmering; till you've been, a twinkle at the edge of the
