@@ -110,7 +110,7 @@ async function boot() {
   const tl = new THREE.TextureLoader(), skins = {}, skinT = Promise.all(["skin_w1.jpg", "skin_w2.jpg", "skin_w3.jpg", "skin_m1.jpg", "skin_m2.jpg", "skin_m3.jpg", "skin_m4.jpg", "skin_m5.jpg", "skin_hand.jpg", "hair_m.webp", "horse_n.jpg", "horsehair.webp"].map(f => tl.loadAsync(ASSETS + f).then(t => { skins[f.split(".")[0]] = t; })));
   const texs = Promise.all(["Map-COL.jpg", "Infinite-Level_02_Tangent_SmoothUV.jpg", "skin-spec.jpg"].map(f => tl.loadAsync(ASSETS + f)));
   setProgress(0.12, "Weathering the lumber…"); await nextFrame();
-  try { await loadPhotos(tl, ASSETS, ["dirt_c.webp", "dirt_n.jpg", "dirt_o.webp", "scrub_c.webp", "scrub_n.jpg", "scrub_o.webp", "cliff_c.webp", "cliff_n.jpg", "cliff_o.webp", "stone_c.webp", "stone_n.jpg", "stone_o.webp",
+  try { await loadSkies(tl, ASSETS, ["sky_day.jpg", "sky_dusk.jpg"]); await loadPhotos(tl, ASSETS, ["dirt_c.webp", "dirt_n.jpg", "dirt_o.webp", "scrub_c.webp", "scrub_n.jpg", "scrub_o.webp", "cliff_c.webp", "cliff_n.jpg", "cliff_o.webp", "stone_c.webp", "stone_n.jpg", "stone_o.webp",
     "wood_c.webp", "wood_n.jpg", "wood_o.webp", "clap_c.webp", "clap_n.jpg", "clap_o.webp", "plank_c.webp", "plank_n.jpg", "plank_o.webp", "shake_c.webp", "shake_n.jpg", "shake_o.webp",
     "brick_c.webp", "brick_n.jpg", "brick_o.webp", "iron_c.webp", "iron_n.jpg", "iron_o.webp", "hide_c.webp", "hide_n.jpg", "hide_o.webp", "straw_c.webp", "straw_n.jpg", "straw_o.webp"]);
     const pl = TEX.plants = await tl.loadAsync(ASSETS + "plants.webp"); if (R.tier === "low") shrinkTex(pl, 1024); pl.encoding = THREE.sRGBEncoding; pl.anisotropy = 4; pl.needsUpdate = true; }

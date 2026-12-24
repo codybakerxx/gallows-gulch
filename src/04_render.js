@@ -147,9 +147,10 @@ const PostShader = {
 // dusty air: exponential haze that glows toward the setting sun (patched into every lit material)
 function patchFog(sunAz) {
   const C = THREE.ShaderChunk, sx = Math.cos(sunAz).toFixed(4), sz = Math.sin(sunAz).toFixed(4);
+  for (const k in THREE.ShaderLib) { const U = THREE.ShaderLib[k].uniforms; if (U && U.fogColor) U.hazeSun = { value: HAZE.sun }; } // (v58: the haze under the sun has its own colour, measured from the sky; a plain array isn't copied, so one is shared)
   C.fog_pars_vertex = "#ifdef USE_FOG\n varying float vFogDepth; varying vec3 vFogVP; varying float vFogH;\n#endif";
   C.fog_vertex = "#ifdef USE_FOG\n vFogDepth = - mvPosition.z; vFogVP = mvPosition.xyz;\n #ifdef USE_INSTANCING\n vFogH = ( modelMatrix * instanceMatrix * vec4( transformed, 1.0 ) ).y;\n #else\n vFogH = ( modelMatrix * vec4( transformed, 1.0 ) ).y;\n #endif\n#endif";
-  C.fog_pars_fragment = "#ifdef USE_FOG\n uniform vec3 fogColor; varying float vFogDepth; varying vec3 vFogVP; varying float vFogH;\n #ifdef FOG_EXP2\n uniform float fogDensity;\n #else\n uniform float fogNear; uniform float fogFar;\n #endif\n#endif";
+  C.fog_pars_fragment = "#ifdef USE_FOG\n uniform vec3 fogColor, hazeSun; " + HAZE_GLSL + "\n varying float vFogDepth; varying vec3 vFogVP; varying float vFogH;\n #ifdef FOG_EXP2\n uniform float fogDensity;\n #else\n uniform float fogNear; uniform float fogFar;\n #endif\n#endif";
   C.fog_fragment = `#ifdef USE_FOG
     #ifdef FOG_EXP2
       float fogFactor = 1.0 - exp(-fogDensity * vFogDepth * 1.7);
@@ -162,7 +163,7 @@ function patchFog(sunAz) {
     #endif
     vec3 fogDirW = normalize((vec4(vFogVP, 0.0) * viewMatrix).xyz);
     float fogMu = max(dot(fogDirW, normalize(vec3(${sx}, 0.07, ${sz}))), 0.0);
-    vec3 fogCol = mix(fogColor, fogColor * vec3(1.75, 1.25, 0.82), pow(fogMu, 5.0) * 0.75 + pow(fogMu, 36.0) * 0.6);
+    vec3 fogCol = mix(fogColor, hazeSun, hazeMix(fogMu));
     gl_FragColor.rgb = mix(gl_FragColor.rgb, fogCol, fogFactor);
   #endif
   { float hiM = max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b)); if (!(hiM < 30.0)) gl_FragColor.rgb = hiM < 1.0e6 ? gl_FragColor.rgb * (30.0 / hiM) : vec3(0.02); }`; /* (v58: that last line: a grazing glint can run away at an edge, so it is held) */
@@ -267,7 +268,7 @@ class VolumetricPass extends THREE.Pass {
             if (inside > 0.0) lit = mix(1.0, step(sc.z + shadowBias, unpackRGBAToDepth(texture2D(tShadow, sc.xy))), inside);
             acc += T * sig * lit * dt; T *= exp(-sig * dt); t += dt;
           }
-          float c = dot(rd, sunDir), ph = mix(hg(c, 0.12), hg(c, 0.7), 0.5);
+          float c = dot(rd, sunDir), ph = mix(hg(c, 0.12), hg(c, 0.7), 0.5) * mix(0.25, 1.0, smoothstep(-0.7, 0.5, c)); // (little of it comes back when the sun's behind you)
           gl_FragColor = vec4(vec3(acc * ph), T); // in-scattered sunlight (to be tinted by the sun colour) + transmittance
         }` });
     this.quad = new THREE.FullScreenQuad(this.mat);

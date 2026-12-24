@@ -97,7 +97,7 @@ function buildGround() {
   g.computeVertexNormals();
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 });
   { // an apron under and beyond the plain, so out on the getaway trail (12g) the ground's far edge never shows sky below the horizon; the fog colours it
-    const ap = new THREE.Mesh(new THREE.RingGeometry(560, 9000, 96, 1).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x4a3020 })); ap.position.y = -10; ap.matrixAutoUpdate = false; ap.updateMatrix(); R.scene.add(ap); }
+    const ap = new THREE.Mesh(new THREE.RingGeometry(560, 9000, 96, 1).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: new THREE.Color(0.3, 0.21, 0.13) })); ap.position.y = -10; ap.matrixAutoUpdate = false; ap.updateMatrix(); R.scene.add(ap); }
   m.onBeforeCompile = sh => {
     sh.uniforms.macroMap = { value: TEX.macro }; sh.uniforms.gritMap = { value: TEX.grit || TEX.white }; sh.uniforms.canyonOn = WORLD.canyonU.on; sh.uniforms.canyonInv = WORLD.canyonU.inv; sh.uniforms.canyonSize = WORLD.canyonU.size;
     sh.uniforms.dirtC = { value: PH.dirt.map }; sh.uniforms.dirtN = { value: PH.dirt.normalMap }; sh.uniforms.dirtO = { value: PH.dirt.orm }; sh.uniforms.scrubC = { value: PH.scrub.map };
@@ -134,7 +134,7 @@ function buildGround() {
         gc *= 0.84 + 0.36 * mm; gc = mix(gc, gc * vec3(1.12, 0.94, 0.8), smoothstep(0.35, 0.8, mac2.r));
         gc *= 1.0 - 0.1 * trod; gc = mix(gc, dot(gc, vec3(0.3, 0.59, 0.11)) * vec3(1.25, 1.02, 0.78), 0.35 * max(trod, street)); // (trodden to fine pale dust)
         float rut = exp(-pow(abs(sdx - 0.6 + 0.25 * sin(al * 0.21)) - 0.75, 2.0) * 60.0) * smoothstep(4.0, 9.0, al) * smoothstep(78.0, 66.0, al), rut2 = exp(-pow(abs(sdx + 1.5 - 0.4 * sin(al * 0.13 + 1.0)) - 0.72, 2.0) * 70.0) * smoothstep(9.0, 16.0, al) * smoothstep(76.0, 60.0, al) * 0.7; rut = max(rut, rut2);
-        gc *= 1.0 - 0.2 * rut;
+        gc *= 1.0 - 0.2 * rut; gc *= vec3(1.26, 1.36, 1.5); // (v58: dry desert soil gives back about a third of the light)
         // hooves along the street, boots around the gallows, ruts pressed in
         float near = 1.0 - smoothstep(18.0, 30.0, far), hoof = near > 0.0 ? prints(gp, 0.55, vec2(0.075, 0.06), 0.4) * street * near : 0.0, boot = near > 0.0 ? prints(gp + 7.3, 0.42, vec2(0.13, 0.05), 0.45) * trod * near : 0.0;
         gc *= 1.0 - 0.2 * hoof - 0.15 * boot; gLean *= 1.0 - 0.45 * max(rut, max(hoof, boot)) - 0.3 * max(trod, street);
