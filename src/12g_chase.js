@@ -593,14 +593,14 @@ function chaseLate(rdt) {
   if (useL) S.vm.gun.visible = false;
   // the revolver (or the laser, v39): drawn during the turn, up while you fight, raised and twirled (fired into the sky) when the last one falls
   const showGun = C.state === "combat" || (C.state === "turn" && C.st > CHASE_CFG.turn * 0.55) || (C.state === "victory" && C.cine && C.cine.t < CHASE_CFG.cliff.celebrate + CHASE_CFG.cliff.turn * 0.6);
-  vm.visible = showGun; if (showGun) { const th = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2), hw = d => d * th * cam.aspect, hh = d => d * th, k = useL ? 0 : S.vm.kick, toW = (x, y, z) => _c1.set(x, y, z).applyMatrix4(cam.matrixWorld);
+  vm.visible = showGun; if (showGun) { const th = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2), hw = d => d * th * cam.aspect, hh = d => d * th, toW = (x, y, z) => _c1.set(x, y, z).applyMatrix4(cam.matrixWorld);
     S.vm.kick = Math.max(0, S.vm.kick - rdt * 6); S.recoil = Math.max(0, S.recoil - rdt * 4.5); const j = useL && L.firing ? 0.004 : 0;
-    const rl = !useL && C.reloadT > 0 ? Math.sin(clamp(1 - C.reloadT / GUN.reload, 0, 1) * Math.PI) : 0, cel = C.state === "victory" ? clamp(C.cine.t / 0.5, 0, 1) : 0;
-    vm.scale.setScalar(useL ? LASER_CFG.hold : 0.95); vm.position.copy(toW(Math.min(0.24, hw(0.62) * 0.5) + rnd(-j, j), -hh(0.62) * 0.56 - rl * 0.12 + cel * hh(0.62) * 0.9 + k * 0.02 + rnd(-j, j), -0.62 + k * 0.04));
+    const cel = C.state === "victory" ? clamp(C.cine.t / 0.5, 0, 1) : 0;
+    vm.scale.setScalar(useL ? LASER_CFG.hold : 0.95); vm.position.copy(toW(Math.min(0.24, hw(0.62) * 0.5) + rnd(-j, j), -hh(0.62) * 0.56 + cel * hh(0.62) * 0.9 + rnd(-j, j), -0.62));
     if (cel) { const pump = Math.sin(clamp(C.cine.t - 0.6, 0, 1.2) * 11) * 0.025 * (1 - clamp((C.cine.t - 0.6) / 1.2, 0, 1)); vm.position.copy(toW(hw(0.62) * 0.4, -hh(0.62) * 0.56 + cel * hh(0.62) * 0.75 + pump, -0.62)); }
-    const tgt = fight ? cam.position.clone().addScaledVector(aimDir(_c2).normalize(), 25) : cel ? toW(hw(0.62) * 0.4 + 0.6 * cel, 6 * cel, -2.5) : toW(0, 0, -25); vm.lookAt(tgt); vm.rotateX(-k * 0.5 + rl * 0.9);
-    if (useL && !cel) vm.translateY(LASER_BORE * 0.95 / 0.8); vm.updateMatrixWorld(true); // (v53: the laser held as the revolver is, its bore on the revolver's line; it was turned out to the right)
-    if (cel && !C.cine.fired && C.cine.t > 0.55) { C.cine.fired = true; S.vm.kick = 1; const mz = useL ? LASER_MUZZLE.clone().applyMatrix4(vm.matrixWorld) : vm.localToWorld(V3(0, 0.035, 0.22));
+    const tgt = fight ? cam.position.clone().addScaledVector(aimDir(_c2).normalize(), 25) : cel ? toW(hw(0.62) * 0.4 + 0.6 * cel, 6 * cel, -2.5) : toW(0, 0, -25); vm.lookAt(tgt);
+    if (useL && !cel) vm.translateY(LASER_BORE * 0.95 / 0.8); if (!useL) gunMotion(vm, cam, rdt, C.reloadT > 0 ? 1 - C.reloadT / GUN.reload : 0, C.state === "combat" ? 0.5 : 1); vm.updateMatrixWorld(true); // (v53: the laser held as the revolver is, its bore on the revolver's line; it was turned out to the right)
+    if (cel && !C.cine.fired && C.cine.t > 0.55) { C.cine.fired = true; S.vm.kick = 1; if (!useL) gunKick("pistol", "shot"); const mz = useL ? LASER_MUZZLE.clone().applyMatrix4(vm.matrixWorld) : vm.localToWorld(V3(0, 0.035, 0.22));
       if (useL) { C.cine.beam = 0.4; zapFx(mz, 0.35); } else { muzzleFlash(mz, 0.34); Sound.clip(siegePick("shot", 3), null, 1.0, 0, 0.45, 1.02); } } } // (one in the air)
   // the beam: held on what it's aimed at in the fight; a short one into the sky at the end
   if (useL && showGun && fight && L.firing) chaseBeam(L.dtNow || rdt);

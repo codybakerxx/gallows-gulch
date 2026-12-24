@@ -868,10 +868,11 @@ function siegeLate(rdt) {
   // the revolver: lower right, along the line of sight; it kicks up and back when it fires, drops away when you duck
   const vm = S.vm.gun, show = S.on && (S.phase === "fight" || S.phase === "doomed" || S.phase === "cleared") && !S.run;
   vm.visible = show && (S.cv < 0.85 || !!S.vm.lift) && !ARMS.zoom;
-  if (vm.visible) { const k = S.vm.kick, down = Ease.inOut(clamp(S.cv, 0, 1)) * 0.22, rl = S.reloadT > 0 ? Math.sin(clamp(1 - S.reloadT / armsReload(), 0, 1) * Math.PI) : 0; // (rl: down and tipped up for the reload)
-    vm.scale.setScalar(0.8); vm.position.copy(toW(Math.min(0.2, hw(0.62) * 0.46), -hh(0.62) * 0.56 - down - rl * 0.12 + k * 0.02, -0.62 + k * 0.04));
-    vm.lookAt(toW(0, 0, -25)); vm.rotateX(-k * 0.5 + rl * 0.9); // the barrel lines up on the crosshair
-    if (ARMS.cur) { armsVmPose(vm, cam, k, down, rl); if (ARMS.zoom && S.cv > 0.5) armsScope(false); } // (v54: the gunsmith's weapon, held its own way)
+  if (vm.visible) { const down = Ease.inOut(clamp(S.cv, 0, 1)) * 0.22;
+    vm.scale.setScalar(0.8); vm.position.copy(toW(Math.min(0.2, hw(0.62) * 0.46), -hh(0.62) * 0.56 - down, -0.62));
+    vm.lookAt(toW(0, 0, -25)); // the barrel lines up on the crosshair
+    if (ARMS.cur) { armsVmPose(vm, cam, down); if (ARMS.zoom && S.cv > 0.5) armsScope(false); } // (v54: the gunsmith's weapon, held its own way)
+    gunMotion(vm, cam, rdt, S.reloadT > 0 ? 1 - S.reloadT / armsReload() : 0); // (v58: its kick, its weight, its loading: 12v)
     if (S.vm.lift) { const T0 = S.vm.lift; T0.t = Math.min(1, T0.t + rdt / 0.35); const e = Ease.inOut(T0.t); // (v39: up off the crate into your hand, the laser left there)
       vm.position.lerpVectors(T0.p, _s2.copy(vm.position), e); vm.quaternion.slerpQuaternions(T0.q, _s4q.copy(vm.quaternion), e); vm.scale.setScalar(lerp(1, 0.8, e)); if (T0.t >= 1) S.vm.lift = null; } }
   else if (!show) S.vm.lift = null;

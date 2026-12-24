@@ -49,8 +49,11 @@ function updateCamera(rdt, t, sdt) { // sdt: scene time, so camera moves keep pa
   const close = CAM.name === "face" ? 0.35 : CAM.name === "siege" || CAM.name === "armed" ? 0.1 : 1, n = 0.014 * close, s = CAM.shake * 0.06 * (STATE.reduceMotion ? 0.25 : 1); CAM.shake = Math.max(0, CAM.shake - rdt * 2.5);
   if (CAM.flash > 0) { CAM.flash = Math.max(0, CAM.flash - rdt * 0.9); R.grade.uniforms.flash.value = CAM.flash * CAM.flash / 0.38; }
   if (CAM.kv || CAM.ky) { const h = Math.min(rdt, 1 / 30); CAM.kv += (-CAM.ky * 110 - CAM.kv * 10) * h; CAM.ky += CAM.kv * h; if (Math.abs(CAM.ky) < 2e-4 && Math.abs(CAM.kv) < 2e-3) CAM.ky = CAM.kv = 0; } // a jolt: dips and springs back
-  R.camera.position.set(CAM.pos.x + Math.sin(t * 0.7) * n + (Math.random() - 0.5) * s, CAM.pos.y + CAM.ky + Math.sin(t * 0.9 + 1) * n * 0.7 + (Math.random() - 0.5) * s, CAM.pos.z + Math.sin(t * 0.5 + 2) * n);
-  R.camera.lookAt(CAM.tgt.x + Math.sin(t * 0.6) * n, CAM.tgt.y + CAM.ky * 1.6 + Math.sin(t * 0.8) * n * 0.5, CAM.tgt.z); lookApply(rdt); // (and turned as far as you've dragged: 12p)
+  // (v58: a camera on a shoulder, not on a crane: slow drift with the breath in it and a little of every pulse beat; a knock rings through it and dies, it doesn't jump about at random)
+  const sm = STATE.reduceMotion ? 0.3 : 1, br = Math.sin(t * 1.57 + 0.4 * Math.sin(t * 0.31)), hx = (Math.sin(t * 0.43) + 0.55 * Math.sin(t * 0.97 + 1.3) + 0.25 * Math.sin(t * 2.31 + 0.7)) * n * sm, hy = (0.7 * br + 0.5 * Math.sin(t * 0.61 + 2.1) + 0.14 * Math.sin(t * 7.3)) * n * 0.7 * sm, hz = (Math.sin(t * 0.37 + 2) + 0.4 * Math.sin(t * 1.13)) * n * sm;
+  const q = CAM.shT = (CAM.shT || 0) + rdt, kx = (Math.sin(q * 71) + 0.7 * Math.sin(q * 43 + 1.1)) * 0.36 * s, ky = (Math.sin(q * 83 + 2) + 0.7 * Math.sin(q * 37 + 0.3)) * 0.36 * s;
+  R.camera.position.set(CAM.pos.x + hx + kx, CAM.pos.y + CAM.ky + hy + ky, CAM.pos.z + hz);
+  R.camera.lookAt(CAM.tgt.x + hx * 0.55 + Math.sin(t * 0.53 + 1) * n * 0.7 * sm, CAM.tgt.y + CAM.ky * 1.6 + hy * 0.6 + Math.sin(t * 0.79) * n * 0.35 * sm, CAM.tgt.z); lookApply(rdt); if (close > 0.2) R.camera.rotateZ((Math.sin(t * 0.47 + 0.6) + 0.4 * Math.sin(t * 1.21)) * n * 0.16 * sm + Math.sin(q * 59) * s * 0.1); // (and turned as far as you've dragged: 12p)
   if (Math.abs(R.camera.fov - CAM.fov) > 0.01) { R.camera.fov = CAM.fov; R.camera.updateProjectionMatrix(); }
   // soft key light for face close-ups (the sun is behind him)
   const want = CAM.name === "face" || CAM.name === "noose" || CAM.name === "hang" ? 1 : 0; CAM.key += (want - CAM.key) * Math.min(1, dt * 3);
@@ -108,6 +111,7 @@ function updateRopeState(t, dt) {
   if (!sim.spheres.length) for (let i = 0; i < 5; i++) sim.spheres.push({ c: new THREE.Vector3(), r: [0.12, 0.127, 0.055, 0.16, 0.15][i], skip: i < 3 ? 2 : 0 });
   const S = sim.spheres; headSpheres(MAN, S[0].c, S[1].c); B.Neck.getWorldPosition(S[2].c); B.Spine2.getWorldPosition(S[3].c); B.Hips.getWorldPosition(S[4].c);
   let np = null, free = false;
+  MAN.steadyK = (r.onNeck || ROPE.held) && !H ? 0.12 : 1; EXEC.steadyK = ROPE.held ? 0.2 : 1; /* (v58: neither shifts his weight while it's going on or on: it's fitted to millimetres) */
   { const on = r.onNeck && !H; MAN.lookDown = on ? -0.08 : undefined; MAN.lookYaw = on ? 0.6 : undefined; MAN.lookNeck = on ? 0.85 : undefined; MAN.lookUp = on ? 0.22 : undefined; } // (v53: the noose holds his chin up and his head to his neck: a look down, or a turn of the head on the neck, pressed his jaw or skull through it)
   if (r.onNeck || H) { np = noosePose(MAN); sim.pin(n - 1, np.top, H || ROPE.fromT < 1 ? 0 : 0.05); sim.scale = H && H.taut ? 1 + (Math.max(0, H.stretch) + 0.02) / sim.L : 1; }
   else if (ROPE.held && ROPE.mode === "one") { gripPt(EXEC, "L", A5).addScaledVector(V_UP, KNOT_LEN * (1 - KNOT_GRIP)); sim.pin(n - 1, A5, 0); }
