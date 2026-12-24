@@ -26,7 +26,7 @@ const brkSkip = o => !!brkOf(o); // (for bakeGroup: leave them out of the merged
 function brkMat(src) {
   const m = src.clone(), before = src.onBeforeCompile, key = src.customProgramCacheKey ? src.customProgramCacheKey() : "";
   m.onBeforeCompile = function (sh, r) { if (before && before !== THREE.Material.prototype.onBeforeCompile) before.call(this, sh, r); brkInject(sh); };
-  m.customProgramCacheKey = () => key + "|brk"; BRK.src.set(m, src); if (WORLD.windows.includes(src)) WORLD.windows.push(m); // (lanterns still light at dusk)
+  m.customProgramCacheKey = () => key + "|brk"; BRK.src.set(m, src); if (src.userData.mirror) mirrored(m); if (WORLD.windows.includes(src)) WORLD.windows.push(m); // (lanterns still light at dusk)
   return m;
 }
 function brkInject(sh) { sh.uniforms.uBrkTex = { value: BRK.tex };
@@ -66,7 +66,7 @@ const brkHitAlive = h => !h.object.userData.brkMesh || !!brkFromHit(h);
 function brkSrcMat(m) { return BRK.src.get(m) || m; }
 // damage: one per bullet; the beam does it by the second
 function brkHit(B, dmg, at, rd, laser) { if (!B || !B.alive) return; B.hp -= dmg; if (B.hp <= 0) brkBreak(B, at, rd, laser); }
-function brkSetAlive(B, on) { B.alive = on; BRK.data[B.id * 4] = on ? 255 : 0; BRK.tex.needsUpdate = true; }
+function brkSetAlive(B, on) { B.alive = on; BRK.data[B.id * 4] = on ? 255 : 0; BRK.tex.needsUpdate = FAR.dirty = true; }
 function brkBreak(B, at, rd, laser) {
   if (!B.alive) return; brkSetAlive(B, false); const K = B.K, c = B.c, sz = B.size, vol = sz.x * sz.y * sz.z;
   for (const [D, i] of B.decals) D.im.setMatrixAt(i, _tm.makeScale(0, 0, 0)), D.im.instanceMatrix.needsUpdate = true; B.decals = []; // (its bullet holes go with it)

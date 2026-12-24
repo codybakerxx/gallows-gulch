@@ -125,8 +125,8 @@ function canyonClearScenery(on) {
 function canyonClear() { const C = CHASE; if (C.canyon) C.canyon.visible = false; for (const im of C.canyonSet || []) im.visible = false; if (C.river) C.river.visible = false; WORLD.canyonU.on.value = 0; if (C.canyonAt) canyonClearScenery(false); canyonShadow(false); for (const p of C.pebbles || []) p.m.visible = false; }
 // at the end the sun's shadows cover the whole canyon (the rim's shadow down the far wall, the depths in shade), not just round the horse
 function canyonShadow(on) { SKY.fogK = on ? 0.5 : 1; SKY.hemiK = on ? 2.4 : 1; setDusk(STATE.dusk); // (the air clears for the long views across, and the sunlit rock lights the shade)
-  const sc = SKY.sun.shadow.camera, k = on ? 170 : 15; if (sc.right === k) return; sc.left = sc.bottom = -k; sc.right = sc.top = k; sc.far = on ? 700 : 160; sc.updateProjectionMatrix();
-  SKY.sun.shadow.bias = on ? -0.0012 : -0.0004; SKY.sun.shadow.normalBias = on ? 0.3 : 0.035;
+  const sc = SKY.sun.shadow.camera, k = on ? 170 : 15; if (sc.right === k) return; sc.left = sc.bottom = -k; sc.right = sc.top = k; sc.far = on ? 700 : SUN_FAR; sc.updateProjectionMatrix();
+  SKY.sun.shadow.bias = on ? -0.0012 : -0.00027; SKY.sun.shadow.normalBias = on ? 0.3 : 0.035;
 }
 
 // ---- the end, filmed ----

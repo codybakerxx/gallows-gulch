@@ -11,7 +11,7 @@ function barrelMesh(s = 1) {
 }
 // a lantern (05b): tin body, glass globe that glows at dusk (WORLD.windows drives it, 06), a wire bail
 function lanternMesh() {
-  if (!WORLD.lampMat) { WORLD.lampMat = new THREE.MeshStandardMaterial({ color: 0x2a2014, emissive: 0xffa040, emissiveIntensity: 0, emissiveMap: lampGlow(), roughness: 0.06, metalness: 0 }); WORLD.windows.push(WORLD.lampMat); }
+  if (!WORLD.lampMat) { WORLD.lampMat = mirrored(new THREE.MeshStandardMaterial({ color: 0x2a2014, emissive: 0xffa040, emissiveIntensity: 0, emissiveMap: lampGlow(), roughness: 0.06, metalness: 0 })); WORLD.windows.push(WORLD.lampMat); }
   const grp = new THREE.Group(); grp.add(lampGlass(WORLD.lampMat), lampParts(MAT.iron)); return grp;
 }
 // a wall bracket a lantern hangs from: a plate, an arm with its end turned up into a hook, a scroll beneath, all forged from square bar
@@ -22,7 +22,7 @@ function bracketMesh(len = 0.32) {
 }
 // a burlap sack, slumped under its own weight: it bulges at the foot, the cloth folds in to the neck, a twist of twine and a ruffled mouth
 function sackMesh(r) {
-  if (!MAT.burlap) MAT.burlap = clothMat("linen", toLin(0xa08457), 1.5, { tone: 2.2, fold: 0.7, foldRep: 1.2, normalScale: new THREE.Vector2(2.4, 2.4) });
+  if (!MAT.burlap) MAT.burlap = clothMat("linen", toLin(0x978668), 1.5, { tone: 2.2, fold: 0.7, foldRep: 1.2, normalScale: new THREE.Vector2(2.4, 2.4) });
   const seg = 28, rows = 22, pos = [], uv = [], ix = [], ph = r() * 9, tilt = (r() - 0.5) * 0.12, fat = 0.94 + r() * 0.12; const prof = [[0.05, 0], [0.24, 0], [0.31, 0.04], [0.33, 0.11], [0.31, 0.2], [0.265, 0.29], [0.19, 0.365], [0.1, 0.42], [0.048, 0.455], [0.045, 0.47], [0.075, 0.5], [0.1, 0.545]], cv = new THREE.CatmullRomCurve3(prof.map(p => V3(p[0], p[1], 0)));
   for (let j = 0; j <= rows; j++) { const t = j / rows, c = cv.getPoint(t), fold = smoothstep(0.38, 0.75, t); for (let i = 0; i <= seg; i++) { const a = i / seg * TAU, cx = Math.cos(a), sz = Math.sin(a), k = 1 + 0.1 * tfbm(cx * 1.3 + ph, sz * 1.3 + c.y * 3, 3) + fold * 0.17 * Math.pow(Math.abs(Math.sin(a * 5 + ph + 1.4 * tfbm(cx + ph, sz, 2))), 0.8) - fold * 0.08 + (1 - fold) * 0.02 * Math.sin(a * 9 + c.y * 24);
     pos.push(cx * c.x * k * fat + tilt * c.y, c.y, sz * c.x * k * 0.84 + tilt * 0.6 * c.y); uv.push(i / seg * 5, c.y * 4 + 0.1); } }

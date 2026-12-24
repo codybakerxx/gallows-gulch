@@ -50,8 +50,8 @@ function initSky() {
   SKY.scene = new THREE.Scene(); SKY.envMesh = new THREE.Mesh(SKY.mesh.geometry, mat); SKY.scene.add(SKY.envMesh);
   const sun = new THREE.DirectionalLight(0xffd2a0, 3); sun.castShadow = true;
   const T = TIERS[R.tier]; sun.shadow.mapSize.set(T.shadow, T.shadow);
-  const sc = sun.shadow.camera; sc.left = -15; sc.right = 15; sc.top = 15; sc.bottom = -15; sc.near = 1; sc.far = 160;
-  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.035; sun.shadow.radius = 3;
+  const sc = sun.shadow.camera; sc.left = -15; sc.right = 15; sc.top = 15; sc.bottom = -15; sc.near = 1; sc.far = SUN_FAR;
+  sun.shadow.bias = -0.00027; sun.shadow.normalBias = 0.035; sun.shadow.radius = 3;
   sun.target.position.set(-1.2, 0, -3.2); R.scene.add(sun); R.scene.add(sun.target); SKY.sun = sun;
   SKY.hemi = new THREE.HemisphereLight(0x8fa3c4, 0x6b4a32, 0.35); R.scene.add(SKY.hemi);
   // bounce fill from behind the camera (the sun is behind the subjects)
@@ -68,7 +68,7 @@ function setDusk(d, forceEnv) {
   const U = SKY.uniforms, sum = k => D[k].map((v, i) => v * gd + N[k][i] * gn);
   U.sunDir.value.copy(SKY.sunDir); U.dusk.value = d; U.sunEl.value = elev; U.gain.value.set(D.gain, N.gain);
   // the direct sun
-  const sun = SKY.sun, sc = mix3(D.sun, N.sun, d); sun.color.setRGB(...sc); sun.intensity = lerp(D.power, N.power, d); sun.position.copy(sun.target.position).addScaledVector(SKY.sunDir, 90);
+  const sun = SKY.sun, sc = mix3(D.sun, N.sun, d); sun.color.setRGB(...sc); sun.intensity = lerp(D.power, N.power, d); sun.position.copy(sun.target.position).addScaledVector(SKY.sunDir, SUN_AT);
   U.sunCol.value.setRGB(...mix3([1, 0.86, 0.66], [1, 0.66, 0.38], d));
   // the haze, and the desert floor lit by the sun and the whole sky, which throws light back up
   const E = sum("E"), ha = sum("away"), hs = sum("toward"), dn = sun.intensity * Math.sin(elev), sand = [0.40, 0.29, 0.20];

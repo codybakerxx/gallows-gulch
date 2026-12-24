@@ -176,7 +176,7 @@ function buildRange() {
   { const fr = new THREE.Group(), P = []; for (const x of [-0.7, 0.7]) { P.push(putAt(woodBox(0.11, 2.4, 0.11, MAT.wood), x, 1.2, 0), putAt(woodBox(0.07, 0.62, 0.05, MAT.wood), x * 0.76, 2.16, 0, 0, 0, Math.sign(x) * 0.78)); } P.push(putAt(woodBox(1.75, 0.11, 0.12, MAT.wood), 0, 2.41, 0)); fr.add(joined(P, MAT.wood)); put(fr, -2.4, 27);
     const g = T({ kind: "gong", r: 0.36, swing: 0, sv: 0 }), piv = g.m = new THREE.Group(), disc = g.disc = new THREE.Mesh(gongGeo(0.36), rangeHot(wornMetal("bell", { s: 2.6, amt: 0.55 }), g)); disc.position.y = -0.72; piv.add(disc);
     const links = []; for (const e of [-1, 1]) for (let i = 0; i < 12; i++) { const l = new THREE.TorusGeometry(0.014, 0.0036, 6, 12); l.scale(0.72, 1.25, 1); if (i % 2) l.rotateY(Math.PI / 2); l.translate(e * (0.16 + 0.03 * i / 11), 0.0 - i * 0.0295, 0); links.push(l); } piv.add(new THREE.Mesh(weldGeos(links), MAT.iron)); put(piv, -2.4, 27, 2.33); dyn(piv); } // (two chains)
-  rangeStand(null, true); G.visible = false;
+  rangeStand(null, true); markStill(G, new Set(RANGE.tg.map(g => g.m))); G.visible = false; // (its posts, bench and bank throw long shadows: 04b)
 }
 function rangeGlowTex() { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   gr.addColorStop(0, "rgba(255,226,170,1)"); gr.addColorStop(0.35, "rgba(255,190,110,0.45)"); gr.addColorStop(1, "rgba(255,170,90,0)"); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return canvasTex(c); }
@@ -352,7 +352,7 @@ function rangeEnter() {
   if (RANGE.on || RANGE.going) return; RANGE.going = true; buildRange(); RANGE.seen = true; try { localStorage.setItem("gg_range_seen", "1"); } catch (e) {} Sound.creak(RANGE.door.c, 0.6); STATE.locked = true; STATE.ts = 1; LOOK.drag = null;
   if (FREE.on) { const el = FREE.which; freeReset(); if (el) el.hidden = false; } // (a sign put away: it comes back when you're back in the round)
   RANGE.sign = !$("sign").hidden; RANGE.hint = !$("hintBox").hidden; RANGE.fromCam = camFrom();
-  rangeFade(0.35, () => { const A = ARMED; RANGE.going = false; RANGE.on = true; RANGE.grp.visible = true; rangeClear(true); RANGE.run = null; RANGE.t = 0; rangeStand(null, true); STATE.ts = 1;
+  rangeFade(0.35, () => { const A = ARMED; RANGE.going = false; RANGE.on = true; RANGE.grp.visible = FAR.dirty = true; rangeClear(true); RANGE.run = null; RANGE.t = 0; rangeStand(null, true); STATE.ts = 1;
     $("sign").hidden = true; $("skip").hidden = true; showHintBox(false); LOOK.yaw = LOOK.pitch = 0; LOOK.ease = false;
     A.on = true; A.range = true; A.t = 0; A.cool = 0; A.lift = null; A.back = null; rangePt(0, 0, 1.56, A.eye); A.yaw = rangeYaw(); A.pitch = -0.03;
     A.from = { pos: A.eye.clone(), tgt: A.eye.clone().add(RANGE.f), fov: 54, name: "armed", follow: null, cpos: A.eye.clone(), yaw: A.yaw, pitch: A.pitch };
@@ -378,7 +378,7 @@ function rangeLeave() {
     A.sign = RANGE.sign; A.hint = RANGE.hint; armedHud(); $("armBack").hidden = false; armBackLabel(true); const nm = ARMS_DEF[ARMS.own].short;
     const t = $("siegeTip"); t.textContent = laser ? `The laser stays with the gunsmith: you've the ${nm}` : `The ${nm} is yours: Holster it and the round goes on`; t.hidden = false; A.tip = 3.8; A.tipNext = laser ? "Holster it and the round goes on" : ARMED_TIP2; });
 }
-function rangeOff() { RANGE.on = false; RANGE.going = false; RANGE.tok = (RANGE.tok || 0) + 1; RANGE.run = null; armsDropProj("range"); armsBeamOff(); if (RANGE.grp) RANGE.grp.visible = false; rangeClear(false); RANGE.pickOpen = RANGE.modesOpen = false;
+function rangeOff() { RANGE.on = false; RANGE.going = false; RANGE.tok = (RANGE.tok || 0) + 1; RANGE.run = null; armsDropProj("range"); armsBeamOff(); if (RANGE.grp) { RANGE.grp.visible = false; FAR.dirty = true; } rangeClear(false); RANGE.pickOpen = RANGE.modesOpen = false;
   for (const id of ["rangePick", "rangeModes", "rangeBar", "rangeRes", "rangePop"]) $(id).hidden = true; $("rangeModesBtn").textContent = "Challenges"; ARMED.range = false; armsScope(false); SIEGE.occ = null;
   for (const g of RANGE.tg) if (g.kind === "clay" && g.st === "fly") { g.st = "wait"; g.m.visible = false; } }
 

@@ -78,7 +78,7 @@ function buildGallows() {
   for (const x of LAY.postX) {
     const lg = new THREE.Group(); GAL.lanternGroups.push(lg); lg.position.set(x, 4.25, P.z + 0.3); g.add(lg);
     const pv = new THREE.Group(); pv.position.set(0, 0.24, 0); lg.add(pv); // the hook: the lantern swings from here
-    const glass = lampGlass(new THREE.MeshStandardMaterial({ color: 0x2a2014, emissive: 0xffa040, emissiveMap: lampGlow(), emissiveIntensity: 0.5, roughness: 0.06 })); glass.position.y = -0.24; pv.add(glass);
+    const glass = lampGlass(mirrored(new THREE.MeshStandardMaterial({ color: 0x2a2014, emissive: 0xffa040, emissiveMap: lampGlow(), emissiveIntensity: 0.5, roughness: 0.06 }))); glass.position.y = -0.24; pv.add(glass);
     const lb = lampParts(MAT.iron); lb.position.y = -0.24; pv.add(lb); const br = bracketMesh(0.18); br.position.set(0, 0.25, -0.18); lg.add(br);
     GAL.lanterns.push(glass.material); (GAL.swingers = GAL.swingers || []).push({ pv, ax: 0, az: 0, vx: 0, vz: 0, k: 0.12 });
     if (x === LAY.postX[1] || tierAtLeast("high")) { const pl = new THREE.PointLight(0xff9a40, 0, 9, 2); pl.position.set(0, -0.24, 0.05); pv.add(pl); GAL.lanterns.push(pl); }

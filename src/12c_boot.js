@@ -117,7 +117,7 @@ async function boot() {
   catch (e) { $("loadText").textContent = "The town couldn't load. Check your connection and reload the page."; console.error(e); return; }
   buildTextures(); buildMaterials();
   setProgress(0.35, "Raising the town…"); await nextFrame(); initSky(); buildGround(); buildMesas(); buildRocks(); buildCacti(); buildScrub(); buildTown(); buildClutter(); buildTownWeeds(); buildTumbleweeds(); buildWindmill();
-  setProgress(0.55, "Building the gallows…"); await nextFrame(); buildGallows(); buildBoard(); buildWeed(); buildDust(); buildSmoke();
+  setProgress(0.55, "Building the gallows…"); await nextFrame(); buildGallows(); buildBoard(); const moves = new Set([DRESS.weeds && DRESS.weeds.im, DRESS.mill && DRESS.mill.wheel, DRESS.mill && DRESS.mill.head, FLAG.mesh]); { const n0 = R.scene.children.length; buildWeed(); buildDust(); buildSmoke(); for (const o of R.scene.children.slice(n0)) moves.add(o); } markStill(R.scene, moves);
   setProgress(0.7, "Waking the townsfolk…");
   let xbot, head, horse, wear, heads, col, nrm, spec;
   try { [[xbot, head, horse, wear, heads], [col, nrm, spec]] = await Promise.all([models, texs, skinT]); }
@@ -132,11 +132,11 @@ async function boot() {
   HOST.onStep = stepSnd(true); MAN.onStep = stepSnd(false, 1.25); EXEC.onStep = stepSnd(false, 0.9);
   MAN.onBreath = (a, p) => { if (p > 0.35) Sound.breath(a.ch.bones.Head.getWorldPosition(new THREE.Vector3()), p); };
   KEY_LIGHT = new THREE.PointLight(0xffd9b8, 0, 3.5, 2); R.scene.add(KEY_LIGHT);
-  buildCrowd(); prepHorse(horse, skins); buildHerd(); buildVultures(); buildSiege(); buildAmmo(); buildSolids(); buildGunProp(); buildArmedUI(); buildRangeDoor(); buildRangeUI(); buildBell(); buildChase(); buildFreeLook(); buildCrows(); buildTargets(); buildTownBreakables(); Sound.crowGate = () => !CHASE.on; // (the distant crows are heard about the town, not out on the getaway)
+  buildCrowd(); prepHorse(horse, skins); buildHerd(); buildVultures(); buildSiege(); buildAmmo(); buildSolids(); buildGunProp(); buildArmedUI(); buildRangeDoor(); buildRangeUI(); buildBell(); buildChase(); buildFreeLook(); buildCrows(); buildTargets(); buildTownBreakables(); for (const s of BRK.sets) for (const m of s.meshes) if (m.castShadow) m.layers.enable(3), m.layers.enable(4); Sound.crowGate = () => !CHASE.on; // (the distant crows are heard about the town, not out on the getaway)
   setProgress(0.95, "Saddling up…"); shot("intro", 0); resetScene(); boardDraw();
   await nextFrame(); siegePrecompile(true); ashPrecompile(true); meatPrecompile(true); try { R.renderer.compile(R.scene, R.camera); } catch (e) { console.warn("precompile", e); } meatPrecompile(false); ashPrecompile(false); siegePrecompile(false);
   Sound.preloadClips(SIEGE_CLIPS);
-  for (let i = 0; i < 3; i++) { await nextFrame(); tick(performance.now()); }
+  for (let i = 0; i < 3; i++) { await nextFrame(); tick(performance.now()); if (!i) { mirrorInit(); await nextFrame(); } }
   $("loading").hidden = true; openMenu(); shot("wide", 4);
   loadGLB(ASSETS + "Revolver.glb").then(prepRevolver).catch(e => console.warn("detailed revolver unavailable", e)); // (v56: your revolver, 12v: the simple one stands in till it's in)
   loadGLB(ASSETS + "ARC09.glb").then(prepLaser).catch(e => console.warn("laser gun unavailable", e)); // (the shootout's laser, 12k: fetched once the game's up)

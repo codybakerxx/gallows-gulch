@@ -52,7 +52,7 @@ function bottleGlass(color, label = 0) { // color: the glass, held to the light
   m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
   { float gk = 1.0 - smoothstep(0.35, 0.6, roughnessFactor), gf = pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 2.4); // (more glass to look through at its edges: deeper there)
     diffuseColor.a = mix(diffuseColor.a, 1.0, gf * gk); diffuseColor.rgb *= 1.0 - 0.72 * gf * gk; if (gk < 0.5) diffuseColor.a = 1.0; }`); };
-  m.customProgramCacheKey = () => "bottleGlass"; return m;
+  m.customProgramCacheKey = () => "bottleGlass"; return mirrored(m);
 }
 // ---- a tin can: rolled rims, a soldered seam, its paper label sun-bleached and scuffed. Groups: 0 the label, 1 the tin ----
 function canShape() {

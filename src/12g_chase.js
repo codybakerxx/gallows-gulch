@@ -266,7 +266,7 @@ function chaseReset() {
   C.horse.grp.visible = false; horseTackShow(C.horse, false); C.ribbon.visible = false; C.dust.pts.visible = false; runSceneryShow(false);
   for (const R0 of C.riders) { R0.a.root.visible = false; R0.H.grp.visible = false; horseTackShow(R0.H, false); R0.gun.visible = false; R0.a.hang = null; }
   MAN.ride = false; MAN.pre = null; chaseUI("off"); R.grade.uniforms.zoomBlur.value = 0; $("hud").classList.remove("chase"); $("hurt").style.opacity = 0; $("warn").hidden = true; $("threat").hidden = true;
-  if (SKY.sun) { SKY.sun.target.position.set(-1.2, 0, -3.2); SKY.sun.position.copy(SKY.sun.target.position).addScaledVector(SKY.sunDir, 90); SKY.sun.target.updateMatrixWorld(); }
+  if (SKY.sun) { SKY.sun.target.position.set(-1.2, 0, -3.2); SKY.sun.position.copy(SKY.sun.target.position).addScaledVector(SKY.sunDir, SUN_AT); SKY.sun.target.updateMatrixWorld(); }
   if (SIEGE.vm) SIEGE.vm.gun.visible = false; STATE.locked = false;
 }
 function chaseHideTown(on) {
@@ -634,7 +634,7 @@ function chaseLate(rdt) {
   if (C.state !== "captured") $("hurt").style.opacity = (C.hurt + near + (fight && C.hp === 1 ? 0.3 : 0)).toFixed(3);
   // sun shadows travel with you (at the end they take in the whole canyon, from its middle)
   if (SKY.sun) { const wide = C.cine && C.cine.shadowed && C.canyonAt, p = wide ? _c4.copy(C.canyonAt.p).addScaledVector(C.canyonAt.h, C.canyonAt.W * 0.5) : C.horse.grp.position;
-    SKY.sun.target.position.set(p.x, p.y, p.z); SKY.sun.position.copy(p).addScaledVector(SKY.sunDir, wide ? 320 : 90); SKY.sun.target.updateMatrixWorld(); }
+    SKY.sun.target.position.set(p.x, p.y, p.z); SKY.sun.position.copy(p).addScaledVector(SKY.sunDir, wide ? 320 : SUN_AT); SKY.sun.target.updateMatrixWorld(); }
 }
 // through his eyes on horseback: a little bob at the gallop and a lean into turns (much less with reduced motion); facing forward to ride,
 // back to fight. In the fight the view follows your aim part of the way, and takes a little of the drift the horse puts on the gun
