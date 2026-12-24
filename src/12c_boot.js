@@ -127,6 +127,7 @@ async function boot() {
     face: "m5", skin: { hair: 0x4a2f1a, stubble: 0.25 }, hat: { color: 0x6e5236, y: 2.86, tilt: -0.15, kind: "cattle" }, mask: 0x7a2418, gun: true, spurs: true, marker: true }, "host");
   MAN = new Actor({ body: { vest: true, openCollar: true }, openCollar: true, grime: 0.8, hairStyle: "hair_m2", bound: true, sweatDrops: true, shells: true, iris: 0x5b6a4a, shirt: 0x7c705d, trousers: 0x4e4034, vest: 0x2e2620, boots: 0x3a2516, bareHands: 0x9a6a50, skin: { tint: 0xeccab4, hair: 0x3a2a1c, stubble: 0.65 } }, "man");
   EXEC = new Actor({ body: {}, shirt: 0x1c1a19, trousers: 0x161413, boots: 0x111111, gloves: 0x141210, belt: 0x0e0d0c, hood: true, skin: {} }, "exec");
+  HOST.talks = true; HOST.rest = "belt"; EXEC.rest = "folded"; // (v58: how they stand with their hands free: 09c)
   const stepSnd = (spurs, k = 1) => a => { const wood = a.pos.y > 0.2; Sound.step(a.pos, wood ? "wood" : "dirt", spurs && !wood, k); };
   HOST.onStep = stepSnd(true); MAN.onStep = stepSnd(false, 1.25); EXEC.onStep = stepSnd(false, 0.9);
   MAN.onBreath = (a, p) => { if (p > 0.35) Sound.breath(a.ch.bones.Head.getWorldPosition(new THREE.Vector3()), p); };

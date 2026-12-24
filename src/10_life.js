@@ -137,5 +137,5 @@ function buildCrowd() {
     a.place(c.pos[0], c.pos[1], Math.atan2(LAY.plat.x - c.pos[0], LAY.plat.z - c.pos[1])); a.lookPt = V3(LAY.plat.x, 3.6, LAY.plat.z); a.gestureT = 3 + Math.random() * 6; LIFE.crowd.push(a); }
 }
 function updateCrowd(dt, mood) {
-  for (const a of LIFE.crowd) { if (!a.root.visible) continue; a.update(dt); if (a.siege) continue; a.gestureT -= dt; if (a.gestureT < 0) { a.gestureT = 5 + Math.random() * 9; if (Math.random() < 0.5 + mood * 0.3) a.gesture(Math.random() < 0.6 ? "shake" : "agree"); } }
+  for (const a of LIFE.crowd) { if (!a.root.visible) continue; if (!a.siege) crowdLife(a, dt, LIFE.crowd, !!(a.ch.spec.body && a.ch.spec.body.skirt)); else if (a.glance) a.glance.t = 0; a.update(dt); if (a.siege) continue; a.gestureT -= dt; if (a.gestureT < 0) { a.gestureT = 5 + Math.random() * 9; if (Math.random() < 0.5 + mood * 0.3) a.gesture(Math.random() < 0.6 ? "shake" : "agree"); } }
 }

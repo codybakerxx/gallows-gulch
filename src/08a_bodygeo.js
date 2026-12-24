@@ -38,6 +38,7 @@ function buildBodyGeo(type, lod) {
   const key = JSON.stringify(type) + (lod ? "|lod" : ""); if (CHAR.bodyCache[key]) return CHAR.bodyCache[key];
   const L = outfit(type).map(n => { const k = lod && CHAR.wear[n + "_l"] ? n + "_l" : n; return { n, geo: CHAR.wear[k] }; }), kc = L.find(o => o.n === "kerch"); if (kc) kc.geo = neckerchief(L.filter(o => /^(shirt|vest|coat|t_)/.test(o.n)).map(o => (CHAR.wear[o.n].nm = o.n, CHAR.wear[o.n])));
   { const o = L.find(q => q.n === "vest"); if (o) { o.geo = o.geo.clone(); layOver(o.geo, L.filter(q => /^(shirt|t_shirt)/.test(q.n)).map(q => q.geo), 0.0075, 0.05, 0.06); } }
+  if (type.skirt) for (const o of L) if (o.n === "boots" || o.n === "skinf") { const p = o.geo.attributes.position, ix = o.geo.index.array, keep = [], out = o.n === "boots" ? y => y > 0.17 : y => y < 1.1; for (let t = 0; t < ix.length; t += 3) if (!out(p.getY(ix[t])) && !out(p.getY(ix[t + 1])) && !out(p.getY(ix[t + 2]))) keep.push(ix[t], ix[t + 1], ix[t + 2]); o.geo = o.geo.clone(); o.geo.setIndex(keep); } // (no legs under a skirt to come through it when it blows)
   if (type.coat) { const c = L.find(q => /^shirtc/.test(q.n)), f = CHAR.wear[c.n.replace("shirtc", "shirt")]; if (f) L.push({ n: "lining", geo: liningGeo(f, c.geo) }); }
   const g = mergeGeos(L); g.clearGroups(); g.computeBoundingSphere(); return (CHAR.bodyCache[key] = g);
 }

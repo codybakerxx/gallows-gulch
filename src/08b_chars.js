@@ -115,11 +115,11 @@ function bodyMat(cols, opt = {}) {
         transformed += vec3(sign(position.x) * smoothstep(0.03, 0.15, bx) * 0.032, 0.0, mix(-0.012, 0.062, fr)) * by * build + vec3(0.0, 0.0, 0.016 * fr) * ch * build; }`)
       .replace("#include <skinning_vertex>", `#include <skinning_vertex>
       #ifdef COAT_SIM
-        if (int(aPart + 0.5) == 2 && position.y < 1.0) { // duster tails: lag, swing and flap from the spring simulation (Actor.updateCoat)
+        if ((int(aPart + 0.5) == 2 || int(aPart + 0.5) == 6) && position.y < 1.0) { // duster tails: lag, swing and flap from the spring simulation (Actor.updateCoat)
           float hem = smoothstep(0.98, 0.32, position.y); hem *= hem; float ang = atan(position.z, position.x);
           vec3 off = vec3(0.0); float ws = 0.0;
           for (int k = 0; k < 6; k++) { float w = pow(max(0.0, cos(ang - coatA[k])), 4.0) + 1e-4; off += coatD[k] * w; ws += w; }
-          transformed += off / ws * hem;
+          transformed += off / ws * hem * (aPart > 5.5 ? 0.6 : 1.0);
         }
       #endif`);
     if (opt.coatSim) sh.vertexShader = "#define COAT_SIM\nuniform vec3 coatD[6]; uniform float coatA[6];\n" + sh.vertexShader;
@@ -551,9 +551,10 @@ function buildCharacter(spec) {
   const hk = spec.bareHands ? "hands" : "gloves"; ch.handKind = hk; joints.visible = false; joints.geometry = CHAR.partGeo[hk + "Low"];
   surf.geometry = CHAR.partGeo[spec.lod ? hk + "Low" : hk]; surf.material = spec.bareHands ? handMat(HAND_TONE(face)) : leatherMat(spec.gloves || 0x4a3020, 0.85);
   const sk = toLin(face.tone).multiply(new THREE.Color(spec.skin && spec.skin.tint || 0xffffff));
+  const hangs = !!(spec.body && (spec.body.coat || spec.body.skirt) && (!spec.lod || R.tier !== "low")); // (long coats and skirts swing: Actor.updateCoat)
   const mats = bodyMat([spec.shirt || 0xb9ad97, spec.trousers || 0x4a4038, spec.coat || 0x5a4330, spec.vest || 0x2c2420, spec.boots || 0x3a2516, spec.belt || 0x2a1a10, spec.skirt || 0x5b3a3a, spec.kerchief || 0x8f2b1d, sk.getHex()],
-    { grime: spec.grime ?? 0.45, build: spec.build, coatSim: !!(spec.body && spec.body.coat && !spec.lod) });
-  if (spec.body && spec.body.coat && !spec.lod) { mats.customProgramCacheKey = () => "gulchBodyCoat"; ch.coatU = mats.userData.U.coatD.value; }
+    { grime: spec.grime ?? 0.45, build: spec.build, coatSim: hangs });
+  if (hangs) { mats.customProgramCacheKey = () => "gulchBodyCoat"; ch.coatU = mats.userData.U.coatD.value; }
   const body = new THREE.SkinnedMesh(buildBodyGeo(spec.body || {}, spec.lod), mats); body.bind(ch.skeleton, new THREE.Matrix4()); root.add(body); ch.body = body;
   // scanned head on the head bone
   const sm = skinMat(spec.skin || {}, face.name); ch.skin = sm; mats.userData.U.sweat = sm.userData.U.sweat;

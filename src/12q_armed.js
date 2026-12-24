@@ -91,7 +91,7 @@ function armedFire() {
 // say) set the whole town running at six times speed for as long as you held the gun
 const hostBusy = () => STATE.locked && !ARMED.on && !RANGE.on && !RANGE.going && !SIEGE.on && !CHASE.on;
 function armedStartle() { const A = ARMED; if (A.startleT > T - 1.2) return; A.startleT = T;
-  LIFE.crowd.forEach((a, i) => { if (a.root.visible) setTimeout(() => { if (!SIEGE.on) a.gesture("shake"); }, 80 + i * 60); }); HOST.gesture("shake"); setPanic(0.6); }
+  LIFE.crowd.forEach((a, i) => { if (a.root.visible) setTimeout(() => { if (!SIEGE.on) { a.gesture("shake"); a.flinchT = 0.9 + Math.random() * 0.6; } }, 80 + i * 60); }); HOST.gesture("shake"); HOST.flinchT = 0.9; setPanic(0.6); }
 
 // ---- one of them shot: the shootout, from here ----
 function armedShootout(victim, part, at, rd) {

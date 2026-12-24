@@ -28,14 +28,14 @@ function snapMoment() {
   SLOW.t = 0; CAM.shake = 2.0; CAM.kv = -1.7;
   CAM.flash = 0.38; // fades in real time (12a updateCamera), so the slow motion doesn't hold it on screen
   tween(1.6, p => G.vignette.value = 1 + 0.9 * Math.sin(Math.min(1, p * 4) * Math.PI / 2) * (1 - p)).then(() => G.vignette.value = 1);
-  LIFE.crowd.forEach((a, i) => setTimeout(() => a.gesture("shake"), 700 + i * 140)); HOST.gesture("shake");
+  LIFE.crowd.forEach((a, i) => { setTimeout(() => { a.recoilT = 1.1; }, 120 + i * 60); setTimeout(() => a.gesture("shake"), 700 + i * 140); }); HOST.gesture("shake");
   wait(1.4).then(() => { if (MAN.hang && !SIEGE.on) startBodyPlay(); });
   swordWindow(); // four seconds to grab the sword before the GAME OVER sign, and it can still be grabbed after (12d)
 }
 async function win() {
   STATE.over = true; STATE.lastWon = true; STATE.locked = true; showHintBox(false); hud(); STATE.duskT = Math.max(0, STATE.duskT - 0.35);
   Sound.victory(); Sound.applause(crowdCenter()); say("win"); shot("gallows", 1.1); HOST.gesture("agree");
-  LIFE.crowd.forEach((a, i) => setTimeout(() => a.gesture("agree"), i * 180));
+  LIFE.crowd.forEach((a, i) => setTimeout(() => { a.gesture("agree"); a.clapT = 4 + Math.random() * 1.5; }, i * 180));
   if (EXEC.gripping) { EXEC.gripping = false; EXEC.setIK("R", null, 0); EXEC.setGrip("R", 0); }
   MAN.tremble = 0; MAN.setSad(0); MAN.sweating = false; tween(1.2, p => MAN.ch.skin.userData.U.sweat.value *= 1 - p);
   tween(1.5, p => { MAN.panic = Math.max(0, (MAN.panic || 0) * (1 - p)); }).then(() => { MAN.panic = 0; MAN.lookPt = null; });
