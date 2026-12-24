@@ -517,6 +517,10 @@ function shotHits(E, part, at, rd) {
   const fall = E.roof && !head ? (window.GULCH_ROOFFALL || (Math.random() < 0.5 ? "over" : Math.random() < 0.5 ? "drape" : "back")) : null;
   if (fall === "over" || fall === "drape") { const f = V3(E.roof.s, 0, E.roof.c), k = fall === "over" ? 1 : 0.62;
     H.kick(I.chest, f.clone().multiplyScalar(3.2 * k).add(V3(0, 1.0 * k, 0)), 0.45); H.kick(I.hips, f.clone().multiplyScalar(2.2 * k).add(V3(0, 2.6 * k, 0)), 0.5); }
+  // (v58: and his body answers it before it gives way: his hands go to where he was hit, a knee goes before the other, he folds over it)
+  if (!E.roof) { H.tone = head ? 0.16 : n === "hips" ? 0.34 : 0.62; if (!head) { const L = rnd(0, 1) < 0.5 ? "l" : "r", O = L === "l" ? "r" : "l", go = (w, sp) => at.clone().addScaledVector(rd, -0.1).sub(a.ch.bones[w === "lwr" ? "LeftHand" : "RightHand"].getWorldPosition(V3())).clampLength(0, 0.5).multiplyScalar(sp);
+    if (!/el|wr/.test(n) || n[0] !== "l") H.kicks.push([0.09, "lwr", go("lwr", 5.5), 0.1]); if (!/el|wr/.test(n) || n[0] !== "r") H.kicks.push([0.13, "rwr", go("rwr", 5), 0.1]);
+    const f = V3(Math.sin(a.yaw), 0, Math.cos(a.yaw)); H.kicks.push([0.2, L + "kn", f.clone().multiplyScalar(1.3), 0.12], [0.36, O + "kn", f.clone().multiplyScalar(1.1), 0.12], [0.24, "head", f.clone().multiplyScalar(0.9).add(V3(0, -0.3, 0)), 0.2], [0.3, "chest", f.clone().multiplyScalar(0.5), 0.3]); } }
   // the gun flies out of his hand; he cries out
   E.gunV = d.clone().multiplyScalar(1.4).add(V3(rnd(-0.6, 0.6), 1.6, rnd(-0.6, 0.6))); E.gunW = V3(rnd(-9, 9), rnd(-9, 9), rnd(-9, 9));
   const pain = E.female ? siegePick("painf", 3) : siegePick("painm", 7);

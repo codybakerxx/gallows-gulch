@@ -83,7 +83,9 @@ class Ragdoll {
   substep(h) {
     const x = this.x, p = this.p, v = this.v, w = this.w, n = this.n, g = 9.81;
     const after = this.taut ? 1 : 0, ht = this.I.top * 3, hh = this.I.head * 3;
-    for (let i = 0; i < n; i++) { const k = i * 3; v[k + 1] -= g * h;
+    // (v58: a man who is shot doesn't go limp all at once: for the first moments his legs still half hold him, so he sags and crumples rather than drops)
+    const tone = this.tone > 0 && this.t < this.tone ? 1 - this.t / this.tone : 0, hold = 1 - 0.82 * tone * (2 - tone), LG = this.legs || (this.legs = new Set(["lkn", "rkn", "lan", "ran"].map(q => this.I[q])));
+    for (let i = 0; i < n; i++) { const k = i * 3; v[k + 1] -= g * h * (tone && !LG.has(i) ? hold : 1);
       p[k] = x[k]; p[k + 1] = x[k + 1]; p[k + 2] = x[k + 2]; }
     // once the neck is broken the head lolls away from the knot (toward his right shoulder, wherever he has turned)
     if (after) { const T = RAG_TUNE, f = this.P("rsh", _kD).sub(this.P("lsh", _kE)).setY(0).normalize();
