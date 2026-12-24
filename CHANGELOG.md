@@ -2,6 +2,29 @@
 
 The version numbers are the published versions of the game (first published as a claude.ai artifact). Newest first.
 
+## v58 (preview)
+A pass over the look of everything in the game except the laser gun. The rules, the timings, the ammunition, the
+controls and the sounds are as they were in v57.
+- **Models.** New buildings (lapped boards, shingle roofs, porches, sash windows, doors, signs), gallows, wagon,
+  barrels, crates, hay, troughs, lanterns, saguaros, scrub and rocks. Everyone in town has a new body with real clothes
+  (shirts, waistcoats, coats, skirts, boots, sewn to fit), nine different faces, and new hair, beards and hats. New
+  horses with saddles and bridles, crows and vultures. New weapons at the gunsmith's, and a finer surface on the
+  repository owner's own revolver (its shape is unchanged). The range, the getaway and the canyon are rebuilt too.
+- **Animation.** Weight in every step, feet that stay where they're planted, eyes and heads that follow what matters,
+  hands that close round what they hold. A gun kicks, is thumbed back and is reloaded by hand. Horses walk, trot and
+  gallop on a real skeleton. A man who's shot falls by his own weight, and how he falls depends on where he was hit. The
+  camera moves like one held by a person. The rope has weight and sway; the hanging itself is no more graphic than it was.
+- **Light from photographs.** Two photographed skies (late afternoon and sunset) light the whole game and are what
+  you see overhead. The day goes from one to the other as the rope gets closer.
+- **Real materials.** Wood, brick, iron, dirt, rock, straw, leather, linen, wool and felt made from photographed or
+  scanned surfaces, each with its own grain and shine. Skin lets a little light through; hair shines along its strands.
+- **Shadows, depth, reflections.** Long shadows from the low sun over the whole town, soft where they fall far. Dust in
+  the air between near and far. The street is mirrored in windows, lamps, bottles and water, and there are rooms behind
+  the shop windows, lit at dusk.
+- **Tone mapping.** A film curve in place of the old one, and an eye that opens up in the shade and closes down in the
+  sun, area by area, so neither the sky nor the porches lose their detail.
+- The four quality settings are still there. "Low" leaves out the mirrors, the depth haze and the area-by-area exposure.
+
 ## v57
 - **The way to the range is a side door now.** The board out over the street (v56) was too far down the street to
   notice, so it's gone. Instead there's a new door in the side wall of the store with **GUNS & AMMUNITION** painted on

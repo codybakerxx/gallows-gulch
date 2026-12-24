@@ -1,0 +1,10 @@
+import sys; sys.path.insert(0, '/home/claude/art'); sys.path.insert(0, '/home/claude/horse'); from bpyu import *; import sdf
+q = np.load('/home/claude/horse/half.npz'); P, F = q['V'], q['F']; t = np.load('/home/claude/horse/tack.npz'); Zz = lambda v: np.stack([v[:, 2], v[:, 0], v[:, 1]], 1)
+S = reset(1300, 860, 14, 'interior.exr', .6, .6); m = mat('h', color=(.20, .085, .04), rough=.42)
+mesh(S, 'a', Zz(P), F, mt=m); mesh(S, 'b', Zz(P * [-1, 1, 1]), F[:, ::-1], mt=m)
+cols = {0: ((.16, .065, .025), .5), 1: ((.5, .5, .48), .3), 2: ((.45, .3, .16), .6), 3: ((.35, .05, .04), .9), 4: ((.6, .52, .4), .9)}; c = t['C'][t['F'][:, 0]].astype(int)
+for k in cols: f = t['F'][c == k]; mesh(S, 't%d' % k, Zz(t['P']), f, mt=mat('t%d' % k, color=cols[k][0], rough=cols[k][1], **({'metal': 1.} if k == 1 else {})))
+bpy.ops.mesh.primitive_plane_add(size=20); bpy.context.object.data.materials.append(mat('g', color=(.35, .3, .25), rough=.9))
+l = bpy.data.lights.new('s', 'SUN'); l.energy = 3.5; l.angle = .05; o = bpy.data.objects.new('s', l); S.collection.objects.link(o); o.rotation_euler = (.9, .3, .5)
+C = dict(side=((.0, 8.2, 1.3), (.0, 0, 1.12), 24), sad=((.9, 2.9, 2.3), (-.2, 0, 1.45), 30), head=((2.35, 1.15, 1.85), (1.28, 0.03, 1.74), 32), back=((-2.6, 2.0, 2.4), (-.2, 0, 1.4), 30))
+for k in sys.argv[1:]: cam(S, *C[k]); render(S, '/tmp/tk_%s.png' % k)

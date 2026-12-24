@@ -505,19 +505,20 @@ function hoodMat() {
 // a printed cotton bandana: the jaw works under it while he talks, and the hanging point flutters in the breeze
 function bandanaMat(color) {
   const U = { talk: { value: 0 }, time: { value: 0 }, wind: { value: 0.5 } };
-  const m = clothMat("linen", dye(color), 3, { tone: 1.2, fold: 0.45, foldRep: 0.8, sheenColor: new THREE.Color(0.22, 0.13, 0.11) }), weave = m.onBeforeCompile; m.userData.U = U;
+  const m = clothMat("linen", dye(color), 3, { tone: 1.2, fold: 0.95, foldRep: 1.1, sheenColor: new THREE.Color(0.22, 0.13, 0.11) }), weave = m.onBeforeCompile; m.userData.U = U;
   m.onBeforeCompile = sh => { weave(sh); Object.assign(sh.uniforms, U);
-    sh.vertexShader = "uniform float talk, time, wind;\nvarying vec2 vBU;\n" + sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
-      vBU = uv;
+    sh.vertexShader = "uniform float talk, time, wind;\nattribute float aHem; varying float vHem;\nvarying vec2 vBU;\n" + sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+      vBU = uv; vHem = aHem;
       float jw = smoothstep(0.1, -1.3, position.y) * talk; transformed.y -= jw * 0.55; transformed.z += jw * 0.14;
       float fl = smoothstep(-1.0, -2.3, position.y); // the point hangs free
       transformed.z += fl * (sin(time * 6.3 + position.x * 1.7) * 0.06 + sin(time * 11.1 + position.x * 3.1) * 0.025) * (0.4 + wind);
       transformed.x += fl * sin(time * 4.7 + position.y * 2.0) * 0.05 * (0.3 + wind);`);
-    sh.fragmentShader = "varying vec2 vBU;\n" + sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
+    sh.fragmentShader = "varying vec2 vBU; varying float vHem;\n" + sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
       { vec2 q = vBU * vec2(14.0, 9.0); vec2 c = fract(q) - 0.5; float id = fract(sin(dot(floor(q), vec2(12.9898, 78.233))) * 43758.5453);
         float dotm = smoothstep(0.17, 0.12, length(c + vec2(0.12 * sin(id * 6.28), 0.1 * cos(id * 6.28)))) * step(0.35, id);
         float swirl = smoothstep(0.05, 0.0, abs(length(c - vec2(0.15, -0.1)) - 0.28)) * step(id, 0.35) * smoothstep(-0.1, 0.2, c.x);
-        float border = smoothstep(0.035, 0.02, abs(vBU.y - 0.06)) + smoothstep(0.035, 0.02, abs(vBU.y - 1.5));
+        float border = smoothstep(0.035, 0.02, abs(vBU.y - 0.06)) + smoothstep(0.035, 0.02, abs(vHem - 0.94));
+        { float lm = dot(diffuseColor.rgb, vec3(0.45, 0.45, 0.1)), wn = 0.5 + 0.5 * sin(vBU.x * 9.0 + 3.0 * sin(vBU.y * 5.0)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lm * 1.5, lm * 1.15, lm), 0.2 + 0.16 * wn) * (0.72 + 0.3 * wn); } // sun-faded along the folds
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.48, 0.37), clamp((dotm + swirl * 0.8) * 0.75 + border * 0.6, 0.0, 0.85)); }`);
   };
   m.customProgramCacheKey = () => "gulchBandana"; return m;
@@ -527,7 +528,7 @@ function setDetail(ch, hi) {
   if (!ch.spec.lod) return;
   if (!ch.detail) { let surf = null, joints = null; ch.root.traverse(o => { if (o.isSkinnedMesh && o !== ch.body && o !== ch.headMesh) { if (o.name === "Beta_Surface") surf = o; else joints = o; } });
     ch.detail = { surf, lo: { head: ch.headMesh.geometry, surf: surf && surf.geometry, body: ch.body.geometry, eye: ch.eyes.length ? ch.eyes[0].geometry : null }, hi: null }; }
-  const D = ch.detail; if (hi && !D.hi) D.hi = { head: ch.face.skin, surf: CHAR.partGeo[ch.handKind], body: buildBodyGeo(ch.spec.body || {}), eye: CHAR.eyeGeo };
+  const D = ch.detail; if (hi && !D.hi) D.hi = { head: headFor(ch.face, ch.spec, false), surf: CHAR.partGeo[ch.handKind], body: buildBodyGeo(ch.spec.body || {}), eye: CHAR.eyeGeo };
   const g = hi ? D.hi : D.lo; ch.headMesh.geometry = g.head; ch.body.geometry = g.body; if (D.surf) D.surf.geometry = g.surf; if (g.eye) for (const e of ch.eyes) e.geometry = g.eye;
   ch.skin.normalMap = hi ? CHAR.headTex.nrm : null; ch.skin.needsUpdate = true;
   if (!ch.spec.mask && !ch.spec.hood) {
@@ -560,7 +561,7 @@ function buildCharacter(spec) {
   const body = new THREE.SkinnedMesh(buildBodyGeo(spec.body || {}, spec.lod), mats); body.bind(ch.skeleton, new THREE.Matrix4()); root.add(body); ch.body = body;
   // scanned head on the head bone
   const sm = skinMat(spec.skin || {}, face.name); ch.skin = sm; mats.userData.U.sweat = sm.userData.U.sweat;
-  const hm = new THREE.SkinnedMesh(spec.lod ? face.lowSkin : face.skin, sm); hm.bind(ch.skeleton, new THREE.Matrix4()); root.add(hm); ch.headMesh = hm;
+  const hm = new THREE.SkinnedMesh(headFor(face, spec, spec.lod), sm); hm.bind(ch.skeleton, new THREE.Matrix4()); root.add(hm); ch.headMesh = hm;
   const head = new THREE.Group(); ch.head = head; attachBone(ch, "Head", head, V3(0, 1.578, -0.008), 0.0555); // scan-space anchor for eyes, hats, hoods
   if (spec.lod) sm.normalMap = null;
   if (spec.shells && R.tier !== "low") root.add(ch.shells = hairShells(ch.skeleton, sm.userData.U, R.tier === "ultra" ? 18 : R.tier === "high" ? 14 : 9));

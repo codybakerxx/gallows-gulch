@@ -12,9 +12,9 @@ class TonePass extends THREE.Pass {
     this.blur = mat({ dx: { value: new THREE.Vector2() } }, `uniform vec2 dx; void main() { vec4 s = vec4(0.0); float w = 0.0; for (int i = -5; i <= 5; i++) { float x = float(i), k = exp(-x * x * 0.09); s += texture2D(t, vUv + dx * (x * 1.6)) * k; w += k; } gl_FragColor = s / w; }`);
     // a guided filter: where the light varies a lot (an edge) the base follows it, where it hardly does (a texture) it stays smooth
     this.fit = mat({}, `void main() { vec2 m = texture2D(t, vUv).rg; float v = max(m.g - m.r * m.r, 0.0), a = v / (v + 0.55); gl_FragColor = vec4(a, m.r * (1.0 - a), m.r, 1.0); }`);
-    // the meter: the middle of the view counts most; it moves half way to what the light asks for, and no more than a stop
+    // the meter: the middle of the view counts most; it moves some way to what the light asks for, and no more than a stop
     this.meter = mat({ was: { value: null }, k: { value: 1 }, key: { value: -2.6 } }, `uniform sampler2D was; uniform float k, key; void main() { float s = 0.0, w = 0.0; for (int i = 0; i < 12; i++) for (int j = 0; j < 12; j++) { vec2 p = (vec2(float(i), float(j)) + 0.5) / 12.0, c = p - vec2(0.5, 0.46); float g = exp(-dot(c, c) * 5.0); s += clamp(texture2D(t, p).b, -7.0, 2.0) * g; w += g; }
-      float ev = clamp((key - s / w) * 0.5, -0.9, 0.9); gl_FragColor = vec4(mix(texture2D(was, vec2(0.5)).r, ev, k), s / w, 0.0, 1.0); }`);
+      float ev = clamp((key - s / w) * 0.42, -0.9, 0.7); gl_FragColor = vec4(mix(texture2D(was, vec2(0.5)).r, ev, k), s / w, 0.0, 1.0); }`);
   }
   setSize(w, h) { const s = 108 / Math.min(w, h), W = Math.max(8, Math.round(w * s)), H = Math.max(8, Math.round(h * s)); this.a.setSize(W, H); this.b.setSize(W, H); this.down.uniforms.px.value.set(1 / W, 1 / H); }
   render(r, write, read) {
@@ -22,7 +22,7 @@ class TonePass extends THREE.Pass {
     const keep = r.autoClear; r.autoClear = false; go(this.down, read.texture, a); soft(); go(this.fit, a.texture, b); X.set(1 / a.width, 0); go(this.blur, b.texture, a); X.set(0, 1 / a.height); go(this.blur, a.texture, b);
     // a new shot is metered afresh; otherwise it settles over a second or so
     const G = R.grade.uniforms, t = G.time.value, dt = Math.max(0, t - this.last), cam = R.camera; cam.getWorldDirection(this.d); const cut = this.last < 0 || dt > 1 || cam.position.distanceTo(this.pos) > 2.5 + dt * 30 || this.d.dot(this.dir) < 0.6; this.last = t; this.pos.copy(cam.position); this.dir.copy(this.d);
-    const M = this.meter.uniforms; M.was.value = this.m[0].texture; M.k.value = cut ? 1 : 1 - Math.exp(-dt / 0.9); M.key.value = lerp(-2.55, -3.1, G.dusk.value); go(this.meter, b.texture, this.m[1]); this.m.reverse(); r.autoClear = keep;
+    const M = this.meter.uniforms; M.was.value = this.m[0].texture; M.k.value = cut ? 1 : 1 - Math.exp(-dt / 0.9); M.key.value = lerp(-2.75, -3.8, G.dusk.value); go(this.meter, b.texture, this.m[1]); this.m.reverse(); r.autoClear = keep;
     G.tGuide.value = b.texture; G.tMeter.value = this.m[0].texture;
   }
 }
@@ -30,7 +30,7 @@ const GradeShader = {
   uniforms: { tDiffuse: { value: null }, tGuide: { value: null }, tMeter: { value: null }, exposure: { value: 1 }, time: { value: 0 }, dusk: { value: 0 }, res: { value: new THREE.Vector2(1, 1) },
     vignette: { value: 1 }, grain: { value: 0.022 }, flash: { value: 0 }, fade: { value: 0 }, zoomBlur: { value: 0 },
     tDepth: { value: null }, sun: { value: new THREE.Vector2(0.5, 0.5) }, flare: { value: 0 }, sunCol: { value: new THREE.Color(1, 0.8, 0.6) },
-    look: { value: new THREE.Vector4(1.22, 1.3, 0.2, 0.16) } },
+    look: { value: new THREE.Vector4(1.42, 1.38, 0.22, 0.12) } },
   vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
   fragmentShader: `
     uniform sampler2D tDiffuse, tDepth, tGuide, tMeter; uniform float exposure, time, dusk, vignette, grain, flash, fade, flare, zoomBlur; uniform vec2 res, sun; uniform vec3 sunCol; uniform vec4 look; varying vec2 vUv;

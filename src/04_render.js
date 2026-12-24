@@ -48,6 +48,7 @@ const PostShader = {
           }
           vec3 sc = acc / ws; float lc = dot(col, vec3(0.2126, 0.7152, 0.0722)), ls = dot(sc, vec3(0.2126, 0.7152, 0.0722));
           sc *= mix(1.0, lc / max(ls, 1e-4), 0.75); // keep the pore and stubble detail on top of the soft light
+          sc.r = min(sc.r, sc.g * (col.r / max(col.g, 1e-4) * 1.25 + 0.15)); // no more than a blush where light meets shadow
           col = mix(col, sc, sk * sssAmt);
         }
       }
@@ -263,7 +264,7 @@ function updateShafts(dusk) { // where the sun sits on screen, and how strongly 
   S.mat.uniforms.sun.value.set(_sun.x * 0.5 + 0.5, _sun.y * 0.5 + 0.5);
   S.mat.uniforms.color.value.copy(SKY.uniforms.sunCol.value).multiplyScalar(1.0 + 0.6 * dusk);
   S.amount = vis * lerp(0.6, 0.9, dusk) * (R.vol && TIERS[R.tier].vol ? 0.5 : 1); if (R.post) R.post.uniforms.shaftAmt.value = S.amount;
-  if (R.vol && R.post) { const on = TIERS[R.tier].vol ? 1 : 0; R.vol.amount = on; R.post.uniforms.volAmt.value = on * lerp(1.0, 1.25, dusk);
+  if (R.vol && R.post) { const on = TIERS[R.tier].vol ? 1 : 0; R.vol.amount = on; R.post.uniforms.volAmt.value = on * lerp(0.6, 0.8, dusk);
     R.post.uniforms.volCol.value.copy(SKY.sun.color).multiplyScalar(SKY.sun.intensity * 0.8); }
   const G = R.grade.uniforms, onScreen = Math.abs(_sun.x) < 1.02 && Math.abs(_sun.y) < 1.02 && facing > 0.2;
   G.sun.value.copy(S.mat.uniforms.sun.value); G.flare.value = onScreen ? smoothstep(0.2, 0.5, facing) * lerp(0.9, 1.2, dusk) : 0; G.sunCol.value.copy(SKY.uniforms.sunCol.value);

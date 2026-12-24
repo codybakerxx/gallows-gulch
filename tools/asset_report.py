@@ -177,8 +177,11 @@ MODEL_ABOUT = {
     "Xbot.glb": "Every person in town: the host, the executioner, the hanged man, the crowd and the gunmen. One rigged body, "
                 "dressed and re-proportioned in code; its motion-capture clips drive walking, idling and reactions.",
     "LeePerrySmith.glb": "The scanned head every face is made from: skinned onto the body, given eyes, hair and hats in code, with the three textures below.",
-    "Horse.glb": "The loose horse that now and then bolts down the street, and in the getaway your horse and the posse's five (coats painted and tinted in code; galloping by its morph targets).",
-    "Stork.glb": "The vultures circling over the gulch (re-coloured in code; flapping by its morph targets).",
+    "Horse.glb": "Every horse: the ones at the rail, the loose horse that now and then bolts down the street, and in the getaway your horse and the posse's five. "
+                 "One skinned body with its mane, tail, saddle and bridle; coats painted and gaits driven in code (10b_horse).",
+    "people.glb": "What people wear and are made of: bodies, hands, shirts, waistcoats, coats, trousers, skirts, boots and belts, all fitted to Xbot's skeleton.",
+    "heads.glb": "Eight face shapes, men's hair, beards, hats, the hood, the holster, spurs and wrist ropes, fitted to the head scan.",
+    "RevolverLow.glb": "The same revolver, thinned out, in the gunmen's and the riders' hands.",
     "ARC09.glb": "The ARC-09 laser gun on the crate at your middle cover in the town shootout, and in your hand once you take it up "
                  "(the repository owner's model, packed by tools/pack_arc09.py; its meshes merged into one in code).",
     "Revolver.glb": "Your revolver: in your hand, on the barrel by the gallows, on the laser's crate when you have the laser, and the "
@@ -187,10 +190,28 @@ MODEL_ABOUT = {
                     "UVs are stored with an offset and scale in each primitive's extras, which the game applies (12v prepRevolver).",
 }
 TEX_ABOUT = {
+    "sky_day.jpg": "The photographed afternoon sky, brightness packed on a curve (05_sky)", "sky_dusk.jpg": "The photographed sunset, packed the same way",
+    "plants.webp": "Leaves, twigs and grass for the desert's plants", "hair_m.webp": "Men's hair and beards, strands with their outline",
+    "horse_n.jpg": "The horse's muscles, baked to a normal map", "horsehair.webp": "Mane and tail strands", "skin_hand.jpg": "Skin of the hands",
+    "linen_n.jpg": "Linen weave", "wool_n.jpg": "Wool twill", "felt_n.jpg": "Felt", "folds_n.jpg": "Folds pressed into cloth",
     "Map-COL.jpg": "Skin colour map for the head scan",
     "Infinite-Level_02_Tangent_SmoothUV.jpg": "Tangent-space normal map for the head scan",
     "skin-spec.jpg": "Skin specular map, a 512 px greyscale version of the scan's Map-SPEC.jpg",
 }
+
+
+TEX_SETS = {"brick": "Brick", "clap": "Lapped boards", "cliff": "Red sandstone", "dirt": "The street's packed dirt", "hide": "Leather", "iron": "Black iron",
+            "plank": "Planks", "scrub": "The ground off the street", "shake": "Split shingles", "stone": "Boulders", "straw": "Hay and straw", "wood": "Sawn timber"}
+
+
+def tex_about(t):
+    if t in TEX_ABOUT:
+        return TEX_ABOUT[t]
+    m = re.match(r"(\w+)_([cno])\.", t)
+    if m and m[1] in TEX_SETS:
+        return TEX_SETS[m[1]] + {"c": ": colour", "n": ": surface (normal map)", "o": ": crevices (red) and roughness (green)"}[m[2]]
+    m = re.match(r"skin_([mw])(\d)", t)
+    return f"Skin of a {'man' if m[1] == 'm' else 'woman'}'s face, no. {m[2]}" if m else ""
 
 
 def main():
@@ -221,7 +242,7 @@ def main():
     for m in models:
         g = infos[m]
         w(f"**`{m}`** — {MODEL_ABOUT.get(m, '')}")
-        if g["size"]:
+        if g["size"] and g["nodes"] and min(g["size"]) > 0:
             w(f"Mesh extent (model units, {'quantized positions through their nodes\' scale and offset' if g.get('quant') else 'before node transforms'}): {g['size'][0]:.3g} × {g['size'][1]:.3g} × {g['size'][2]:.3g}. "
               f"{g['nodes']} nodes, {g['mats']} material{'s' if g['mats'] != 1 else ''}.")
         if g["anims"]:
@@ -243,7 +264,7 @@ def main():
         im = Image.open(A("textures", t))
         b = os.path.getsize(A("textures", t))
         total["textures"] = total.get("textures", 0) + b
-        w(f"| `{t}` | {im.size[0]}×{im.size[1]} | {im.mode} | {kb(b)} | {TEX_ABOUT.get(t, '')} |")
+        w(f"| `{t}` | {im.size[0]}×{im.size[1]} | {im.mode} | {kb(b)} | {tex_about(t)} |")
     w("")
 
     # music

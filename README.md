@@ -237,8 +237,11 @@ or **Play Again** after one ends.
 - Lived-in detail: porches with lanterns that light at dusk, benches, shutters, crates, sacks and barrels, wanted
   posters with their own faces and prices, and the street littered with stones, broken boards, bottles, cans and
   horseshoes. Close up, the ground has grit and little stones and the timber has fibres and splinters.
-- Townsfolk built from one motion-captured body and a 3D head scan. Clothes, hats, hair and faces are fitted in
-  code, and the bodies turn into ragdolls when they fall.
+- Light from two photographed skies, an afternoon and a sunset, with the sun, its shadows and the haze set to match them.
+  Timber, dirt, rock, iron, leather and cloth are photographed surfaces. Windows have rooms behind them, and glass, water
+  and polished metal reflect the street.
+- Townsfolk with nine different faces on one motion-captured body, in clothes cut and sewn for it, with real hats, hair and
+  beards. They breathe, shift their weight and keep their feet where they put them, and turn into ragdolls when they fall.
 - A spoken host: 42 recorded lines, with matching subtitles, that react to every letter. Plus gunmen's taunts and
   positional sound effects.
 - A looping soundtrack that brightens as the noose gets closer. Footsteps, wind and a crowd murmur are synthesized
@@ -248,7 +251,7 @@ or **Play Again** after one ends.
 - Graphics tiers (Fast, Balanced, High, Ultra, or Auto). Auto starts phones on High and computers on Ultra, and steps
   down by itself if frames run long. High adds bloom, soft shadows, ambient occlusion, light shafts, volumetric light,
   skin shading and close-up detail textures; Ultra doubles the texture resolution and the sun's shadow map and adds
-  more of everything.
+  more of everything. All but Fast meter the light and finish the picture with a film-style tone curve.
 - Built for touch, with safe-area insets for notched phones, sound that plays even with an iPhone's ring/silent
   switch on (there's a mute button), and keyboard play on desktop. A **Reduce motion** setting cuts camera shake.
 - Something hidden, for anyone who rings the bell.
@@ -277,13 +280,20 @@ public repository.
 
 ```
 build.py                 builds dist/ from src/ and assets/ (standard library only)
-src/                     the game: one HTML shell and 37 JavaScript modules, loaded in the order build.py lists
+src/                     the game: one HTML shell and 55 JavaScript modules, loaded in the order build.py lists
   00_head.html           page markup and all CSS: HUD, keyboard, menu poster, end sign, Word Book, the getaway's HUD
   01_util.js             helpers, seeded noise
-  02_textures.js         procedural material textures and sprites
+  02_textures.js         materials, and the textures still painted in code
+  02b_photo.js           the photographed surfaces: loading, sizes for each tier, cloth, crevices
   03_audio.js            Web Audio: soundtrack, voice, 3D sound effects, synthesized ambience
   04_render.js           renderer, graphics tiers, post-processing, shaders
-  05_sky.js              physically based sky and sun
+  04b_shade.js           the sun's long shadows: a second, wide shadow map of the whole town
+  04c_mirror.js          the street's reflection in glass, water and polished metal
+  04d_tone.js            tone mapping: the light meter, the film curve, colour
+  05_sky.js              the two photographed skies, the sun, the haze and the light they give
+  05b_parts.js           what the town is made of: doors, windows, barrels, wheels, lanterns, signs, plants, rocks
+  05c_guns.js            worn metal, gunstocks and barrels, for the weapons and brasswork
+  05d_props.js           the sword, the bell, bottles, cans, cartridges, targets
   06_world.js            desert terrain, mesas, rocks, cacti, scrub and the frontier town
   07_props.js            the gallows (trapdoor, lever, rope and noose), the word board, set dressing
   07c_dressing.js        porch props, wanted posters, the street's litter, tumbleweeds rolling through
@@ -291,12 +301,16 @@ src/                     the game: one HTML shell and 37 JavaScript modules, loa
   08a_bodygeo.js         clothing built around the mocap skeleton
   08b_chars.js           character assembly: rig, clothes, scanned head, hats, hood, mask
   08c_headdata.js        baked occlusion data for the head scan
+  08d_heads.js           the faces, men's hair, beards, hats, the hood and the bandanas
+  08e_hair.js            women's hair
   09_anim.js             walking, mocap blending, look-at, IK, the hanging body
   09b_ragdoll.js         ragdolls
+  09c_body.js            breath, weight, feet that stay put
   10_life.js             horse, vultures, tumbleweed, dust, townsfolk
-  10b_horse.js           horses up close: a smoother body, the back measured as it gallops, the coat (hair, points,
-                         socks, blaze, dapples), saddle, a mane of hair that lies on the neck, tail, reins
+  10a_birds.js           crows and vultures, feather by feather
+  10b_horse.js           horses: the gaits, the coats, the mane, tail and reins as they move
   10c_crows.js           the crows: perching, hopping, calling, flying, startled, shot, falling; feathers
+  10d_fx.js              gun smoke, dust and flame
   11_words.js            the word bank with clues, and the host's lines
   11b_defs.js            a plain-English meaning for every word
   12a_director.js        game state, camera, cutscenes
@@ -318,13 +332,15 @@ src/                     the game: one HTML shell and 37 JavaScript modules, loa
   12t_arms.js            the gunsmith's nine weapons: their models, how each is held and fires, what it hits, Holster and Draw's load
   12u_range.js           the door to it (the store's side door), the gunsmith's range out the back (practice, Reset, the challenges, the laser's burning), going and coming back
   12v_revolver.js        your revolver: the detailed model put in its place (hand, barrel, crate, the Colt), the hammer and cylinder at each shot
+  12x_hands.js           your own gloved hands on what you hold
   12g_chase.js           the getaway: posse, horses, the turn, the fight, the results
   12h_runner.js          the getaway's run: three lanes, swipes and jumps, the course, the desert along the trail
   12i_canyon.js          the canyon at the end and the filmed fall
   12c_boot.js            loading, menu, input, main loop
 assets/
-  models/                Xbot.glb, LeePerrySmith.glb, Horse.glb, Stork.glb, ARC09.glb (the laser gun), Revolver.glb (your revolver)
-  textures/              the head scan's colour, normal and specular maps
+  models/                Xbot.glb, LeePerrySmith.glb, people.glb, heads.glb, Horse.glb, ARC09.glb (the laser gun), Revolver.glb (your revolver),
+                         RevolverLow.glb (the gunmen's)
+  textures/              the two skies, the photographed surfaces, skin, hair, plants and cloth
   audio/                 soundtrack.mp3, silence.mp3, voice/ (43 host lines), sfx/ (74 effects, taunts, shouts and the crows)
 vendor/three-r147/       the nine three.js r147 files the game uses, for offline tests (MIT)
 tools/
@@ -332,6 +348,10 @@ tools/
   asset_report.py        measures every asset and writes ASSETS.md
   pack_arc09.py          packs the laser gun's source GLB for the game: quantized meshes, smaller textures (NumPy, Pillow)
   pack_revolver.py       packs the revolver's source GLB: still parts merged by material, the moving parts at their pivots, quantized, smaller textures
+  pack_tex.py            packs the photographed surfaces: colour, surface, crevices and roughness (NumPy, Pillow)
+  plants.py              packs the desert's plants
+  art/                   the Blender and Python scripts that made the people, the horse and the skies (kept as a record; they read
+                         source files that aren't in this repository)
   cut_gallop.py          cuts the repository owner's galloping recording into the hoof hits in sfx/gallop.mp3 (NumPy, SciPy, FFmpeg)
 test/                    browser test harness (Playwright): see test/README.md
 docs/screenshots/        the pictures above

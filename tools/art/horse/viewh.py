@@ -1,0 +1,10 @@
+import sys; sys.path.insert(0, '/home/claude/art'); sys.path.insert(0, '/home/claude/horse'); from bpyu import *; import sdf; from PIL import Image
+im = np.asarray(Image.open('/home/claude/horse/horsehair.webp').convert('RGBA')).astype(float); g = im[..., 0:1] / 255; o = np.concatenate([g**1.6 * np.array([[[70, 45, 30]]]) + 6, im[..., 3:]], -1).clip(0, 255).astype(np.uint8); Image.fromarray(o, 'RGBA').save('/tmp/hhp.png')
+q = np.load('/home/claude/horse/half.npz'); P, F = q['V'], q['F']; t = np.load('/home/claude/horse/hair.npz'); Zz = lambda v: np.stack([v[:, 2], v[:, 0], v[:, 1]], 1)
+S = reset(1300, 860, 14, 'interior.exr', .6, .6); m = mat('h', color=(.20, .085, .04), rough=.42)
+mesh(S, 'a', Zz(P), F, mt=m); mesh(S, 'b', Zz(P * [-1, 1, 1]), F[:, ::-1], mt=m)
+uv = t['UV'].copy(); uv[:, 1] = 1 - uv[:, 1]; mesh(S, 't', Zz(t['P']), t['F'], UV=uv, FU=t['F'], mt=mat('hh', diffuse='/tmp/hhp.png', rough=.5, alpha=True))
+bpy.ops.mesh.primitive_plane_add(size=20); bpy.context.object.data.materials.append(mat('g', color=(.35, .3, .25), rough=.9))
+l = bpy.data.lights.new('s', 'SUN'); l.energy = 3.5; l.angle = .05; o = bpy.data.objects.new('s', l); S.collection.objects.link(o); o.rotation_euler = (.9, -.3, .5)
+C = dict(off=((.0, -8.2, 1.3), (.0, 0, 1.12), 24), near=((.0, 8.2, 1.3), (.0, 0, 1.12), 24), neck=((2.0, -2.4, 2.1), (.75, 0, 1.75), 32), head=((3.0, .55, 2.0), (1.2, 0.0, 1.8), 26), tail=((-3.6, 1.6, 1.5), (-1.1, 0, 1.1), 30))
+for k in sys.argv[1:]: cam(S, *C[k]); render(S, '/tmp/hr_%s.png' % k)
