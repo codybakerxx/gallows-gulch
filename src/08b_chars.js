@@ -527,9 +527,9 @@ function bandanaMat(color) {
 function setDetail(ch, hi) {
   if (!ch.spec.lod) return;
   if (!ch.detail) { let surf = null, joints = null; ch.root.traverse(o => { if (o.isSkinnedMesh && o !== ch.body && o !== ch.headMesh) { if (o.name === "Beta_Surface") surf = o; else joints = o; } });
-    ch.detail = { surf, lo: { head: ch.headMesh.geometry, surf: surf && surf.geometry, body: ch.body.geometry, eye: ch.eyes.length ? ch.eyes[0].geometry : null }, hi: null }; }
+    ch.detail = { surf, lo: { head: leanFull(ch.headMesh), surf: surf && leanFull(surf), body: leanFull(ch.body), eye: ch.eyes.length ? leanFull(ch.eyes[0]) : null }, hi: null }; }
   const D = ch.detail; if (hi && !D.hi) D.hi = { head: headFor(ch.face, ch.spec, false), surf: CHAR.partGeo[ch.handKind], body: buildBodyGeo(ch.spec.body || {}), eye: CHAR.eyeGeo };
-  const g = hi ? D.hi : D.lo; ch.headMesh.geometry = g.head; ch.body.geometry = g.body; if (D.surf) D.surf.geometry = g.surf; if (g.eye) for (const e of ch.eyes) e.geometry = g.eye;
+  const g = hi ? D.hi : D.lo; leanShape(ch.headMesh, g.head); leanShape(ch.body, g.body); if (D.surf) leanShape(D.surf, g.surf); if (g.eye) for (const e of ch.eyes) leanShape(e, g.eye);
   ch.skin.normalMap = hi ? CHAR.headTex.nrm : null; ch.skin.needsUpdate = true;
   if (!ch.spec.mask && !ch.spec.hood) {
     if (hi && !D.lashes) { D.lashes = EYE.list.map(() => { const l = new THREE.Mesh(lashGeo(), LASH_MAT || (LASH_MAT = lashMat())); l.frustumCulled = false; l.renderOrder = 2; ch.head.add(l); return l; });

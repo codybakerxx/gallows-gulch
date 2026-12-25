@@ -489,7 +489,7 @@ function addWound(a, part, at, rd) {
   const head = part[4] === "Head" || part[4] === "Neck", bone = a.ch.bones[part[4]];
   _sm.copy(CHAR.boneInv[part[4]]).invert().multiply(_sm2.copy(bone.matrixWorld).invert()); // world -> rest pose
   const ro = at.clone().addScaledVector(rd, -0.25).applyMatrix4(_sm), d = rd.clone().transformDirection(_sm);
-  const geo = (head ? a.ch.headMesh : a.ch.body).geometry, tmp = SIEGE.tmp || (SIEGE.tmp = new THREE.Mesh(geo, new THREE.MeshBasicMaterial()));
+  const geo = leanFull(head ? a.ch.headMesh : a.ch.body), tmp = SIEGE.tmp || (SIEGE.tmp = new THREE.Mesh(geo, new THREE.MeshBasicMaterial()));
   tmp.geometry = geo; tmp.updateMatrixWorld(true); const rc = SIEGE.rc2 || (SIEGE.rc2 = new THREE.Raycaster()); rc.set(ro, d); rc.far = 0.6;
   const h = rc.intersectObject(tmp, false); const p = h.length ? h[0].point : at.clone().applyMatrix4(_sm);
   const list = a.wounds || (a.wounds = []); if (list.length >= WOUND_MAX) list.shift(); list.push(new THREE.Vector4(p.x, p.y, p.z, WOUND_T.value));

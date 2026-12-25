@@ -137,7 +137,7 @@ const _ht = new THREE.Vector3(), _ht2 = new THREE.Vector3(), _ht3 = new THREE.Ve
 function horseTackUpdate(H, dt) {
   const T = H.tack; if (!T || !H.grp.visible) return; horsePose(H, dt); const A = HORSE.at, B = T.back, s = horsePt(H, A.seat, _ht), f = horsePt(H, A.fore, _ht2), r = horsePt(H, A.rear, _ht3);
   B.y = s.y; B.z = s.z; B.pitch = Math.atan2(f.y - r.y, f.z - r.z); if (B.y0 === null) B.y0 = B.y; B.y0 += (B.y - B.y0) * Math.min(1, dt * 1.5);
-  { const far = H.grp.position.distanceToSquared(R.camera.position) > (R.tier === "low" ? 49 : R.tier === "medium" ? 169 : 400) * (60 / Math.max(20, R.camera.fov)); if (far !== H.sk.far) { H.sk.far = far; H.mesh.geometry = HORSE.geo.body[far ? 1 : 0]; if (H.kit) H.kit.geometry = HORSE.geo.kit[far ? 1 : 0]; } }
+  { const far = H.grp.position.distanceToSquared(R.camera.position) > (R.tier === "low" ? 49 : R.tier === "medium" ? 169 : 400) * (60 / Math.max(20, R.camera.fov)); if (far !== H.sk.far) { H.sk.far = far; if (!H.mesh.userData.lean) H.mesh.geometry = HORSE.geo.body[far ? 1 : 0]; if (H.kit && !H.kit.userData.lean) H.kit.geometry = HORSE.geo.kit[far ? 1 : 0]; } }
   if (T.reins && T.reins.visible) horseReinsLay(H, T);
 }
 // the reins: two flat straps of leather from the hands (or the rail it's tied to) to the bit, hanging in a curve that slackens and lifts with the stride
@@ -145,7 +145,7 @@ function horseReins() {
   const S = 16, n = (S + 1) * 4 * 2, g = new THREE.BufferGeometry(), ix = [], uv = new Float32Array(n * 2); // (four corners to each cross-section)
   for (let r = 0; r < 2; r++) for (let k = 0; k <= S; k++) { const a = (r * (S + 1) + k) * 4; for (let c = 0; c < 4; c++) { uv[(a + c) * 2] = [0, 0.06, 0.06, 0][c]; uv[(a + c) * 2 + 1] = k / S * 3; if (k < S) { const d = (c + 1) % 4; ix.push(a + c, a + d, a + c + 4, a + d, a + d + 4, a + c + 4); } } }
   g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); g.setIndex(ix);
-  const m = new THREE.Mesh(g, HORSE.reinMat || (HORSE.reinMat = new THREE.MeshStandardMaterial({ color: toLin(0x4a2f1c), map: hideTex(1.4).map, normalMap: hideTex(1.4).normalMap, roughness: 0.62, side: THREE.DoubleSide }))); m.frustumCulled = false; m.castShadow = true; m.userData.dyn = true; m.raycast = () => {}; m.visible = false; R.scene.add(m); return m;
+  const m = new THREE.Mesh(g, HORSE.reinMat || (HORSE.reinMat = new THREE.MeshStandardMaterial({ color: toLin(0x4a2f1c), map: hideTex(1.4).map, normalMap: hideTex(1.4).normalMap, roughness: 0.62, side: THREE.DoubleSide }))); m.frustumCulled = false; m.castShadow = true; m.userData.dyn = m.userData.fluid = true; m.raycast = () => {}; m.visible = false; R.scene.add(m); return m;
 }
 function horseReinsLay(H, T) {
   const hand = T.opt.reins(_ht4), g = T.reins.geometry, P = g.attributes.position.array, N = g.attributes.normal.array, S = 16, A = HORSE.at, len = T.opt.reinLen || 0, ph = H.act.time / HORSE.clip.duration * TAU, sd = _ht5.set(1, 0, 0).transformDirection(H.grp.matrixWorld);

@@ -92,7 +92,7 @@ class RopeTube {
     g.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(nv * 3), 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(nv * 2), 2).setUsage(THREE.DynamicDrawUsage));
     const idx = []; for (let i = 0; i < this.m - 1; i++) for (let j = 0; j < radial; j++) { const a = i * (radial + 1) + j, b = a + radial + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
-    g.setIndex(idx); this.geo = g; this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.castShadow = true; this.mesh.receiveShadow = true;
+    g.setIndex(idx); this.geo = g; this.mesh = new THREE.Mesh(g, mat); this.mesh.userData.fluid = true; this.mesh.frustumCulled = false; this.mesh.castShadow = true; this.mesh.receiveShadow = true;
     this.pts = Array.from({ length: this.m }, () => new THREE.Vector3()); this.lobe = new Float32Array((radial + 1) * 3); for (let j = 0; j <= radial; j++) this.lobe.set(ropeLobe(j / radial), j * 3); this.last = new Float32Array(nPts * 3).fill(1e9); this.N = new THREE.Vector3(1, 0, 0); this.T = new THREE.Vector3(); this.B = new THREE.Vector3();
   }
   update(src) { // src(i, out) gives control point i of nPts

@@ -71,7 +71,7 @@ function leanField(im, size, least) {
     if (Math.max(x1 - x0, z1 - z0) <= size || L.length < least * 2) { out.push(L); return; } const ax = x1 - x0 >= z1 - z0 ? 0 : 1, S = L.slice().sort((a, b) => at[a * 2 + ax] - at[b * 2 + ax]), h = S.length >> 1; cut(S.slice(0, h)); cut(S.slice(h)); };
   cut([...Array(n).keys()]); if (out.length < 2) return [leanBall(im)];
   const parts = out.map(L => { const q = new THREE.InstancedMesh(im.geometry, im.material, L.length), col = im.instanceColor; L.forEach((i, j) => { im.getMatrixAt(i, _lnM); q.setMatrixAt(j, _lnM); }); if (col) { const a = new Float32Array(L.length * 3); L.forEach((i, j) => { for (let c = 0; c < 3; c++) a[j * 3 + c] = col.array[i * 3 + c]; }); q.instanceColor = new THREE.InstancedBufferAttribute(a, 3); }
-    q.castShadow = im.castShadow; q.receiveShadow = im.receiveShadow; q.layers.mask = im.layers.mask; q.renderOrder = im.renderOrder; if (im.customDepthMaterial !== THREE.InstancedMesh.prototype.customDepthMaterial) q.customDepthMaterial = im.customDepthMaterial; Object.assign(q.userData, im.userData); q.position.copy(im.position); q.updateMatrixWorld(true); return leanBall(q); });
+    q.castShadow = im.castShadow; q.receiveShadow = im.receiveShadow; q.layers.mask = im.layers.mask; q.renderOrder = im.renderOrder; if (im.customDepthMaterial !== THREE.InstancedMesh.prototype.customDepthMaterial) q.customDepthMaterial = im.customDepthMaterial; Object.assign(q.userData, im.userData); q.visible = im.visible; q.position.copy(im.position); q.updateMatrixWorld(true); return leanBall(q); });
   const par = im.parent; par.remove(im); for (const q of parts) par.add(q); return parts;
 }
 
@@ -85,38 +85,44 @@ function leanCells(mesh, cellSize, cellTris) {
 }
 
 // ---- plainer shapes for far off ----
-// Corners closer together than c share one place; a face whose corners all fall together (a chamfer, a nail, the edge of a board) goes.
-// A corner is only ever swapped for one that faces the same way with the same grain, so nothing left changes how it's lit or dressed
+// Corners closer together than c become one place; a face whose corners all fall together (a chamfer, a nail, the edge of a board) goes. A
+// place keeps a corner for each way it faces and each piece of the picture it shows, so what's left is lit and dressed as it was, and every
+// face round it still meets at the same point: no cracks
 const LEAN_TAB = { k: null, v: null, cap: 0 };
-function leanCluster(g, c) {
-  const A = g.attributes, P = A.position.array, N = A.normal && A.normal.array, U = A.uv && A.uv.array, X = A.aBrk && A.aBrk.array, n = A.position.count, B = A.skinIndex, BW = A.skinWeight, q = 1 / c, uq = 1 / Math.max(0.03, c * 3);
+// how much of the picture goes by in a metre of the surface (the middle one of a few hundred edges)
+function leanGrain(g) { const U = g.attributes.uv; if (!U) return 0; const P = g.attributes.position.array, I = g.index.array, n = I.length, L = []; for (let k = 0, st = Math.max(3, Math.floor(n / 1200 / 3) * 3); k < n - 1; k += st) { const a = I[k], b = I[k + 1], d = hyp3(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]); if (d > 1e-7) L.push(hyp2(U.getX(a) - U.getX(b), U.getY(a) - U.getY(b)) / d); } L.sort((a, b) => a - b); return L.length ? L[L.length >> 1] : 0; }
+function leanCluster(g, c, grain) {
+  const A = g.attributes, P = A.position.array, N = A.normal.array, U = A.uv && A.uv.array, n = A.position.count, B = A.skinIndex, BW = A.skinWeight, q = 1 / c, uq = 1 / Math.max(1e-5, c * grain * 2.5);
   let cap = 1; while (cap < n * 2) cap <<= 1; if (LEAN_TAB.cap < cap) { LEAN_TAB.k = new Int32Array(cap); LEAN_TAB.v = new Int32Array(cap); LEAN_TAB.cap = cap; } const T1 = LEAN_TAB.k, T2 = LEAN_TAB.v, M = cap - 1; T1.fill(-1, 0, cap); T2.fill(-1, 0, cap);
   const cx = new Int32Array(n), cy = new Int32Array(n), cz = new Int32Array(n), key = new Int32Array(n), at = new Uint32Array(n), rep = new Uint32Array(n);
   for (let i = 0; i < n; i++) { const p = i * 3, x = cx[i] = Math.floor(P[p] * q), y = cy[i] = Math.floor(P[p + 1] * q), z = cz[i] = Math.floor(P[p + 2] * q); let b = 0; if (B) { let w = -1; for (let j = 0; j < 4; j++) { const v = BW.array[i * 4 + j]; if (v > w) { w = v; b = B.array[i * 4 + j]; } } } // (skin: only with corners of the same bone, so an arm never sticks to the ribs)
     let h = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791) ^ Math.imul(b + 1, 40503); h ^= h >>> 13; let s = h & M;
     for (;;) { const e = T1[s]; if (e < 0) { T1[s] = i; at[i] = i; key[i] = b; break; } if (cx[e] === x && cy[e] === y && cz[e] === z && key[e] === b) { at[i] = e; key[i] = b; break; } s = (s + 1) & M; } }
-  for (let i = 0; i < n; i++) { const p = i * 3, u = i * 2; let k = 0; if (N) k = (Math.round(N[p] * 1.6) + 2) * 25 + (Math.round(N[p + 1] * 1.6) + 2) * 5 + Math.round(N[p + 2] * 1.6) + 2; if (U) k = Math.imul(k, 7919) ^ Math.imul(Math.floor(U[u] * uq), 73856093) ^ Math.imul(Math.floor(U[u + 1] * uq), 19349663); if (X) k = Math.imul(k, 31) + X[i] | 0; cx[i] = k;
+  for (let i = 0; i < n; i++) { const p = i * 3, u = i * 2; let k = (Math.round(N[p] * 1.6) + 2) * 25 + (Math.round(N[p + 1] * 1.6) + 2) * 5 + Math.round(N[p + 2] * 1.6) + 2; if (U) k = Math.imul(k, 7919) ^ Math.imul(Math.floor(A.uv.getX(i) * uq), 73856093) ^ Math.imul(Math.floor(A.uv.getY(i) * uq), 19349663); cx[i] = k;
     let h = Math.imul(at[i], 83492791) ^ Math.imul(k, 40503); h ^= h >>> 15; let s = h & M; for (;;) { const e = T2[s]; if (e < 0) { T2[s] = i; rep[i] = i; break; } if (at[e] === at[i] && cx[e] === k) { rep[i] = e; break; } s = (s + 1) & M; } }
   return { at, rep };
 }
-// a shape's own triangles at that coarseness, between two places in its list (drawn from the same corners)
-function leanCoarse(g, K, lo, hi) {
-  const I = g.index.array, out = new (g.attributes.position.count > 65535 ? Uint32Array : Uint16Array)((hi - lo) * 3); let m = 0; const { at, rep } = K;
-  for (let t = lo * 3; t < hi * 3; t += 3) { const a = I[t], b = I[t + 1], c = I[t + 2]; if (at[a] === at[b] || at[b] === at[c] || at[a] === at[c]) continue; out[m++] = rep[a]; out[m++] = rep[b]; out[m++] = rep[c]; }
-  return out.slice(0, m);
-}
-function leanLike(g, index) { const q = new THREE.BufferGeometry(); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); q.setIndex(new THREE.BufferAttribute(index, 1)); if (!g.boundingSphere) g.computeBoundingSphere(); q.boundingSphere = g.boundingSphere; q.boundingBox = g.boundingBox; return q; }
-// the steps for one list of geometries that share their corners (a merged mesh's cells, or one instanced shape): [{ c, geo }], coarser and coarser
+// the steps for a list of geometries that share their corners (a merged mesh's cells, or one shape alone): [{ c, geo }] for each, coarser and
+// coarser; a step's own corners are shared by all of them too
 function leanSteps(geos, sizes, keep = 0.72) {
-  const g0 = geos[0], out = geos.map(() => []); if (!g0.index || !g0.attributes.normal) return out; const last = geos.map(g => (g.drawRange.count === Infinity ? g.index.count : g.drawRange.count));
-  for (const c of sizes) { const K = leanCluster(g0, c); geos.forEach((g, i) => { const lo = g.drawRange.start / 3, hi = lo + (g.drawRange.count === Infinity ? g.index.count : g.drawRange.count) / 3, ix = leanCoarse(g0, K, lo, hi); if (ix.length < last[i] * keep) { last[i] = ix.length; out[i].push({ c, geo: leanLike(g, ix) }); } }); }
+  const g0 = geos[0], A = g0.attributes, out = geos.map(() => []); if (!g0.index || !A.normal) return out; const I = g0.index.array, all = g0.index.count, R0 = geos.map(g => [g.drawRange.start, g.drawRange.count === Infinity ? all : g.drawRange.count]), last = R0.map(r => r[1]), grain = leanGrain(g0); let whole = last.reduce((a, b) => a + b, 0);
+  for (const c of sizes) { const { at, rep } = leanCluster(g0, c, grain), n = A.position.count, id = new Int32Array(n).fill(-1), used = []; const ix = new Uint32Array(whole), rng2 = []; let m = 0, over = false;
+    for (const [s0, c0] of R0) { const a0 = m; for (let t = s0, e = s0 + c0; t < e; t += 3) { const a = I[t], b = I[t + 1], d = I[t + 2]; if (at[a] === at[b] || at[b] === at[d] || at[a] === at[d]) continue; if (m + 3 > whole) { over = true; break; } for (const v of [a, b, d]) { const q = rep[v]; if (id[q] < 0) { id[q] = used.length; used.push(q); } ix[m++] = id[q]; } } rng2.push([a0, m - a0]); }
+    if (over || m > whole * keep) continue; whole = m; const at2 = {}, k = used.length;
+    for (const nm in A) { const a = A[nm], w = a.itemSize, src = a.array, arr = new src.constructor(k * w), from = nm === "position" ? v => at[v] : v => v; for (let i = 0; i < k; i++) { const f = from(used[i]) * w, t = i * w; for (let j = 0; j < w; j++) arr[t + j] = src[f + j]; } at2[nm] = new THREE.BufferAttribute(arr, w, a.normalized); if (a.gpuType) at2[nm].gpuType = a.gpuType; }
+    const index = new THREE.BufferAttribute(k > 65535 ? ix.slice(0, m) : new Uint16Array(ix.subarray(0, m)), 1);
+    geos.forEach((g, i) => { const q = new THREE.BufferGeometry(); for (const nm in at2) q.setAttribute(nm, at2[nm]); q.setIndex(index); if (geos.length > 1) q.setDrawRange(rng2[i][0], rng2[i][1]); if (!g.boundingSphere) g.computeBoundingSphere(); q.boundingSphere = g.boundingSphere; q.boundingBox = g.boundingBox; out[i].push({ c, geo: q }); }); }
   return out;
 }
-function leanSet(mesh, steps, ball) { if (!steps.length) return; mesh.userData.lean = { full: mesh.geometry, steps, ball, k: -1 }; LEAN.lods.push(mesh); }
+function leanSet(mesh, steps, ball, near = 0) { if (!steps.length) return; mesh.userData.lean = { full: mesh.geometry, steps, ball, near, k: -1 }; LEAN.lods.push(mesh); }
+// a thing that changes its shape for another (a townsman seen close to, and back): with the plainer ones that go with that one, if it has any
+const LEAN_OF = new Map();
+function leanShape(m, g) { if (!m) return; const L = m.userData.lean, E = LEAN_OF.get(g) || []; m.geometry = g; if (L) { L.full = g; L.steps = E; L.k = -1; } else if (E.length) leanSet(m, E, null, 2.2); }
+const leanFull = m => m.userData.lean ? m.userData.lean.full : m.geometry;
 // each frame: how fine each has to be from here, by the size of a dot on the screen at that distance (with a little slack, so none flickers between two)
 function leanPick(cam) {
   const h = R.dpr && R.h ? R.dpr * R.h : 1000, px = 2 * Math.tan(cam.fov * Math.PI / 360) / h, cp = cam.position; LEAN.px = px;
-  for (const m of LEAN.lods) { if (!m.visible) continue; const L = m.userData.lean, S = L.ball, d = Math.max(0, hyp3(S.center.x - cp.x, S.center.y - cp.y, S.center.z - cp.z) - S.radius) * px; let k = -1; for (let i = 0; i < L.steps.length; i++) if (L.steps[i].c < d * (i <= L.k ? 1.25 : 1.05)) k = i; else break; if (k !== L.k) { L.k = k; m.geometry = k < 0 ? L.full : L.steps[k].geo; } }
+  for (const m of LEAN.lods) { if (!m.visible) continue; const L = m.userData.lean, S = L.ball; let d; if (S) d = hyp3(S.center.x - cp.x, S.center.y - cp.y, S.center.z - cp.z) - S.radius; else { const e = m.matrixWorld.elements; d = hyp3(e[12] - cp.x, e[13] - cp.y, e[14] - cp.z) - L.near; } d = Math.max(0, d) * px; let k = -1; for (let i = 0; i < L.steps.length; i++) if (L.steps[i].c < d * (i <= L.k ? 1.25 : 1.05)) k = i; else break; if (k !== L.k) { L.k = k; m.geometry = k < 0 ? L.full : L.steps[k].geo; } }
 }
 // the shape a shadow's drawn with: no finer than the shadow map can show (c: how coarse, in metres; -1: back to the shape in view)
 function leanSwap(c) { for (const m of LEAN.lods) { if (!m.castShadow) continue; const L = m.userData.lean; m.geometry = c >= 0 ? leanCaster(L, c) : L.k < 0 ? L.full : L.steps[L.k].geo; } }
@@ -158,14 +164,23 @@ async function leanTown(moves) {
   const scene = R.scene, still = o => (o.layers.mask & 16) && !o.userData.dyn && !moves.has(o), tris = o => { const g = o.geometry, n = (g.index ? g.index.count : g.attributes.position.count) / 3; return o.isInstancedMesh ? n * o.count : n; };
   // the copies of one shape: rocks, cacti, brush, stones
   const steps = new Map(), fieldSteps = g => { if (steps.has(g)) return steps.get(g); let s = []; if (!g.index && !g.morphAttributes.position && !Object.values(g.attributes).some(a => a.isInstancedBufferAttribute)) leanWeld(g); if (g.index && g.index.count > 900) s = leanSteps([g], [0.01, 0.025, 0.06, 0.15])[0]; steps.set(g, s); return s; };
-  for (const im of [...scene.children]) { if (!im.isInstancedMesh || !still(im) || !im.count) continue; const T = tris(im), plant = im.material.alphaTest > 0 || im.material.transparent, one = T / im.count, S = plant ? [] : fieldSteps(im.geometry);
+  const fieldSet = (q, S) => { if (!S.length) return; let big = 0; for (let i = 0; i < q.count; i++) { q.getMatrixAt(i, _lnM); big = Math.max(big, _lnM.getMaxScaleOnAxis()); } leanSet(q, S.map(s => ({ c: s.c * big, geo: s.geo })), q.cullBall); };
+  for (const im of [...scene.children]) { if (!im.isInstancedMesh || !still(im) || im.userData.s0 !== undefined || !im.count) continue; const T = tris(im), plant = im.material.alphaTest > 0 || im.material.transparent, one = T / im.count, S = plant ? [] : fieldSteps(im.geometry);
     const parts = T > 6000 ? leanField(im, 34, Math.max(3, Math.ceil(2500 / one))) : [leanBall(im)], f = PLANTS.fields.indexOf(im); if (f >= 0 && parts[0] !== im) PLANTS.fields.splice(f, 1, ...parts); LEAN.fields.push(...parts);
-    if (S.length) for (const q of parts) { const k = q.geometry.boundingSphere ? Math.max(...S.map(s => s.c)) : 0; if (k) { let big = 0; for (let i = 0; i < q.count; i++) { q.getMatrixAt(i, _lnM); big = Math.max(big, _lnM.getMaxScaleOnAxis()); } leanSet(q, S.map(s => ({ c: s.c * big, geo: s.geo })), q.cullBall); } } }
+    parts.forEach(q => fieldSet(q, S)); }
+  // and the desert along the getaway's trail
+  { const all = []; for (const im of CHASE.scenery || []) { const one = tris(im) / im.count, plant = im.material.alphaTest > 0 || im.material.transparent, S = plant ? [] : fieldSteps(im.geometry), parts = one > 250 && !plant ? leanField(im, 52, Math.max(2, Math.ceil(5000 / one))) : [leanBall(im)]; parts.forEach(q => fieldSet(q, S)); all.push(...parts); } if (CHASE.scenery) CHASE.scenery = all; }
   await leanWait();
   // the merged town, the gallows, the far mesas
   for (const m of [...scene.children]) { if (!m.isMesh || m.isInstancedMesh || m.isSkinnedMesh || !still(m) || !leanPlain(m.material) || m.userData.brkMesh || m.material.side === THREE.BackSide || m.children.length || m.geometry.groups.length || m.geometry.userData.blocks) continue; const T = tris(m); if (T < 1500 || (!m.castShadow && !(m.geometry.attributes.position.count > 100000))) continue;
     m.updateMatrixWorld(true); m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox, span = Math.max(b.max.x - b.min.x, b.max.z - b.min.z), far = span > 600, parts = leanCells(m, far ? 420 : 24, far ? 4000 : 1800); LEAN.cells.push(...parts);
     const st = leanSteps(parts.map(q => q.geometry), far ? [0.5, 1.2] : [0.008, 0.02, 0.05, 0.12]); parts.forEach((q, i) => leanSet(q, st[i], new THREE.Sphere().copy(q.geometry.boundingSphere).applyMatrix4(q.matrixWorld))); await leanWait(); }
+  // the people, the horses and what they carry: they move, so by where each is now
+  { const by = new Map(), L = []; scene.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.userData.lean || o.userData.brkMesh || (o.layers.mask & 16) || !leanPlain(o.material) || o.material.alphaTest > 0) return; const g = o.geometry; if (!g.attributes.position || !g.attributes.normal || g.morphAttributes.position || g.groups.length || g.drawRange.count !== Infinity || (g.index ? g.index.count : g.attributes.position.count) < 3000 || g.attributes.position.usage !== THREE.StaticDrawUsage || o.userData.fluid) return; L.push(o); });
+    if (HORSE.geo) for (const o of L) for (const k of ["body", "kit"]) if (HORSE.geo[k] && o.geometry === HORSE.geo[k][1]) o.geometry = HORSE.geo[k][0];
+    for (const o of L) { const g = o.geometry, k = o.matrixWorld.getMaxScaleOnAxis() || 1; let e = by.get(g); if (!e) { if (!g.index) leanWeld(g); by.set(g, e = { k, s: g.index ? leanSteps([g], [0.0004, 0.0012, 0.004, 0.009, 0.02, 0.045].map(c => c / k))[0] : [] }); if (by.size % 6 === 0) await leanWait(); }
+      if (!g.boundingSphere) g.computeBoundingSphere(); const m = o.isSkinnedMesh ? 2.2 : (g.boundingSphere.radius + g.boundingSphere.center.length()) * k; const S = e.s.map(s => ({ c: s.c * k, geo: s.geo })); LEAN_OF.set(g, S); leanSet(o, S, null, m); } }
+  await leanWait();
   // rays into everything else that's big enough to be worth it
   scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh && !o.userData.dyn) leanBlocks(o); });
   scene.traverse(o => { if ((o.isMesh || o.isLine) && still(o) && !o.children.length) { o.updateMatrix(); o.matrixAutoUpdate = false; LEAN.still.push(o); } }); scene.updateMatrixWorld(true);
