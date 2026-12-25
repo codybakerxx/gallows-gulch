@@ -318,6 +318,6 @@ function resizeRenderer(w, h) {
   R.camera.aspect = w / h; R.camera.updateProjectionMatrix();
 }
 function renderFrame(t) {
-  aimSun(t); updateMirror(); const G = R.grade.uniforms; G.time.value = t; // (its depth input is set by the scene pass each frame, so it is never last frame's target)
+  aimSun(t); if (LEAN.n) { leanPlace(R.scene, false); leanPick(R.camera); } updateMirror(); const G = R.grade.uniforms; G.time.value = t; // (its depth input is set by the scene pass each frame, so it is never last frame's target)
   R.composer.render();
 }

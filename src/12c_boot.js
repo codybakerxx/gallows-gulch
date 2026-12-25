@@ -132,7 +132,7 @@ async function boot() {
   HOST.onStep = stepSnd(true); MAN.onStep = stepSnd(false, 1.25); EXEC.onStep = stepSnd(false, 0.9);
   MAN.onBreath = (a, p) => { if (p > 0.35) Sound.breath(a.ch.bones.Head.getWorldPosition(new THREE.Vector3()), p); };
   KEY_LIGHT = new THREE.PointLight(0xffd9b8, 0, 3.5, 2); R.scene.add(KEY_LIGHT);
-  buildCrowd(); prepHorse(horse, skins); buildHerd(); buildVultures(); buildSiege(); buildAmmo(); buildSolids(); buildGunProp(); buildArmedUI(); buildRangeDoor(); buildRangeUI(); buildBell(); buildChase(); buildFreeLook(); buildCrows(); buildTargets(); buildTownBreakables(); for (const s of BRK.sets) for (const m of s.meshes) if (m.castShadow) m.layers.enable(3), m.layers.enable(4); Sound.crowGate = () => !CHASE.on; // (the distant crows are heard about the town, not out on the getaway)
+  buildCrowd(); prepHorse(horse, skins); buildHerd(); buildVultures(); buildSiege(); buildAmmo(); buildSolids(); buildGunProp(); buildArmedUI(); buildRangeDoor(); buildRangeUI(); buildBell(); buildChase(); buildFreeLook(); buildCrows(); buildTargets(); buildTownBreakables(); for (const s of BRK.sets) for (const m of s.meshes) if (m.castShadow) m.layers.enable(3), m.layers.enable(4); await leanTown(moves); /* (what nobody sees is left out from here on: 04e) */ Sound.crowGate = () => !CHASE.on; // (the distant crows are heard about the town, not out on the getaway)
   setProgress(0.95, "Saddling up…"); shot("intro", 0); resetScene(); boardDraw();
   await nextFrame(); siegePrecompile(true); ashPrecompile(true); meatPrecompile(true); try { R.renderer.compile(R.scene, R.camera); } catch (e) { console.warn("precompile", e); } meatPrecompile(false); ashPrecompile(false); siegePrecompile(false);
   Sound.preloadClips(SIEGE_CLIPS);

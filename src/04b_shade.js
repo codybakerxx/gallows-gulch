@@ -28,8 +28,9 @@ function patchFar(tier) {
   // drawn with the near one, from inside the scene's own pass (three keeps its lights to itself)
   const SM = R.renderer.shadowMap, base = SM.render, cam = new THREE.PerspectiveCamera(); cam.layers.set(3);
   SM.render = function (lights, scene, camera) {
-    base.call(this, lights, scene, camera); if (!lights.length || scene !== R.scene || !SKY.sun) return;
-    if (FAR.due) { FAR.due = false; base.call(this, [L], scene, cam); FAR.on = true; }
+    if (!lights.length || scene !== R.scene || !SKY.sun) { base.call(this, lights, scene, camera); return; }
+    leanSwap(0.012); if (CHASE.on || !LEAN.n) base.call(this, lights, scene, camera); else leanNear(this, base, lights, scene, camera, cam); // (what stands still is kept from frame to frame: 04e)
+    if (FAR.due) { FAR.due = false; leanSwap(0.05); base.call(this, [L], scene, cam); FAR.on = true; } leanSwap(-1);
     if (FAR.on) _shm.copy(SKY.sun.shadow.matrix).invert().premultiply(L.shadow.matrix).toArray(FAR.m);
   };
 }
@@ -45,6 +46,6 @@ function aimSun(t) {
   const px = -1.2 + hz * a + hx * b, pz = -3.2 - hx * a + hz * b; S.target.position.set(px, 0, pz); S.position.copy(S.target.position).addScaledVector(d, SUN_AT); S.target.updateMatrixWorld();
   // the wide one
   const cx = Math.round(px / 40) * 40, cz = Math.round(pz / 40) * 40, moved = Math.abs(cx - FAR.at.x) + Math.abs(cz - FAR.at.z) > 1, sunk = Math.abs(SKY.dusk - FAR.dusk);
-  if (FAR.light && (moved || FAR.dirty || sunk > 0.05 || (sunk > 0.004 && t - FAR.t > 0.35))) { FAR.at.set(cx, 0, cz); FAR.dusk = SKY.dusk; FAR.t = t; FAR.dirty = false; FAR.due = true;
+  if (FAR.light && (moved || FAR.dirty || sunk > 0.05 || (sunk > 0.004 && t - FAR.t > 0.35))) { FAR.at.set(cx, 0, cz); FAR.dusk = SKY.dusk; FAR.t = t; if (FAR.dirty) LEAN.n++; FAR.dirty = false; FAR.due = true;
     const L = FAR.light; L.target.position.copy(FAR.at); L.position.copy(FAR.at).addScaledVector(d, 300); L.updateMatrixWorld(); L.target.updateMatrixWorld(); }
 }
