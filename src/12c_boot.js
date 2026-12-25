@@ -126,11 +126,11 @@ async function boot() {
   MAN.onBreath = (a, p) => { if (p > 0.35) Sound.breath(a.ch.bones.Head.getWorldPosition(new THREE.Vector3()), p); };
   KEY_LIGHT = new THREE.PointLight(0xffd9b8, 0, 3.5, 2); R.scene.add(KEY_LIGHT);
   buildCrowd(); prepHorse(horse, skins); buildHerd(); buildVultures(); buildSiege(); buildAmmo(); buildSolids(); buildGunProp(); buildArmedUI(); buildRangeDoor(); buildRange(); buildRangeUI(); buildBell(); buildChase(); buildFreeLook(); buildCrows(); buildTargets(); buildTownBreakables(); for (const s of BRK.sets) for (const m of s.meshes) if (m.castShadow) m.layers.enable(3), m.layers.enable(4); await leanTown(moves); /* (what nobody sees is left out from here on: 04e) */ Sound.crowGate = () => !CHASE.on; // (the distant crows are heard about the town, not out on the getaway)
-  setProgress(0.95, "Saddling up…"); shot("intro", 0); resetScene(); boardDraw();
+  setProgress(0.82, "Saddling up…"); shot("intro", 0); resetScene(); boardDraw();
   let up = false; const own = [late[0].then(g => prepRevolver(g)).then(() => up && warmLate(REV.holders)).catch(e => console.warn("detailed revolver unavailable", e)), late[1].then(g => prepLaser(g)).then(() => up && warmLate([LASER.crate, SIEGE.vm.gun])).catch(e => console.warn("laser gun unavailable", e))];
   await nextFrame(); await Promise.race([Promise.all(own), new Promise(r => setTimeout(r, 4000))]); up = true;
   Sound.preloadClips(SIEGE_CLIPS); Sound.ready0();
-  await nextFrame(); tick(performance.now()); mirrorInit(); setProgress(0.98); await nextFrame(); await warmUp();
+  await nextFrame(); tick(performance.now()); mirrorInit(); setProgress(0.85); await nextFrame(); await warmUp(k => setProgress(0.85 + 0.14 * k));
   for (let i = 0; i < 2; i++) { await nextFrame(); tick(performance.now()); }
   if (PACE.on) { shot("wide", 0); tick(performance.now()); paceTune(); shot("intro", 0); await nextFrame(); } // (how rich a picture this device can draw sixty times a second: 12y)
   $("loading").hidden = true; openMenu(); shot("wide", 4);
