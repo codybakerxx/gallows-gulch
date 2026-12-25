@@ -35,7 +35,7 @@ function mirrorInit() {
 function mirrorStep() { // one face, then the lot blurred for every roughness
   const M = MIRROR, r = R.renderer; if (M.face < 0) { M.face = 0; M.dusk = SKY.dusk; }
   if (M.face < 6) { const rt = r.getRenderTarget(), au = r.shadowMap.autoUpdate, f = SKY.mesh.position.clone(); r.shadowMap.autoUpdate = false; SKY.mesh.position.copy(M.cam.position); SKY.mesh.updateMatrixWorld(); r.setRenderTarget(M.rt, M.face); r.clear(); r.render(R.scene, M.cam.children[M.face]);
-    SKY.mesh.position.copy(f); r.shadowMap.autoUpdate = au; r.setRenderTarget(rt); M.face++; if (M.face < 6 || M.out) return; }
+    SKY.mesh.position.copy(f); SKY.mesh.updateMatrixWorld(); r.shadowMap.autoUpdate = au; r.setRenderTarget(rt); M.face++; if (M.face < 6 || M.out) return; }
   if (M.out) M.pm.fromCubemap(M.rt.texture, M.out); else { M.out = M.pm.fromCubemap(M.rt.texture); for (const m of M.mats) m.envMap = M.out.texture; }
   M.face = 7;
 }

@@ -117,9 +117,9 @@ function buildRope() {
   // the hangman's knot: the rope doubled back on itself and bound with seven turns, the end tucked away under the last
   const kp = [], KT = 7; for (let i = 0; i <= KT * 14; i++) { const t = i / (KT * 14), a = t * KT * TAU, q = 0.0172 * (1 - 0.25 * (smoothstep(0.06, 0, t) + smoothstep(0.94, 1, t))); kp.push(V3(Math.cos(a) * q, (t - 0.5) * (KNOT_LEN - 0.02), Math.sin(a) * q)); }
   const kg = weldGeos([ropeGeo(kp, 0.0112, { seg: 0.9 }), ropeGeo([V3(0.007, -KNOT_LEN / 2 - 0.012, 0), V3(0.008, 0, 0), V3(0.004, KNOT_LEN / 2 + 0.01, 0)], 0.0115, { seg: 1.2 }), ropeGeo([V3(-0.009, -KNOT_LEN / 2 - 0.008, 0.002), V3(-0.008, 0, 0), V3(-0.006, KNOT_LEN / 2 + 0.004, 0)], 0.0115, { seg: 1.2 })]);
-  rope.knot = new THREE.Mesh(kg, MAT.rope); rope.knot.castShadow = true; R.scene.add(rope.knot);
+  rope.knot = new THREE.Mesh(kg, MAT.rope); rope.knot.castShadow = true; rope.knot.userData.dyn = true; R.scene.add(rope.knot);
   const lp = []; for (let i = 0; i < 28; i++) { const a = i / 28 * TAU; lp.push(V3(Math.cos(a), Math.sin(a), 0)); }
-  rope.loop = new THREE.Mesh(ropeGeo(lp, 0.142, { closed: true, seg: 0.6 }), MAT.rope); rope.loop.castShadow = true; R.scene.add(rope.loop);
+  rope.loop = new THREE.Mesh(ropeGeo(lp, 0.142, { closed: true, seg: 0.6 }), MAT.rope); rope.loop.castShadow = true; rope.loop.userData.dyn = true; R.scene.add(rope.loop);
   // the twine lashings that hold the coils up
   rope.twines = []; const twg = ropeGeo(wrapPts(0.1385, 3, 0.0085, 16), 0.0042, { seg: 2.4, sides: 6 });
   for (const q of ties) { const tw = new THREE.Mesh(twg, MAT.rope); tw.position.set(q.at.x, LAY.beamY, q.at.z); tw.castShadow = true; R.scene.add(tw); rope.twines.push(tw); }
