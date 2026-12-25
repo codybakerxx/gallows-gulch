@@ -101,25 +101,38 @@ function leanCells(mesh, cellSize, cellTris) {
 const LEAN_TAB = { k: null, v: null, cap: 0 };
 // how much of the picture goes by in a metre of the surface (the middle one of a few hundred edges)
 function leanGrain(g) { const U = g.attributes.uv; if (!U) return 0; const P = g.attributes.position.array, I = g.index.array, n = I.length, L = []; for (let k = 0, st = Math.max(3, Math.floor(n / 1200 / 3) * 3); k < n - 1; k += st) { const a = I[k], b = I[k + 1], d = hyp3(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]); if (d > 1e-7) L.push(hyp2(U.getX(a) - U.getX(b), U.getY(a) - U.getY(b)) / d); } L.sort((a, b) => a - b); return L.length ? L[L.length >> 1] : 0; }
-function leanCluster(g, c, grain) {
-  const A = g.attributes, P = A.position.array, N = A.normal.array, U = A.uv && A.uv.array, n = A.position.count, B = A.skinIndex, BW = A.skinWeight, q = 1 / c, uq = 1 / Math.max(1e-5, c * grain * 2.5);
+// (what's the same for every size of c, worked out once for a shape: which bone holds each corner, so an arm never sticks to the ribs, which way it faces, and where it is in the picture)
+function leanReady(g) {
+  const A = g.attributes, N = A.normal.array, n = A.position.count, B = A.skinIndex && A.skinIndex.array, W = B && A.skinWeight.array, bone = new Int32Array(n), face = new Int32Array(n); let uv = null;
+  for (let i = 0; i < n; i++) { const p = i * 3; if (B) { let w = -1, b = 0; for (let j = i * 4, e = j + 4; j < e; j++) { const v = W[j]; if (v > w) { w = v; b = B[j]; } } bone[i] = b; } face[i] = (Math.round(N[p] * 1.6) + 2) * 25 + (Math.round(N[p + 1] * 1.6) + 2) * 5 + Math.round(N[p + 2] * 1.6) + 2; }
+  if (A.uv) { uv = new Float64Array(n * 2); for (let i = 0; i < n; i++) { uv[i * 2] = A.uv.getX(i); uv[i * 2 + 1] = A.uv.getY(i); } }
+  return { bone, face, uv, cx: new Int32Array(n), cy: new Int32Array(n), cz: new Int32Array(n), at: new Uint32Array(n), rep: new Uint32Array(n), id: new Int32Array(n) };
+}
+// (how many faces are left at this size, only counted: a step that hardly helps isn't worked out any further)
+function leanCount(g, c, Q, R0) {
+  const P = g.attributes.position.array, I = g.index.array, n = Q.at.length, { cx, cy, cz, bone } = Q, q = 1 / c; for (let i = 0, p = 0; i < n; i++) { cx[i] = Math.floor(P[p++] * q); cy[i] = Math.floor(P[p++] * q); cz[i] = Math.floor(P[p++] * q); }
+  const same = (a, b) => cx[a] === cx[b] && cy[a] === cy[b] && cz[a] === cz[b] && bone[a] === bone[b]; let m = 0; for (const [s0, c0] of R0) for (let t = s0, e = s0 + c0; t < e; t += 3) { const a = I[t], b = I[t + 1], d = I[t + 2]; if (!same(a, b) && !same(b, d) && !same(a, d)) m += 3; }
+  return m;
+}
+function leanCluster(c, grain, Q) { // (after leanCount, which finds each corner's cell)
+  const n = Q.at.length, U = Q.uv, key = Q.bone, face = Q.face, uq = 1 / Math.max(1e-5, c * grain * 2.5);
   let cap = 1; while (cap < n * 2) cap <<= 1; if (LEAN_TAB.cap < cap) { LEAN_TAB.k = new Int32Array(cap); LEAN_TAB.v = new Int32Array(cap); LEAN_TAB.cap = cap; } const T1 = LEAN_TAB.k, T2 = LEAN_TAB.v, M = cap - 1; T1.fill(-1, 0, cap); T2.fill(-1, 0, cap);
-  const cx = new Int32Array(n), cy = new Int32Array(n), cz = new Int32Array(n), key = new Int32Array(n), at = new Uint32Array(n), rep = new Uint32Array(n);
-  for (let i = 0; i < n; i++) { const p = i * 3, x = cx[i] = Math.floor(P[p] * q), y = cy[i] = Math.floor(P[p + 1] * q), z = cz[i] = Math.floor(P[p + 2] * q); let b = 0; if (B) { let w = -1; for (let j = 0; j < 4; j++) { const v = BW.array[i * 4 + j]; if (v > w) { w = v; b = B.array[i * 4 + j]; } } } // (skin: only with corners of the same bone, so an arm never sticks to the ribs)
+  const { cx, cy, cz, at, rep } = Q;
+  for (let i = 0; i < n; i++) { const x = cx[i], y = cy[i], z = cz[i], b = key[i];
     let h = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791) ^ Math.imul(b + 1, 40503); h ^= h >>> 13; let s = h & M;
-    for (;;) { const e = T1[s]; if (e < 0) { T1[s] = i; at[i] = i; key[i] = b; break; } if (cx[e] === x && cy[e] === y && cz[e] === z && key[e] === b) { at[i] = e; key[i] = b; break; } s = (s + 1) & M; } }
-  for (let i = 0; i < n; i++) { const p = i * 3, u = i * 2; let k = (Math.round(N[p] * 1.6) + 2) * 25 + (Math.round(N[p + 1] * 1.6) + 2) * 5 + Math.round(N[p + 2] * 1.6) + 2; if (U) k = Math.imul(k, 7919) ^ Math.imul(Math.floor(A.uv.getX(i) * uq), 73856093) ^ Math.imul(Math.floor(A.uv.getY(i) * uq), 19349663); cx[i] = k;
+    for (;;) { const e = T1[s]; if (e < 0) { T1[s] = i; at[i] = i; break; } if (cx[e] === x && cy[e] === y && cz[e] === z && key[e] === b) { at[i] = e; break; } s = (s + 1) & M; } }
+  for (let i = 0; i < n; i++) { let k = face[i]; if (U) k = Math.imul(k, 7919) ^ Math.imul(Math.floor(U[i * 2] * uq), 73856093) ^ Math.imul(Math.floor(U[i * 2 + 1] * uq), 19349663); cx[i] = k;
     let h = Math.imul(at[i], 83492791) ^ Math.imul(k, 40503); h ^= h >>> 15; let s = h & M; for (;;) { const e = T2[s]; if (e < 0) { T2[s] = i; rep[i] = i; break; } if (at[e] === at[i] && cx[e] === k) { rep[i] = e; break; } s = (s + 1) & M; } }
-  return { at, rep };
 }
 // the steps for a list of geometries that share their corners (a merged mesh's cells, or one shape alone): [{ c, geo }] for each, coarser and
 // coarser; a step's own corners are shared by all of them too
 function leanSteps(geos, sizes, keep = 0.72) {
   const g0 = geos[0], A = g0.attributes, out = geos.map(() => []); if (!g0.index || !A.normal) return out; const I = g0.index.array, all = g0.index.count, R0 = geos.map(g => [g.drawRange.start, g.drawRange.count === Infinity ? all : g.drawRange.count]), last = R0.map(r => r[1]), grain = leanGrain(g0); let whole = last.reduce((a, b) => a + b, 0);
-  for (const c of sizes) { const { at, rep } = leanCluster(g0, c, grain), n = A.position.count, id = new Int32Array(n).fill(-1), used = []; const ix = new Uint32Array(whole), rng2 = []; let m = 0, over = false;
-    for (const [s0, c0] of R0) { const a0 = m; for (let t = s0, e = s0 + c0; t < e; t += 3) { const a = I[t], b = I[t + 1], d = I[t + 2]; if (at[a] === at[b] || at[b] === at[d] || at[a] === at[d]) continue; if (m + 3 > whole) { over = true; break; } for (const v of [a, b, d]) { const q = rep[v]; if (id[q] < 0) { id[q] = used.length; used.push(q); } ix[m++] = id[q]; } } rng2.push([a0, m - a0]); }
-    if (over || m > whole * keep) continue; whole = m; const at2 = {}, k = used.length;
-    for (const nm in A) { const a = A[nm], w = a.itemSize, src = a.array, arr = new src.constructor(k * w), from = nm === "position" ? v => at[v] : v => v; for (let i = 0; i < k; i++) { const f = from(used[i]) * w, t = i * w; for (let j = 0; j < w; j++) arr[t + j] = src[f + j]; } at2[nm] = new THREE.BufferAttribute(arr, w, a.normalized); if (a.gpuType) at2[nm].gpuType = a.gpuType; }
+  const Q = leanReady(g0), { at, rep, id } = Q, used = rep.slice(), ix = new Uint32Array(whole);
+  for (const c of sizes) { if (leanCount(g0, c, Q, R0) > whole * keep) continue; leanCluster(c, grain, Q); id.fill(-1); let k = 0, m = 0; const rng2 = [];
+    for (const [s0, c0] of R0) { const a0 = m; for (let t = s0, e = s0 + c0; t < e; t += 3) { const a = I[t], b = I[t + 1], d = I[t + 2]; if (at[a] === at[b] || at[b] === at[d] || at[a] === at[d]) continue; const qa = rep[a], qb = rep[b], qd = rep[d]; if (id[qa] < 0) { id[qa] = k; used[k++] = qa; } if (id[qb] < 0) { id[qb] = k; used[k++] = qb; } if (id[qd] < 0) { id[qd] = k; used[k++] = qd; } ix[m] = id[qa]; ix[m + 1] = id[qb]; ix[m + 2] = id[qd]; m += 3; } rng2.push([a0, m - a0]); }
+    whole = m; const at2 = {};
+    for (const nm in A) { const a = A[nm], w = a.itemSize, src = a.array, arr = new src.constructor(k * w), pos = nm === "position"; for (let i = 0, t = 0; i < k; i++) for (let f = (pos ? at[used[i]] : used[i]) * w, e = f + w; f < e; f++) arr[t++] = src[f]; at2[nm] = new THREE.BufferAttribute(arr, w, a.normalized); if (a.gpuType) at2[nm].gpuType = a.gpuType; }
     const index = new THREE.BufferAttribute(k > 65535 ? ix.slice(0, m) : new Uint16Array(ix.subarray(0, m)), 1);
     geos.forEach((g, i) => { const q = new THREE.BufferGeometry(); for (const nm in at2) q.setAttribute(nm, at2[nm]); q.setIndex(index); if (geos.length > 1) q.setDrawRange(rng2[i][0], rng2[i][1]); if (!g.boundingSphere) g.computeBoundingSphere(); q.boundingSphere = g.boundingSphere; q.boundingBox = g.boundingBox; out[i].push({ c, geo: q }); }); }
   return out;
