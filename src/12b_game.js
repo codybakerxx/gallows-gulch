@@ -163,6 +163,7 @@ function hud() {
   hb.textContent = rule === "none" ? "No hints" : open ? "Hint" : "Hint \u{1F512}";
   hb.title = rule === "none" ? "No hints on Outlaw" : open ? "Show or hide the clue" : "A clue about the word unlocks on your last chance";
 }
+const BUB = { key: "", w: 0, h: 0, at: "", op: "", tail: "" };
 function updateBubble(dt) {
   const el = $("bubble"), B = STATE.bubble;
   if (!B) { el.hidden = true; return; } B.t -= dt; if (B.t <= 0) { STATE.bubble = null; el.hidden = true; return; }
@@ -170,7 +171,8 @@ function updateBubble(dt) {
   const who = B.who || HOST; // (the host, or a gunman calling out in the shootout: the bubble sits over whoever is talking)
   who.ch.bones.Head.getWorldPosition(A1); A1.y += B.who ? 0.75 : 0.32; A1.project(R.camera); // (a gunman's sits higher, clear of the red mark over him)
   if (A1.z > 1) { el.hidden = true; return; }
-  const x = (A1.x * 0.5 + 0.5) * R.w, y = (-A1.y * 0.5 + 0.5) * R.h; el.hidden = false; if (el.textContent !== B.text) el.textContent = B.text;
-  const w = el.offsetWidth, bx = clamp(x - w * 0.7, 8, R.w - w - 8); el.style.transform = `translate(${bx}px, ${clamp(y - el.offsetHeight - 12, 56, R.h - 60)}px)`; el.style.opacity = clamp(B.t * 2, 0, 1);
-  el.style.setProperty("--tail", clamp(x - bx - 8, 10, w - 26).toFixed(0) + "px"); // the tail points at him, even when the bubble is pushed in from the edge
+  const x = (A1.x * 0.5 + 0.5) * R.w, y = (-A1.y * 0.5 + 0.5) * R.h; if (el.hidden) { el.hidden = false; BUB.key = ""; }
+  const key = B.text + R.w; if (BUB.key !== key) { BUB.key = key; el.textContent = B.text; BUB.w = el.offsetWidth; BUB.h = el.offsetHeight; BUB.at = BUB.tail = ""; } // (v59: measured once for each thing he says. Measuring it every frame had the browser lay the page out again each time)
+  const w = BUB.w, bx = clamp(x - w * 0.7, 8, R.w - w - 8), at = `translate(${bx.toFixed(1)}px, ${clamp(y - BUB.h - 12, 56, R.h - 60).toFixed(1)}px)`, op = clamp(B.t * 2, 0, 1).toFixed(2), tail = clamp(x - bx - 8, 10, w - 26).toFixed(0) + "px"; if (at !== BUB.at) el.style.transform = BUB.at = at; if (op !== BUB.op) el.style.opacity = BUB.op = op;
+  if (tail !== BUB.tail) el.style.setProperty("--tail", BUB.tail = tail); // the tail points at him, even when the bubble is pushed in from the edge
 }

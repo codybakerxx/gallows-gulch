@@ -109,7 +109,7 @@ function buildRope() {
   const dy0 = H - 0.28, dy1 = H + 0.03, tx0 = Tr.x - Tr.w / 2, tx1 = Tr.x + Tr.w / 2, tz0 = Tr.z - Tr.d / 2, tz1 = Tr.z + Tr.d / 2, X0 = P.x - P.w / 2, X1 = P.x + P.w / 2, Z0 = P.z - P.d / 2, Z1 = P.z + P.d / 2;
   for (const [a, b] of [[[X0, Z0], [X1, tz0]], [[X0, tz1], [X1, Z1]], [[X0, tz0], [tx0, tz1]], [[tx1, tz0], [X1, tz1]]]) sim.boxes.push({ min: V3(a[0], dy0, a[1]), max: V3(b[0], dy1, b[1]) });
   // the closed leaves are a floor too; nothing below the deck is ever lifted up through it
-  sim.floor = (x, z, py) => { const overTrap = Math.abs(x - Tr.x) < Tr.w / 2 && Math.abs(z - Tr.z) < Tr.d / 2;
+  sim.top = H + 0.2; sim.floor = (x, z, py) => { const overTrap = Math.abs(x - Tr.x) < Tr.w / 2 && Math.abs(z - Tr.z) < Tr.d / 2;
     return overTrap && !STATE.trap && py > H - 0.05 ? H + 0.03 : groundHeight(x, z); };
   for (let k = 0; k < 300; k++) { updateWind(1 / 60); sim.step(1 / 60); } // settle into its hang
   const rope = { sim, tie: j, tieAt: T, ties, rest: sim.save(), onNeck: false, loopR: 0.1, side: new THREE.Vector3(1, 0, 0), yaw: 0.4, yawV: 0 };

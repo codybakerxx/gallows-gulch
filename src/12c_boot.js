@@ -148,9 +148,10 @@ function tick(now) {
   HOST.talkAmt = Sound.ready ? Sound.talk : 0; if (HOST.ch.maskU) { HOST.ch.maskU.time.value = T; HOST.ch.maskU.wind.value = WIND.gust; }
   for (const a of [HOST, MAN, EXEC]) a.update(dt);
   if (EXEC.gripping && !STATE.trap) EXEC.ik.R.t.copy(GAL.leverTip.getWorldPosition(A1));
-  updateWind(dt); updateCrowd(dt, STATE.mood); updatePanic(dt); setTrapOpen(dt, STATE.trap); updateRopeState(T, dt); updateLanterns(dt);
+  const gone = CHASE.on && hyp2(R.camera.position.x - LAY.plat.x, R.camera.position.z - LAY.plat.z) > 140; // (v59: out on the trail, the rope, the flag and the rest of what stirs in town wait till you're back)
+  updateWind(dt); updateCrowd(dt, STATE.mood); updatePanic(dt); setTrapOpen(dt, STATE.trap); if (!gone) { updateRopeState(T, dt); updateLanterns(dt); }
   if (MAN.hang && MAN.hang.caught && MAN.hang.t - MAN.hang.tCatch > 2.5 && Math.random() < dt * 0.3) Sound.ropeCreak(GAL.anchor, 0.35); // the odd creak once he hangs still
-  updateHorse(dt); updateHerd(dt); updateVultures(dt); updateCrows(dt); updateTargets(dt); updateMeat(dt); updateAsh(dt); updateBreak(dt); updateWeed(dt); updateDust(rdt, T); updateTumbleweeds(dt); updateWindmill(dt); updatePuffs(dt); boardTick(); updateFlag(dt); updateSmoke(dt);
+  if (!gone) { updateHorse(dt); updateHerd(dt); updateVultures(dt); updateCrows(dt); updateWeed(dt); updateTumbleweeds(dt); updateWindmill(dt); updateFlag(dt); updateSmoke(dt); } updateTargets(dt); updateMeat(dt); updateAsh(dt); updateBreak(dt); updateDust(rdt, T); updatePuffs(dt); boardTick();
   updateSiege(rdt, dt); updateAmmo(rdt); updateArms(rdt); updateRange(rdt); updateDrawBtn(); updateScopeBtn(); updateLaser(rdt, dt); updateGunProp(rdt); updateArmed(rdt, dt); updateBell(rdt, dt); updateChase(rdt, dt); updateCamera(rdt, T, dt); siegeLate(rdt); laserLate(rdt); chaseLate(rdt); armedLate(rdt); updateRevolver(rdt); freeApply(rdt); endPanel(); updateSky(T, R.camera); Sound.setListener(R.camera); updateBubble(rdt); updatePlay(rdt);
   renderFrame(T);
 }

@@ -325,7 +325,7 @@ function updateMount(rdt, dt) {
 }
 function recycleObstacles() { const C = CHASE, behind = C.state === "ride" ? 30 : 140; for (let i = C.obs.length - 1; i >= 0; i--) { const ob = C.obs[i]; if (ob.s < C.s - behind) { dropObstacle(ob); C.obs.splice(i, 1); } } C.rows = C.rows.filter(r => r.s > C.s - 60 || r === C.rows[C.rows.length - 1]); } // (in the run you never look back)
 function updatePursuitBar() { const C = CHASE, K = CHASE_CFG, k = clamp(C.gapShow / K.pursuit.max, 0, 1);
-  $("posseDot").style.left = `${Math.min(96, (1 - k) * 100)}%`; $("pursuitM").textContent = `${Math.max(0, Math.round(C.gapShow))} m`; $("pursuit").classList.toggle("near", C.gapShow < K.pursuit.near); }
+  const x = `${Math.min(96, (1 - k) * 100).toFixed(1)}%`, m = `${Math.max(0, Math.round(C.gapShow))} m`, near = C.gapShow < K.pursuit.near, D = $("posseDot"), M = $("pursuitM"), P = $("pursuit"); if (D.style.left !== x) D.style.left = x; if (M.textContent !== m) M.textContent = m; if (P.classList.contains("near") !== near) P.classList.toggle("near", near); }
 // halfway: a shot whistles past your shoulder and you twist round in the saddle; the horse takes over the steering
 function beginTurn() {
   const C = CHASE, K = CHASE_CFG; if (!chaseState("turn")) return; C.safeT = K.safe; C.drag = null; C.swipe = null; C.shift = null; C.air = null; C.jy = C.jp = 0;

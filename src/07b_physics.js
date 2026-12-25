@@ -20,13 +20,18 @@ function swayMat(mat, amt) {
   mat.customProgramCacheKey = () => "gulchSway" + amt; return mat;
 }
 // ---- rope: a chain of particles (positions solved with substepped XPBD), tethered so a taut rope is straight, with gentle bending stiffness ----
+// (v59: rope and cloth remember how fast they're going as a distance per step, so steps that change length from frame to frame fling them about:
+// on a screen that couldn't hold an even rate the noose flew up over the beam. They now always move in steps of one length, as many as the time calls for)
+function evenSteps(o, dt, h) { const t = (o.owed || 0) + dt, n = Math.max(0, Math.round(t / h)); o.owed = t - n * h; return n; }
+const ROPE_H = 1 / 240, FLAG_H = 1 / 180;
 class RopeSim {
   constructor(n, L, kgPerM, endKg) {
     this.n = n; this.L = L; this.rest = L / (n - 1); this.scale = 1;
     this.x = new Float32Array(n * 3); this.p = new Float32Array(n * 3); this.v = new Float32Array(n * 3); this.w = new Float32Array(n); this.we = new Float32Array(n);
     for (let i = 0; i < n; i++) this.w[i] = 1 / (kgPerM * this.rest); this.w[n - 1] = 1 / endKg;
-    this.pins = []; this.spheres = []; this.boxes = []; this.floor = () => 0.02;
-    this.drag = 0.9; this.bend = 0.06; this.iters = 10; this.subs = 6; this.cut = -1; // cut: the link between particles cut and cut+1 is severed
+    this.pins = []; this.spheres = []; this.boxes = []; this.floor = () => 0.02; this.top = Infinity; // (top: above this there's no floor to meet)
+   
+    this.drag = 0.9; this.bend = 0.06; this.iters = 10; this.cut = -1; // cut: the link between particles cut and cut+1 is severed
   }
   pin(i, pos, smooth = 0) { let p = this.pins.find(q => q.i === i);
     if (!p) { p = { i, at: new THREE.Vector3(this.x[i * 3], this.x[i * 3 + 1], this.x[i * 3 + 2]), prev: new THREE.Vector3(), tgt: new THREE.Vector3() }; this.pins.push(p); p.prev.copy(p.at); p.tgt.copy(pos); }
@@ -35,9 +40,9 @@ class RopeSim {
   pinned(i) { return this.pins.some(q => q.i === i); }
   P(i, out) { return out.set(this.x[i * 3], this.x[i * 3 + 1], this.x[i * 3 + 2]); }
   step(dt) {
-    if (dt <= 0) return; const S = this.subs, h = dt / S;
+    if (dt <= 0) return; const S = evenSteps(this, dt, ROPE_H);
     const pins = this.pins; for (let i = 0; i < pins.length; i++) { const p = pins[i]; p.prev.copy(p.at); if (p.smooth > 0) p.at.lerp(p.tgt, 1 - Math.exp(-dt / p.smooth)); else p.at.copy(p.tgt); }
-    for (let s = 0; s < S; s++) this.substep(h, (s + 1) / S);
+    for (let s = 0; s < S; s++) this.substep(ROPE_H, (s + 1) / S);
   }
   substep(h, f) {
     const n = this.n, x = this.x, p = this.p, v = this.v, w = this.w, we = this.we, Wx = WIND.v.x, Wz = WIND.v.z, kd = 1 - Math.exp(-this.drag * h), pins = this.pins, np = pins.length, cut = this.cut, bend = this.bend, iters = this.iters;
@@ -75,7 +80,7 @@ class RopeSim {
           if (m === 0) x[k] = b.min.x - R; else if (m === 1) x[k] = b.max.x + R; else if (m === 2) x[k + 1] = b.min.y - R; else if (m === 3) x[k + 1] = b.max.y + R; else if (m === 4) x[k + 2] = b.min.z - R; else x[k + 2] = b.max.z + R;
           // contact friction
           x[k] = lerp(x[k], p[k], 0.3); x[k + 2] = lerp(x[k + 2], p[k + 2], 0.3); } }
-      const fy = this.floor(x[k], x[k + 2], p[k + 1] - R) + R; if (x[k + 1] < fy) { x[k + 1] = fy; x[k] = lerp(x[k], p[k], 0.5); x[k + 2] = lerp(x[k + 2], p[k + 2], 0.5); } }
+      if (x[k + 1] > this.top) continue; const fy = this.floor(x[k], x[k + 2], p[k + 1] - R) + R; if (x[k + 1] < fy) { x[k + 1] = fy; x[k] = lerp(x[k], p[k], 0.5); x[k + 2] = lerp(x[k + 2], p[k + 2], 0.5); } }
   }
   save() { return { x: this.x.slice(), v: this.v.slice() }; }
   load(s) { this.x.set(s.x); this.v.fill(0); this.p.set(s.x); this.cut = -1; }
@@ -178,7 +183,8 @@ function buildFlag(x, z) {
 // (v59: the same cloth, worked in plain numbers: the old loop made and threw away about a megabyte a frame, and the pauses to clear it up were a stutter)
 function updateFlag(dt) {
   const F = FLAG; if (!F.on || dt <= 0) return; F.t += dt;
-  const sub = 3, h = Math.min(dt, 0.05) / sub, P = F.P, Q = F.Q, NX = F.NX, NY = F.NY, n = F.n, pin = F.pin, C = F.C, nc = C.length;
+  const h = FLAG_H, sub = evenSteps(F, Math.min(dt, 0.05), h); if (!sub) return;
+  const P = F.P, Q = F.Q, NX = F.NX, NY = F.NY, n = F.n, pin = F.pin, C = F.C, nc = C.length;
   if (!F.ca) { F.ca = new Uint16Array(nc); F.cb = new Uint16Array(nc); F.cl = new Float32Array(nc); for (let i = 0; i < nc; i++) { F.ca[i] = C[i][0]; F.cb[i] = C[i][1]; F.cl[i] = C[i][2]; } F.acc = new Float32Array(n * 3); }
   const acc = F.acc, CA = F.ca, CB = F.cb, CL = F.cl, t = F.t, Wx = WIND.v.x, Wz = WIND.v.z, hh = h * h;
   for (let s = 0; s < sub; s++) {
