@@ -32,6 +32,7 @@ function buildGallows() {
     // long strap hinges let into the boards, a batten beneath, an iron lip where the leaves meet
     for (const z of [-0.3, 0.3]) { const hinge = new THREE.Mesh(strapHinge(T.w / 2 * 0.74, -side), MAT.iron); hinge.position.set(0, 0.0285, z); pivot.add(hinge); const bt = woodBox(T.w / 2 - 0.09, 0.05, 0.1, MAT.woodDark, true); bt.position.set(-side * (T.w / 4), -0.052, z); pivot.add(bt); }
     const lip = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.05, T.d - 0.03), MAT.iron); lip.position.set(-side * (T.w / 2 - 0.007), -0.002, 0); pivot.add(lip);
+    for (const mt of new Set(pivot.children.map(m => m.material))) { const own = pivot.children.filter(m => m.material === mt); if (own.length > 1) { pivot.remove(...own); pivot.add(joined(own, mt)); } } // (v59: a leaf's boards swing as one, so they're drawn as one)
     GAL.doors.push({ pivot, side, ang: 0, vel: 0, slams: 0 });
   }
   // uprights, crossbeam, knee braces
