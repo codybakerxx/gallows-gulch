@@ -73,11 +73,11 @@ function crateBox(w, h = w, d = w, mat = MAT.woodDark) {
   for (let i = 0; i < cols; i++) for (const e of [-1, 1]) put(w - t * 2, t, rw - 0.007, 0, e * (hh - t * 1.1), -hd + rw * (i + 0.5));
   for (const e of [-1, 1]) for (const f of [-1, 1]) { put(b, h, t, e * (hw - b / 2), 0, f * (hd - t / 2)); put(t, h, b, e * (hw - t / 2), 0, f * (hd - b / 2 - t)); // the corners
     put(w - b * 2, b, t, 0, e * (hh - b / 2), f * (hd - t / 2)); put(t, b, d - b * 2 - t * 2, f * (hw - t / 2), e * (hh - b / 2), 0); }
-  const L = Math.hypot(w - b * 2, h - b * 2), a = Math.atan2(h - b * 2, w - b * 2); for (const f of [-1, 1]) put(L - b * 0.6, b * 0.9, t, 0, 0, f * (hd - t / 2 - 0.002), 0, 0, a * f);
+  const L = hyp2(w - b * 2, h - b * 2), a = Math.atan2(h - b * 2, w - b * 2); for (const f of [-1, 1]) put(L - b * 0.6, b * 0.9, t, 0, 0, f * (hd - t / 2 - 0.002), 0, 0, a * f);
   const m = joined(P, mat); m.userData.crate = true; return m;
 }
 function groundHeight(x, z) {
-  const r = Math.hypot(x + 2, z + 4);
+  const r = hyp2(x + 2, z + 4);
   const far = smoothstep(45, 260, r);
   return far * (6 * tfbm(x * 0.004, z * 0.004, 4) + 9 * Math.max(0, tfbm(x * 0.0017 + 3, z * 0.0017, 3))) + 0.12 * tfbm(x * 0.12, z * 0.12, 2) * smoothstep(14, 30, r) * (1 - far);
 }
@@ -245,9 +245,9 @@ function plantKit() {
 function buildScrub() {
   const T = TIERS[R.tier], K = plantKit(), avoid = (x, z) => (x > -5.6 && x < 3.2 && z > -7.2 && z < 2.6) || (Math.abs(x - LAY.board.x) < 2.5 && Math.abs(z - LAY.board.z) < 2.5);
   const inStreet = (x, z) => { const dx = x - STREET.o[0], dz = z - STREET.o[1], al = dx * STREET.a[0] + dz * STREET.a[1], sd = dx * STREET.r[0] + dz * STREET.r[1]; return al > 0 && al < 70 && Math.abs(sd) < 24; }, patchy = (x, z) => tfbm(x * 0.045 + 9, z * 0.045, 2) < -0.12;
-  const bushes = [], grass = []; for (const p of scatter(Math.round(260 * T.grass), 3.5, 95, (x, z) => avoid(x, z) || inStreet(x, z) || nearTrail(x, z, 3) && Math.hypot(x, z) > 25, 5)) if (!(nearTrail(p.x, p.z, 5.4) && Math.hypot(p.x, p.z) > 12)) bushes.push(p); // (none on the trail the horses take)
+  const bushes = [], grass = []; for (const p of scatter(Math.round(260 * T.grass), 3.5, 95, (x, z) => avoid(x, z) || inStreet(x, z) || nearTrail(x, z, 3) && hyp2(x, z) > 25, 5)) if (!(nearTrail(p.x, p.z, 5.4) && hyp2(p.x, p.z) > 12)) bushes.push(p); // (none on the trail the horses take)
   for (const p of scatter(Math.round(520 * T.grass), 3.5, 90, (x, z) => avoid(x, z) || inStreet(x, z) || patchy(x, z), 6)) grass.push(p);
-  const pick = (L, a, b) => L.filter((p, i) => { const t = (i * 0.618034) % 1; return t >= a && t < b; }), big = p => Math.hypot(p.x + 2, p.z + 3) > 7; const B = bushes.filter(big), sh = RICH();
+  const pick = (L, a, b) => L.filter((p, i) => { const t = (i * 0.618034) % 1; return t >= a && t < b; }), big = p => hyp2(p.x + 2, p.z + 3) > 7; const B = bushes.filter(big), sh = RICH();
   plantField(K.geo.sageA, K.mat, pick(B, 0, 0.34), 1.05, sh); plantField(K.geo.sageB, K.mat, pick(B, 0.34, 0.62), 1.05, sh); plantField(K.geo.creosote, K.mat, pick(B, 0.62, 0.78), 1.1, sh); plantField(K.geo.brush, K.mat, pick(B, 0.78, 1), 0.9, sh);
   plantField(K.geo.bunchA, K.soft, pick(grass, 0, 0.36), 0.8); plantField(K.geo.bunchB, K.soft, pick(grass, 0.36, 0.7), 0.85); plantField(K.geo.seed, K.soft, pick(grass, 0.7, 0.88), 0.8); plantField(K.geo.weed, K.mat, pick(grass, 0.88, 1), 0.85);
 }
@@ -274,7 +274,7 @@ function poleMesh(r0, r1, h, mat = MAT.wood, seg = 10) {
   return shadowed(new THREE.Mesh(g, mat));
 }
 // a sheet of paper tacked at its corners: it bellies off the wall and its loose corners curl
-function paperGeo(w, h, seed = 1) { const g = new THREE.PlaneGeometry(w, h, 6, 7), p = g.attributes.position, r = rng(seed * 131 + 7), c = [r(), r(), r(), r()]; for (let i = 0; i < p.count; i++) { const x = p.getX(i) / w + 0.5, y = p.getY(i) / h + 0.5; let z = 0.004 + 0.006 * Math.sin(x * 5 + seed) * Math.sin(y * 4 + seed * 2) * h; [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([a, b], k) => { const d = Math.max(0, 0.34 - Math.hypot(x - a, y - b)); if (c[k] < 0.55) z += d * d * 0.55 * w * (b ? 0.5 : 1); }); p.setZ(i, Math.max(0.002, z)); } g.computeVertexNormals(); return g; }
+function paperGeo(w, h, seed = 1) { const g = new THREE.PlaneGeometry(w, h, 6, 7), p = g.attributes.position, r = rng(seed * 131 + 7), c = [r(), r(), r(), r()]; for (let i = 0; i < p.count; i++) { const x = p.getX(i) / w + 0.5, y = p.getY(i) / h + 0.5; let z = 0.004 + 0.006 * Math.sin(x * 5 + seed) * Math.sin(y * 4 + seed * 2) * h; [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([a, b], k) => { const d = Math.max(0, 0.34 - hyp2(x - a, y - b)); if (c[k] < 0.55) z += d * d * 0.55 * w * (b ? 0.5 : 1); }); p.setZ(i, Math.max(0.002, z)); } g.computeVertexNormals(); return g; }
 // what each house is wearing: bare silvered boards, or what the sun has left of a coat of paint
 const DRESS_OF = () => ({ SHERIFF: [MAT.siding, MAT.trimDark, MAT.trimDark, "panel"], SALOON: [MAT.sidingGreen, MAT.trim, MAT.trimDark, "bat"], HOTEL: [MAT.sidingRed, MAT.trim, MAT.trimGreen, "glass"], BARBER: [MAT.sidingWhite, MAT.trimGreen, MAT.trimGreen, "glass"], UNDERTAKER: [MAT.sidingDark, MAT.trimDark, MAT.trimDark, "panel"],
   "GENERAL STORE": [MAT.sidingOchre, MAT.trimDark, MAT.trimGreen, "glass"], BANK: [MAT.siding, MAT.trim, MAT.trimDark, "panel"], "ASSAY OFFICE": [MAT.sidingRed, MAT.trimDark, MAT.trimDark, "glass"], LIVERY: [MAT.sidingDark, MAT.trimDark, MAT.trimDark, "plank"] });
@@ -403,7 +403,7 @@ function trailAt(s, lat = 0, out = {}) {
     out.hx = T.hx[e]; out.hz = T.hz[e]; out.nx = -out.hz; out.nz = out.hx; out.x = T.x[e] + out.hx * d + out.nx * lat; out.z = T.z[e] + out.hz * d + out.nz * lat;
     out.y = groundVis(out.x, out.z); out.yaw = Math.atan2(out.hx, out.hz); return out; }
   const f = clamp(s / T.step, 0, T.n - 1.001), i = f | 0, u = f - i;
-  const hx = lerp(T.hx[i], T.hx[i + 1], u), hz = lerp(T.hz[i], T.hz[i + 1], u), hl = Math.hypot(hx, hz) || 1;
+  const hx = lerp(T.hx[i], T.hx[i + 1], u), hz = lerp(T.hz[i], T.hz[i + 1], u), hl = hyp2(hx, hz) || 1;
   out.hx = hx / hl; out.hz = hz / hl; out.nx = -out.hz; out.nz = out.hx; // (right of the heading: x = -hz... turned clockwise seen from above)
   out.x = lerp(T.x[i], T.x[i + 1], u) + out.nx * lat; out.z = lerp(T.z[i], T.z[i + 1], u) + out.nz * lat; out.y = groundVis(out.x, out.z); out.yaw = Math.atan2(out.hx, out.hz); return out;
 }
@@ -450,7 +450,7 @@ function churchMesh(yaw) {
   const tz = 6.5, tw = add(woodBox(2.6, 11, 2.6, MAT.sidingWhite)); tw.position.set(0, 5.5, tz); for (const e of [-1, 1]) for (const f of [-1, 1]) tb(0.18, 11, 0.18, e * 1.24, 5.5, tz + f * 1.24); for (const y of [6.6, 8.2, 10.9]) { tb(2.84, 0.16, 0.08, 0, y, tz + 1.35); for (const e of [-1, 1]) tb(0.08, 0.16, 2.84, e * 1.35, y, tz); } tb(3.1, 0.12, 3.1, 0, 11.02, tz);
   for (let s = 0; s < 4; s++) { const g = new THREE.Group(), dk = woodBox(1.1, 1.8, 0.02, MAT.woodDark); dk.position.z = 0.012; g.add(dk); const L = []; for (let i = 0; i < 12; i++) L.push(putAt(woodBox(1.1, 0.15, 0.02, MAT.trim), 0, -0.82 + i * 0.15, 0.06, 0.7)); for (const e of [-1, 1]) L.push(putAt(woodBox(0.11, 1.95, 0.12, MAT.trim), e * 0.6, 0, 0.05)); L.push(putAt(woodBox(1.4, 0.12, 0.14, MAT.trim), 0, 1.0, 0.06), putAt(woodBox(1.4, 0.08, 0.18, MAT.trim), 0, -0.98, 0.08)); g.add(joined(L, MAT.trim)); g.position.set(Math.sin(s * Math.PI / 2) * 1.3, 9.55, tz + Math.cos(s * Math.PI / 2) * 1.3); g.rotation.y = s * Math.PI / 2; add(g); }
   { const dr = doorUnit(1.5, 2.5, "plank", MAT.trimDark, MAT.trim); dr.position.set(0, 0.36, tz + 1.3); add(dr); for (const [y, z, h] of [[0.09, 0.8, 0.18], [0.27, 0.62, 0.18]]) { const st = woodBox(2.3, h, z * 1.2, MAT.plank); st.position.set(0, y, tz + 1.3 + z * 0.6); add(st); } gothic(0, 5.3, tz + 1.3, 0, 0.7, 1.7); }
-  { const N = 8, pr = [[1.6, 11.08], [1.36, 11.35], [1.2, 11.7], [0.05, 17]], pos = [], uv = [], ix = []; pr.forEach(([r, y]) => { for (let i = 0; i <= 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; pos.push(Math.sin(a) * r * 1.0, y, Math.cos(a) * r); } }); const pp = [], uu = []; let v0 = 0; for (let k = 0; k < pr.length - 1; k++) { const L = Math.hypot(pr[k + 1][0] - pr[k][0], pr[k + 1][1] - pr[k][1]); for (let i = 0; i < 4; i++) { const A = k * 5 + i, q = j => pos.slice(j * 3, j * 3 + 3), h0 = pr[k][0] * 0.707, h1 = pr[k + 1][0] * 0.707; pp.push(...q(A), ...q(A + 1), ...q(A + 6), ...q(A), ...q(A + 6), ...q(A + 5)); uu.push(-h0, v0, h0, v0, h1, v0 + L, -h0, v0, h1, v0 + L, -h1, v0 + L); } v0 += L; }
+  { const N = 8, pr = [[1.6, 11.08], [1.36, 11.35], [1.2, 11.7], [0.05, 17]], pos = [], uv = [], ix = []; pr.forEach(([r, y]) => { for (let i = 0; i <= 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; pos.push(Math.sin(a) * r * 1.0, y, Math.cos(a) * r); } }); const pp = [], uu = []; let v0 = 0; for (let k = 0; k < pr.length - 1; k++) { const L = hyp2(pr[k + 1][0] - pr[k][0], pr[k + 1][1] - pr[k][1]); for (let i = 0; i < 4; i++) { const A = k * 5 + i, q = j => pos.slice(j * 3, j * 3 + 3), h0 = pr[k][0] * 0.707, h1 = pr[k + 1][0] * 0.707; pp.push(...q(A), ...q(A + 1), ...q(A + 6), ...q(A), ...q(A + 6), ...q(A + 5)); uu.push(-h0, v0, h0, v0, h1, v0 + L, -h0, v0, h1, v0 + L, -h1, v0 + L); } v0 += L; }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pp, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uu, 2)); g.computeVertexNormals(); const sp = shadowed(new THREE.Mesh(g, MAT.shingle)); sp.position.z = tz; add(sp); }
   { const c = woodBox(0.09, 1.5, 0.09, MAT.iron); c.position.set(0, 17.6, tz); add(c); const c2 = woodBox(0.8, 0.09, 0.09, MAT.iron); c2.position.set(0, 17.85, tz); add(c2); const b = shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 9), MAT.iron)); b.position.set(0, 16.95, tz); add(b); }
   add(joined(T, MAT.trim)); const [cx, cz] = streetPt(78, -9); ch.position.set(cx, groundHeight(cx, cz), cz); ch.rotation.y = yaw; WORLD.church = { position: ch.position.clone(), yaw }; return ch;
@@ -466,7 +466,7 @@ function waterTower() {
   { const cg = new THREE.ConeGeometry(2.2, 1.4, 16, 1, true), u = cg.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * 12, u.getY(i) * 2.6); cg.translate(0, 9.82, 0); add(shadowed(new THREE.Mesh(cg, MAT.shingle))); const fb = new THREE.SphereGeometry(0.12, 10, 8); fb.translate(0, 10.55, 0); add(shadowed(new THREE.Mesh(fb, MAT.iron))); }
   for (let i = 0; i < 9; i++) kb(0.1, 0.18, 4.3 * Math.sqrt(1 - Math.pow((i - 4) / 5.2, 2)), -1.9 + i * 0.475, y0 - 0.09, 0); for (const e of [-1, 1]) { kb(4.2, 0.24, 0.2, 0, y0 - 0.3, e * 1.8); for (const f of [-1, 1]) kb(0.25, 5.5, 0.25, e * 1.8, 2.75, f * 1.8); }
   for (const y of [1.9, 4.0]) for (const e of [-1, 1]) { kb(3.6, 0.16, 0.08, 0, y, e * 1.93); kb(0.08, 0.16, 3.6, e * 1.93, y, 0); }
-  { const L = Math.hypot(3.6, 2.05), a = Math.atan2(2.05, 3.6); for (const y of [0.92, 2.95]) for (const e of [-1, 1]) for (const f of [-1, 1]) { kb(L, 0.11, 0.045, 0, y, e * (1.95 + f * 0.024), 0, 0, f * a); K.push(putAt(woodBox(L, 0.11, 0.045, MAT.woodDark), e * (1.95 + f * 0.024), y, 0, 0, Math.PI / 2, f * a)); } }
+  { const L = hyp2(3.6, 2.05), a = Math.atan2(2.05, 3.6); for (const y of [0.92, 2.95]) for (const e of [-1, 1]) for (const f of [-1, 1]) { kb(L, 0.11, 0.045, 0, y, e * (1.95 + f * 0.024), 0, 0, f * a); K.push(putAt(woodBox(L, 0.11, 0.045, MAT.woodDark), e * (1.95 + f * 0.024), y, 0, 0, Math.PI / 2, f * a)); } }
   for (const e of [-1, 1]) kb(0.06, 9.2, 0.05, 0.9 + e * 0.2, 4.6, 2.45); for (let i = 0; i < 28; i++) kb(0.36, 0.035, 0.035, 0.9, 0.35 + i * 0.32, 2.45);
   { const sp = new THREE.CatmullRomCurve3([V3(-2.3, 6.2, 0.6), V3(-2.8, 6.2, 0.6), V3(-3.3, 5.7, 0.6), V3(-3.6, 5.0, 0.6)]); add(shadowed(new THREE.Mesh(new THREE.TubeGeometry(sp, 14, 0.12, 12), MAT.iron))); }
   add(joined(K, MAT.woodDark)); const [wx, wz] = streetPt(52, 20); wt.position.set(wx, groundHeight(wx, wz), wz); WORLD.tower = wt.position.clone();

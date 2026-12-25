@@ -175,7 +175,7 @@ function swordScreen(out) { // the sword as a line on screen, hilt to mid-blade
 function swordHit(e) {
   const r = $("scene").getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, s = swordScreen([0, 0, 0, 0, 0]); if (!s[4]) return false;
   const dx = s[2] - s[0], dy = s[3] - s[1], L2 = dx * dx + dy * dy || 1, t = clamp(((x - s[0]) * dx + (y - s[1]) * dy) / L2, 0, 1);
-  return Math.hypot(s[0] + dx * t - x, s[1] + dy * t - y) < Math.max(46, Math.sqrt(L2) * 0.45);
+  return hyp2(s[0] + dx * t - x, s[1] + dy * t - y) < Math.max(46, Math.sqrt(L2) * 0.45);
 }
 // every tap on the stage comes here first; true when the siege took it
 function siegeTap(e) {
@@ -202,7 +202,7 @@ async function startSiege() {
   camTo(V3(-3.62, 1.32, -3.05), hilt.clone().add(V3(0, -0.15, 0)), 50, 0.42); await wait(0.42);
   S.sword.held = true; S.swing = 0; // in hand: raised, ready
   const H = MAN.hang, head = MAN.ch.bones.Head.getWorldPosition(V3()), cutY = head.y + 0.36, cutAt = V3(LAY.trap.x, cutY, LAY.trap.z);
-  if (H) { const sim = GAL.rope.sim; let best = 1e9; for (let i = 0; i < sim.n; i++) { const d = Math.abs(sim.x[i * 3 + 1] - cutY) + Math.hypot(sim.x[i * 3] - head.x, sim.x[i * 3 + 2] - head.z) * 0.5; if (d < best) { best = d; cutAt.set(sim.x[i * 3], sim.x[i * 3 + 1], sim.x[i * 3 + 2]); } } }
+  if (H) { const sim = GAL.rope.sim; let best = 1e9; for (let i = 0; i < sim.n; i++) { const d = Math.abs(sim.x[i * 3 + 1] - cutY) + hyp2(sim.x[i * 3] - head.x, sim.x[i * 3 + 2] - head.z) * 0.5; if (d < best) { best = d; cutAt.set(sim.x[i * 3], sim.x[i * 3 + 1], sim.x[i * 3 + 2]); } } }
   camTo(V3(LAY.trap.x + 0.25, 1.58, -3.62), cutAt.clone().add(V3(0, -0.12, 0)), 56, 0.5); await wait(0.55);
   Sound.clip("cut0", cutAt, 1.1, 0, 0.15); S.swing = 0.001; await wait(0.11);
   cutRopeAt(cutAt); await wait(0.25);
@@ -532,7 +532,7 @@ function shotHits(E, part, at, rd) {
 function siegeBodies() { // the fallen (and the man cut down) don't sink into one another
   const L = SIEGE.enemies.filter(E => !E.alive && E.a.hang).map(E => E.a.hang); if (MAN.hang && MAN.hang.free && MAN.root.visible) L.push(MAN.hang);
   for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const A = L[i], B = L[j];
-    if (Math.hypot(A.x[0] - B.x[0], A.x[1] - B.x[1], A.x[2] - B.x[2]) < 2.2) ragTouch(A, B); }
+    if (hyp3(A.x[0] - B.x[0], A.x[1] - B.x[1], A.x[2] - B.x[2]) < 2.2) ragTouch(A, B); }
 }
 function dropGun(E, dt) { const g = E.gun; if (!E.gunV) return; const floor = surfaceAt(g.position.x, g.position.z, g.position.y) + 0.03;
   E.gunV.y -= 9.81 * dt; g.position.addScaledVector(E.gunV, dt); g.rotation.x += E.gunW.x * dt; g.rotation.y += E.gunW.y * dt; g.rotation.z += E.gunW.z * dt;
@@ -626,7 +626,7 @@ function updateBlood(dt) {
       let vx = D.v[k], vy = D.v[k + 1] - 9.81 * dt, vz = D.v[k + 2]; const drag = 1 - 0.35 * dt; vx *= drag; vz *= drag;
       const x = a[k] + vx * dt, y = a[k + 1] + vy * dt, z = a[k + 2] + vz * dt, fy = goreFloor(x, z, a[k + 1]);
       if (y <= fy + 0.004) { // it lands: a splat where it hits, drawn out the way it was going
-        if (Math.random() < (D.k === 2 ? 0.95 : 0.45)) { const sp = Math.hypot(vx, vz); addSplat(_b1.set(x, fy + 0.003, z), (D.k === 2 ? rnd(0.1, 0.24) : rnd(0.04, 0.1)) * (0.85 + 0.12 * Math.min(4, -vy)), 1 + Math.min(2.4, sp * 0.5), Math.atan2(-vz, vx)); }
+        if (Math.random() < (D.k === 2 ? 0.95 : 0.45)) { const sp = hyp2(vx, vz); addSplat(_b1.set(x, fy + 0.003, z), (D.k === 2 ? rnd(0.1, 0.24) : rnd(0.04, 0.1)) * (0.85 + 0.12 * Math.min(4, -vy)), 1 + Math.min(2.4, sp * 0.5), Math.atan2(-vz, vx)); }
         D.life[j] = 0; a[k + 1] = -50; continue; }
       a[k] = x; a[k + 1] = y; a[k + 2] = z; D.v[k] = vx; D.v[k + 1] = vy; D.v[k + 2] = vz; if (D.life[j] <= 0) a[k + 1] = -50; }
     if (any) pos.needsUpdate = true; }
@@ -686,7 +686,7 @@ function aimMove(e) { const S = SIEGE; if (ARMED.on && e.pointerId === S.aimId) 
   if (e.pointerId !== S.aimId || (S.phase !== "fight" && S.phase !== "doomed" && S.phase !== "cleared")) return;
   siegeTurn(e.clientX - S.aimX, e.clientY - S.aimY); S.aimX = e.clientX; S.aimY = e.clientY; e.preventDefault(); }
 // a drag turns the view: slow drags finely, a quick flick a long way (v37: all the way round, so a thumb on the pad can turn you to face behind)
-function siegeTurn(dx, dy) { const S = SIEGE, k = SIEGE_CFG.sens * (CAM.fov / 52) * (1 + Math.min(2.5, Math.hypot(dx, dy) / 14));
+function siegeTurn(dx, dy) { const S = SIEGE, k = SIEGE_CFG.sens * (CAM.fov / 52) * (1 + Math.min(2.5, hyp2(dx, dy) / 14));
   S.yaw -= dx * k; S.pitch = clamp(S.pitch - dy * k, SIEGE_CFG.pitchLo, SIEGE_CFG.pitchHi); }
 function aimUp(e) { if (e.pointerId === SIEGE.aimId) { SIEGE.aimId = null; peek(false); $("padAim").classList.remove("on"); } }
 function updatePlayer(rdt, dt) {

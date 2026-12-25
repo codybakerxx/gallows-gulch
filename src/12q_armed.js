@@ -24,7 +24,7 @@ function armedStart() {
   A.sign = !$("sign").hidden; A.hint = !$("hintBox").hidden; $("sign").hidden = true; $("skip").hidden = true; showHintBox(false); STATE.locked = true; // (no guessing with a gun in your hand)
   R.camera.updateMatrixWorld(); const f = _ar1.set(0, 0, -1).applyQuaternion(R.camera.quaternion);
   A.from = { pos: CAM.pos.clone(), tgt: CAM.tgt.clone(), fov: CAM.fov, name: CAM.name, follow: CAM.follow, cpos: R.camera.position.clone(), yaw: Math.atan2(f.x, f.z), pitch: Math.asin(clamp(f.y, -1, 1)) };
-  armedEye(A.eye); const to = _ar2.copy(SIEGE_FOCUS).sub(A.eye); A.yaw = Math.atan2(to.x, to.z); A.pitch = Math.atan2(to.y, Math.hypot(to.x, to.z)) * 0.5;
+  armedEye(A.eye); const to = _ar2.copy(SIEGE_FOCUS).sub(A.eye); A.yaw = Math.atan2(to.x, to.z); A.pitch = Math.atan2(to.y, hyp2(to.x, to.z)) * 0.5;
   A.lift = { t: 0, dur: 0.7, p: G.gun.getWorldPosition(V3()), q: G.gun.getWorldQuaternion(new THREE.Quaternion()) };
   G.gun.visible = false; S.vm.kick = 0; S.recoil = 0; Sound.clip("cock0", A.lift.p, 1.0, 0, 0.1); // (in your hand: the hammer back)
   S.occ = null; showArmedUI(true); armedHud();
@@ -32,7 +32,7 @@ function armedStart() {
 function armedPutBack() { // (v54: or a weapon from the gunsmith's range holstered: the view goes back the same way, the weapon dropping out of it, 12t)
   const A = ARMED; if (!A.on || A.back || A.lift || A.range) return; const F = A.from, S0 = shotSet()[F.name];
   const home = S0 && !F.follow ? { pos: V3(...S0[0]), tgt: V3(...S0[1]), fov: S0[2] } : { pos: F.pos.clone(), tgt: F.tgt.clone(), fov: F.fov }, d = _ar1.copy(home.tgt).sub(home.pos);
-  A.back = { t: 0, dur: 0.65, home, yaw: Math.atan2(d.x, d.z), pitch: Math.atan2(d.y, Math.hypot(d.x, d.z)), cpos: R.camera.position.clone(), yaw0: A.yaw, pitch0: A.pitch, fov0: CAM.fov, holster: !!ARMS.cur };
+  A.back = { t: 0, dur: 0.65, home, yaw: Math.atan2(d.x, d.z), pitch: Math.atan2(d.y, hyp2(d.x, d.z)), cpos: R.camera.position.clone(), yaw0: A.yaw, pitch0: A.pitch, fov0: CAM.fov, holster: !!ARMS.cur };
   $("pad").hidden = true; $("armBack").hidden = true; $("xhair").hidden = true; $("siegeTip").hidden = true; SIEGE.aimId = null; peek(false); ARMS.trig = false; armsScope(false); Sound.clip("cock0", null, 0.6, 0, 0.05, 0.85);
 }
 function armedDone() { // back on the barrel: the round goes on
@@ -58,7 +58,7 @@ function armedHud() { const A = ARMED; if (ARMS.cur) { armsHud(A); $("meta").tex
   $("meta").textContent = A.reloadT > 0 ? (narrowHud() ? "" : "Reloading…") : narrowHud() ? "Revolver" : "The revolver from the barrel"; }
 
 // ---- looking and shooting ----
-function armedTurn(dx, dy) { const A = ARMED; if (!A.on || A.back) return; const k = SIEGE_CFG.sens * (CAM.fov / 52) * (1 + Math.min(2.5, Math.hypot(dx, dy) / 14));
+function armedTurn(dx, dy) { const A = ARMED; if (!A.on || A.back) return; const k = SIEGE_CFG.sens * (CAM.fov / 52) * (1 + Math.min(2.5, hyp2(dx, dy) / 14));
   A.yaw -= dx * k; A.pitch = clamp(A.pitch - dy * k, -1.35, 1.35); }
 const armedFemale = a => { const i = LIFE.crowd.indexOf(a), c = CROWD_SPECS[i]; return !!(c && c.spec.body && c.spec.body.skirt); };
 function armedFire() {

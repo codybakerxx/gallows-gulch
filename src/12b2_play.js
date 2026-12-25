@@ -12,11 +12,11 @@ function playPick(sx, sy) {
   const H = MAN.hang; if (!H) return null; const pts = [], taken = i => H.grabs.some(g => g.i === i);
   for (let i = 0; i < H.n; i++) pts.push(playPx(i, [0, 0, 0]));
   const scale = playPxPerM(H.P("hips", _pu)); let best = -1, bd = 1e9;
-  for (let i = 0; i < H.n; i++) { if (pts[i][2] > 1 || taken(i)) continue; const d = Math.hypot(pts[i][0] - sx, pts[i][1] - sy); if (d < bd) { bd = d; best = i; } }
+  for (let i = 0; i < H.n; i++) { if (pts[i][2] > 1 || taken(i)) continue; const d = hyp2(pts[i][0] - sx, pts[i][1] - sy); if (d < bd) { bd = d; best = i; } }
   if (best >= 0 && bd <= Math.max(36, 0.2 * scale)) return best;
   let sd = 1e9, si = -1;
   for (const [a, b] of PLAY_SEGS) { const ia = H.I[a], ib = H.I[b], A = pts[ia], B = pts[ib], dx = B[0] - A[0], dy = B[1] - A[1], L2 = dx * dx + dy * dy || 1;
-    const t = clamp(((sx - A[0]) * dx + (sy - A[1]) * dy) / L2, 0, 1), d = Math.hypot(A[0] + dx * t - sx, A[1] + dy * t - sy), i = t < 0.5 ? ia : ib;
+    const t = clamp(((sx - A[0]) * dx + (sy - A[1]) * dy) / L2, 0, 1), d = hyp2(A[0] + dx * t - sx, A[1] + dy * t - sy), i = t < 0.5 ? ia : ib;
     if (d < sd && !taken(i)) { sd = d; si = i; } }
   return si >= 0 && sd <= Math.max(28, 0.12 * scale) ? si : null;
 }
@@ -24,7 +24,7 @@ function playRay(sx, sy, plane, out) { PLAY.ndc.set(sx / R.w * 2 - 1, -(sy / R.h
 // where a held point may be taken: up through the trap (not through the deck), not far out from under it, not into the ground
 function playClamp(t) {
   const T = LAY.trap, H = LAY.plat.h; t.y = clamp(t.y, 0.15, H + 0.45); // lifted, he comes up through the trap far enough to drop hard, never out onto the deck
-  const dx = t.x - T.x, dz = t.z - T.z, d = Math.hypot(dx, dz), m = 1.15; if (d > m) { t.x = T.x + dx / d * m; t.z = T.z + dz / d * m; }
+  const dx = t.x - T.x, dz = t.z - T.z, d = hyp2(dx, dz), m = 1.15; if (d > m) { t.x = T.x + dx / d * m; t.z = T.z + dz / d * m; }
   if (t.y > H - 0.4) { t.x = clamp(t.x, T.x - T.w / 2 + 0.14, T.x + T.w / 2 - 0.14); t.z = clamp(t.z, T.z - T.d / 2 + 0.14, T.z + T.d / 2 - 0.14); }
   return t;
 }
@@ -51,18 +51,18 @@ function playMove(e) {
 }
 function playUp(e) {
   const P = PLAY.ptrs.get(e.pointerId); if (!P) return; PLAY.ptrs.delete(e.pointerId); const H = MAN.hang; if (!H) return;
-  if (P.g) { const quick = performance.now() - P.t0 < 230 && Math.hypot(P.sx - P.x0, P.sy - P.y0) < 9, i = P.g.i; H.release(P.g);
+  if (P.g) { const quick = performance.now() - P.t0 < 230 && hyp2(P.sx - P.x0, P.sy - P.y0) < 9, i = P.g.i; H.release(P.g);
     if (quick) { // a tap: a poke that pushes him away from you
       const fw = R.camera.getWorldDirection(_pr); H.push(i, _pu.copy(fw).multiplyScalar(0.7).add(_pw.set(0, 0.1, 0)), 0.4); Sound.thud(H.P(RAG_P[i][0], _pv), 0.35); } }
 }
 // a swipe across him shoves whatever it passes over, in the direction and at roughly the speed of the finger
 function playSwipe(P, ax, ay, bx, by, now) {
-  const H = MAN.hang, sp = Math.hypot(P.vx, P.vy); if (sp < 140) return;
+  const H = MAN.hang, sp = hyp2(P.vx, P.vy); if (sp < 140) return;
   const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1, pt = [0, 0, 0];
   const cam = R.camera, right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), up = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1), p = new THREE.Vector3(), dv = new THREE.Vector3();
   let first = true;
   for (let i = 0; i < H.n; i++) { playPx(i, pt); if (pt[2] > 1) continue;
-    const t = clamp(((pt[0] - ax) * dx + (pt[1] - ay) * dy) / L2, 0, 1), d = Math.hypot(ax + dx * t - pt[0], ay + dy * t - pt[1]);
+    const t = clamp(((pt[0] - ax) * dx + (pt[1] - ay) * dy) / L2, 0, 1), d = hyp2(ax + dx * t - pt[0], ay + dy * t - pt[1]);
     H.P(RAG_P[i][0], p); const ppm = playPxPerM(p); if (d > Math.max(22, 0.12 * ppm) || now - (P.hits.get(i) || -1e9) < 260) continue;
     P.hits.set(i, now); const k = Math.min(1, 2 / (sp / ppm)) * 0.5; // the finger's speed in m/s at his depth, capped at 2, and he only takes half of it: he is heavy
     dv.copy(right).multiplyScalar(P.vx / ppm * k).addScaledVector(up, -P.vy / ppm * k);

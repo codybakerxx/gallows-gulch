@@ -17,7 +17,7 @@ function bodyLife(a, dt) {
   const B = a.ch.bones, L = a.life || (a.life = newLife(a)), h = Math.min(dt, 0.05); if (h <= 0) return;
   const ride = !!a.ride, still = ride ? 0 : 1 - a.walkW, k = a.steadyK ?? 1, t = (L.n += h), near = a.root.position.distanceToSquared(R.camera.position);
   // how he's really moving: speed, how fast it changes, how fast he turns
-  const jump = L.pos.distanceToSquared(a.pos) > 1; const v = jump || ride ? 0 : Math.hypot(a.pos.x - L.pos.x, a.pos.z - L.pos.z) / Math.max(dt, 1e-3), r = jump ? 0 : angDiff(a.yaw, L.yaw) / Math.max(dt, 1e-3); L.pos.copy(a.pos); L.yaw = a.yaw;
+  const jump = L.pos.distanceToSquared(a.pos) > 1; const v = jump || ride ? 0 : hyp2(a.pos.x - L.pos.x, a.pos.z - L.pos.z) / Math.max(dt, 1e-3), r = jump ? 0 : angDiff(a.yaw, L.yaw) / Math.max(dt, 1e-3); L.pos.copy(a.pos); L.yaw = a.yaw;
   const v0 = L.v; L.v += (v - L.v) * Math.min(1, h * 9); L.r += (r - L.r) * Math.min(1, h * 9); const acc = (L.v - v0) / h;
   if (jump) { L.L.on = L.R.on = false; L.L.step = L.R.step = -1; L.L.off.set(0, 0, 0); L.R.off.set(0, 0, 0); }
   // breath
@@ -47,9 +47,9 @@ function bodyLife(a, dt) {
   if (!feet) { L.L.on = L.R.on = false; L.drop *= 1 - Math.min(1, h * 6); return; }
   // the feet
   const fl = a.pos.y, H0 = L.h0 || (L.h0 = CHAR.bind.LeftFoot.y), walking = a.walkW > 0.15; let need = 0;
-  for (let i = 0; i < 2; i++) { const f = F[i], o = F[1 - i], P = A[i], hgt = P.y - fl, stretch = Math.hypot(P.x - f.p.x, P.z - f.p.z);
+  for (let i = 0; i < 2; i++) { const f = F[i], o = F[1 - i], P = A[i], hgt = P.y - fl, stretch = hyp2(P.x - f.p.x, P.z - f.p.z);
     let g = floorAt(P.x, P.z) - fl; if (Math.abs(g) > 0.13) g = 0; f.g += (g - f.g) * Math.min(1, h * 16);
-    f.cv = Math.hypot(P.x - f.c.x, P.z - f.c.z) / h; f.c.copy(P); // (how fast the clip carries this foot over the ground: a foot passing low in its swing isn't planted)
+    f.cv = hyp2(P.x - f.c.x, P.z - f.c.z) / h; f.c.copy(P); // (how fast the clip carries this foot over the ground: a foot passing low in its swing isn't planted)
     const down = walking ? hgt < H0 + 0.03 + 0.03 * (a.runK || 0) && f.cv < (f.on ? 1.1 : 0.6) : true; let x = P.x, z = P.z, lift = 0;
     if (f.step >= 0) { f.step += h / 0.34; const e = Ease.inOut(Math.min(1, f.step)); x = lerp(f.from.x, P.x, e); z = lerp(f.from.z, P.z, e); lift = 0.05 * Math.sin(Math.PI * Math.min(1, f.step)); f.dy = f.fy * (1 - e); if (f.step >= 1 || walking) { f.step = -1; f.on = !walking; f.p.set(x, 0, z); f.yaw = a.yaw + f.dy; f.off.set(x - P.x, 0, z - P.z); } }
     else if (f.on) { f.dy = angDiff(f.yaw, a.yaw); const far = stretch > (walking ? 0.13 : 0.085) || Math.abs(f.dy) > 0.42;

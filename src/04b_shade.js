@@ -39,8 +39,8 @@ function markStill(root, skip) { root.traverse(o => { if (!o.isMesh && !o.isLine
 // each frame, before the scene's drawn: the near shadows stay on the gallows while you're about it, and go where you look once you're off;
 // moved only by whole dots of the map, so that no edge crawls
 function aimSun(t) {
-  const S = SKY.sun; if (!S || CHASE.on) return; const cam = R.camera, d = SKY.sunDir, l = Math.hypot(d.x, d.z) || 1, hx = d.x / l, hz = d.z / l, sinE = Math.max(0.02, d.y);
-  cam.getWorldDirection(_shq); _shp.copy(cam.position).addScaledVector(_shq, 9 * Math.hypot(_shq.x, _shq.z)); const dx = _shp.x + 1.2, dz = _shp.z + 3.2;
+  const S = SKY.sun; if (!S || CHASE.on) return; const cam = R.camera, d = SKY.sunDir, l = hyp2(d.x, d.z) || 1, hx = d.x / l, hz = d.z / l, sinE = Math.max(0.02, d.y);
+  cam.getWorldDirection(_shq); _shp.copy(cam.position).addScaledVector(_shq, 9 * hyp2(_shq.x, _shq.z)); const dx = _shp.x + 1.2, dz = _shp.z + 3.2;
   const tx = 30 / S.shadow.mapSize.x, ease = (v, r) => Math.sign(v) * Math.max(0, Math.abs(v) - r), a = Math.round(ease(dx * hz - dz * hx, 7) / tx) * tx, b = Math.round(ease(dx * hx + dz * hz, 45) * sinE / tx) * tx / sinE;
   const px = -1.2 + hz * a + hx * b, pz = -3.2 - hx * a + hz * b; S.target.position.set(px, 0, pz); S.position.copy(S.target.position).addScaledVector(d, SUN_AT); S.target.updateMatrixWorld();
   // the wide one

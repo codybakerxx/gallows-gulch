@@ -67,7 +67,7 @@ function crowPeople() { const L = CROWS.people; L.length = 0;
   for (const a of [HOST, MAN, EXEC, ...LIFE.crowd, ...(SIEGE.roofActors || [])]) if (a && a.root.visible) L.push(a.hang && a.hang.P ? a.hang.P("hips", V3()) : a.pos);
   const H = LIFE.horse; if (H && H.run && H.grp.visible) L.push(H.grp.position, H.grp.position.clone().add(V3(Math.sin(H.yaw || 0) * 2, 0, Math.cos(H.yaw || 0) * 2)));
   if (typeof CHASE !== "undefined" && CHASE.on) for (const q of CHASE.riders || []) if (q && q.H && q.H.grp) L.push(q.H.grp.position); } // (and the loose horse and where it's headed, and the posse riding in)
-function crowPeopleNear(p, r) { for (const q of CROWS.people) { const dy = p.y - q.y; if (dy > -0.5 && dy < 2.2 && Math.hypot(p.x - q.x, p.z - q.z) < r) return true; } return false; }
+function crowPeopleNear(p, r) { for (const q of CROWS.people) { const dy = p.y - q.y; if (dy > -0.5 && dy < 2.2 && hyp2(p.x - q.x, p.z - q.z) < r) return true; } return false; }
 
 function buildCrows() {
   const k = TIERS[R.tier].clutter, n = k >= 1.4 ? 7 : k >= 1.1 ? 6 : k >= 0.7 ? 5 : 3, G = crowGeos(), M = crowMats();
@@ -108,7 +108,7 @@ function crowFly(c, dt) {
   const F = c.fl; F.t += dt; const s = Math.min(1, F.t / F.dur), e = s * s * (3 - 2 * s), m = 1 - e;
   F.prev.copy(c.pos);
   c.pos.set(0, 0, 0).addScaledVector(F.p0, m * m * m).addScaledVector(F.c1, 3 * m * m * e).addScaledVector(F.c2, 3 * m * e * e).addScaledVector(F.p1, e * e * e);
-  const v = _cw1.subVectors(c.pos, F.prev).divideScalar(Math.max(dt, 1e-4)), hs = Math.hypot(v.x, v.z);
+  const v = _cw1.subVectors(c.pos, F.prev).divideScalar(Math.max(dt, 1e-4)), hs = hyp2(v.x, v.z);
   if (hs > 0.3) { const yaw = Math.atan2(v.x, v.z); let dy = ((yaw - c.yaw + Math.PI) % TAU + TAU) % TAU - Math.PI; c.bank = clamp(-dy * 6, -0.7, 0.7); c.yaw += dy * Math.min(1, dt * 9); }
   const landing = !F.away && F.dur - F.t < 0.45;
   c.fpitch = landing ? -0.75 : clamp(-Math.atan2(v.y, Math.max(hs, 0.5)) * 0.8, -0.6, 0.6); // (nose up into the flare; down a little in a dive)

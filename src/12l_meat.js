@@ -184,7 +184,7 @@ function steakNrmTex(src) {
   for (let i = 0; i < n * n; i++) h0[i] = d[i * 4] / 255; // (dark is low: the grill bars)
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let a = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) a += h0[((y + j + n) % n) * n + ((x + i + n) % n)]; h[y * n + x] = a / 9; } // (softened: the crust's lumps, not every grain of pepper)
   const c = document.createElement("canvas"); c.width = c.height = n; const o = c.getContext("2d"), im = o.createImageData(n, n), q = im.data, s = 4 * n / 512, H = (x, y) => h[((y + n) % n) * n + ((x + n) % n)];
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const nx = -(H(x + 1, y) - H(x - 1, y)) * s, ny = (H(x, y + 1) - H(x, y - 1)) * s, l = Math.hypot(nx, ny, 1), j = (y * n + x) * 4;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const nx = -(H(x + 1, y) - H(x - 1, y)) * s, ny = (H(x, y + 1) - H(x, y - 1)) * s, l = hyp3(nx, ny, 1), j = (y * n + x) * 4;
     q[j] = (nx / l * 0.5 + 0.5) * 255; q[j + 1] = (ny / l * 0.5 + 0.5) * 255; q[j + 2] = (1 / l * 0.5 + 0.5) * 255; q[j + 3] = 255; }
   o.putImageData(im, 0, 0); return canvasTex(c, false);
 }
@@ -206,11 +206,11 @@ function steakGeo() {
   for (let i = 0; i <= 3; i++) { const ph = i / 3 * Math.PI / 2; rows.push([1, T / 2 - rc + rc * Math.cos(ph), rc * Math.sin(ph), 1]); }
   rows.push([1, 0, rc + 0.003, 1]); for (let i = 0; i <= 3; i++) { const ph = i / 3 * Math.PI / 2; rows.push([1, -T / 2 + rc - rc * Math.sin(ph), rc * Math.cos(ph), 1]); }
   for (const f of [1, 0.84, 0.6, 0.3, 0]) rows.push([f, -T / 2 - 0.002 * (1 - f * f), 0, 2]);
-  const wallV = []; { let acc = 0; for (let i = 8; i <= 16; i++) { if (i > 8) acc += Math.hypot(rows[i][1] - rows[i - 1][1], rows[i][2] - rows[i - 1][2]); wallV.push(acc); } } const wallL = wallV[wallV.length - 1];
+  const wallV = []; { let acc = 0; for (let i = 8; i <= 16; i++) { if (i > 8) acc += hyp2(rows[i][1] - rows[i - 1][1], rows[i][2] - rows[i - 1][2]); wallV.push(acc); } } const wallL = wallV[wallV.length - 1];
   // each part has its own vertices, so the wall's band and the top's picture each fit their own part
   const part = (r0, r1, kind) => { const base = pos.length / 3, start = idx.length;
     for (let ri = r0; ri <= r1; ri++) { const [f, y, out] = rows[ri];
-      for (let j = 0; j <= N; j++) { const a = j / N * TAU, k = steakK(a), rx = Math.cos(a) * STEAK.a * k, rz = Math.sin(a) * STEAK.b * k, rr = Math.hypot(rx, rz), sh = Math.max(0, rr - rc) / rr;
+      for (let j = 0; j <= N; j++) { const a = j / N * TAU, k = steakK(a), rx = Math.cos(a) * STEAK.a * k, rz = Math.sin(a) * STEAK.b * k, rr = hyp2(rx, rz), sh = Math.max(0, rr - rc) / rr;
         const x = rx * sh * f + rx / rr * out, z = rz * sh * f + rz / rr * out, wob = kind === 1 ? 0.002 * Math.sin(a * 13 + y * 90) : 0, yy = y + (kind !== 1 ? bump(x, z) * f * f * (1 - f ** 4) * (kind === 2 ? 0.5 : 1) : 0); // (lumps out toward the edge only: the normal map has the rest)
         pos.push(x + Math.cos(a) * wob, yy, z + Math.sin(a) * wob);
         if (kind === 1) uv.push(j / N, 1 - wallV[ri - 8] / wallL); else uv.push(x / U + 0.5, z / V + 0.5); } }
@@ -250,7 +250,7 @@ function spawnMeat(kind, at, v, s, floor) { // (floor: the ground under it, wher
 // how far below its middle the lowest point of it is, turned as it is (so a big steak tumbling down lands on its edge, not through it)
 function meatLow(M) { const q = M.m.quaternion, k = M.m.scale.x;
   if (M.steak) { const ex = _mt1.set(1, 0, 0).applyQuaternion(q).y, ey = _mt2.set(0, 1, 0).applyQuaternion(q).y, ez = _mt3.set(0, 0, 1).applyQuaternion(q).y;
-    return k * (Math.hypot(ex * STEAK.a * 1.12, ez * STEAK.b * 1.12) + Math.abs(ey) * STEAK.T / 2); }
+    return k * (hyp2(ex * STEAK.a * 1.12, ez * STEAK.b * 1.12) + Math.abs(ey) * STEAK.T / 2); }
   return k * (Math.abs(_mt1.set(0, 1, 0).applyQuaternion(q).y) * 0.11 + 0.058); }
 function meatFloor(M) { const p = M.m.position; return M.floor ? M.floor(p.x, p.z) : typeof goreFloor === "function" ? goreFloor(p.x, p.z, p.y + 0.1) : surfaceAt(p.x, p.z, p.y + 0.1); }
 function updateMeat(dt) {

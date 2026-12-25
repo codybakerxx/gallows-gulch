@@ -39,6 +39,6 @@ function solidHit(x, z, r = 0, y) {
 const _spn = new THREE.Vector3();
 function solidPush(p, r = 0) { let n = null; for (let k = 0; k < 3; k++) { const h = solidHit(p.x, p.z, r, p.y); if (!h) break; p.x += h.nx * (h.d + 1e-3); p.z += h.nz * (h.d + 1e-3); n = _spn.set(h.nx, 0, h.nz); } return n; }
 // is the straight way from a to b clear for something of radius r (sampled every 25 cm)?
-function solidClear(ax, az, bx, bz, r = 0) { const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / 0.25)); for (let i = 0; i <= n; i++) { const t = i / n; if (solidHit(ax + (bx - ax) * t, az + (bz - az) * t, r)) return false; } return true; }
+function solidClear(ax, az, bx, bz, r = 0) { const L = hyp2(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / 0.25)); for (let i = 0; i <= n; i++) { const t = i / n; if (solidHit(ax + (bx - ax) * t, az + (bz - az) * t, r)) return false; } return true; }
 // the boxes near p (for a body falling there)
-function solidBoxesNear(p, rad = 9) { return SOLID.boxes.filter(b => Math.hypot(b.c.x - p.x, b.c.z - p.z) < rad + Math.max(b.h[0], b.h[2]) * 1.5); }
+function solidBoxesNear(p, rad = 9) { return SOLID.boxes.filter(b => hyp2(b.c.x - p.x, b.c.z - p.z) < rad + Math.max(b.h[0], b.h[2]) * 1.5); }

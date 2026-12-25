@@ -26,12 +26,12 @@ function lookHome() { if (LOOK.yaw || LOOK.pitch) { LOOK.ease = true; LOOK.yaw =
 function lookDown(e, mode) { LOOK.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, moved: false, mode }; }
 function lookMove(e) {
   const D = LOOK.drag; if (!D || e.pointerId !== D.id) return false;
-  if (!D.moved && Math.hypot(e.clientX - D.x0, e.clientY - D.y0) < 9) return true; D.moved = true;
+  if (!D.moved && hyp2(e.clientX - D.x0, e.clientY - D.y0) < 9) return true; D.moved = true;
   const dx = e.clientX - D.x, dy = e.clientY - D.y; D.x = e.clientX; D.y = e.clientY;
   if (D.mode === "siege") { if (SIEGE.on && !SIEGE.run && (SIEGE.phase === "fight" || SIEGE.phase === "doomed" || SIEGE.phase === "cleared")) siegeTurn(dx, dy); }
   else if (D.mode === "armed") armedTurn(dx, dy); // (the revolver from the barrel in your hand: 12q)
   else if (D.mode === "free") freeTurn(dx, dy); // (behind a sign put away: v40)
-  else { const k = 0.0042 * (CAM.fov / 52) * (1 + Math.min(2.5, Math.hypot(dx, dy) / 14)); LOOK.ease = false; LOOK.yaw -= dx * k; LOOK.pitch = clamp(LOOK.pitch - dy * k, -1.35, 1.35); }
+  else { const k = 0.0042 * (CAM.fov / 52) * (1 + Math.min(2.5, hyp2(dx, dy) / 14)); LOOK.ease = false; LOOK.yaw -= dx * k; LOOK.pitch = clamp(LOOK.pitch - dy * k, -1.35, 1.35); }
   if (e.cancelable) e.preventDefault(); return true;
 }
 function lookUp(e) {
@@ -77,7 +77,7 @@ function updateGunProp(rdt) {
 function revolverTap(e) {
   const G = GUNPROP; if (!gunPropLive()) return false; const c = G.gun.localToWorld(_lk1.set(0, 0.02, 0.04)), p = c.clone().project(R.camera); if (p.z > 1 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.05) return false;
   const r = $("scene").getBoundingClientRect(), sx = r.left + (p.x * 0.5 + 0.5) * r.width, sy = r.top + (-p.y * 0.5 + 0.5) * r.height, rad = Math.max(48, 0.2 / Math.max(0.3, c.distanceTo(R.camera.position)) * r.height);
-  if (Math.hypot(e.clientX - sx, e.clientY - sy) > rad) return false;
+  if (hyp2(e.clientX - sx, e.clientY - sy) > rad) return false;
   if (e.cancelable) e.preventDefault(); armedStart(); return true; // (in your hand: 12q)
 }
 
@@ -112,7 +112,7 @@ function freeReset() { FREE.on = false; FREE.which = null; FREE.yaw = FREE.pitch
 const ENDP = { on: false };
 function endPanel() { const S = SIEGE, on = !ARMED.on && (!$("sign").hidden || !$("chaseRes").hidden || FREE.on || (S.on && (S.phase === "dead" || S.phase === "won")));
   if (on !== ENDP.on) { ENDP.on = on; $("app").classList.toggle("over", on); } }
-function freeTurn(dx, dy) { const k = 0.0042 * (R.camera.fov / 52) * (1 + Math.min(2.5, Math.hypot(dx, dy) / 14)); FREE.ease = false; FREE.yaw -= dx * k; FREE.pitch = clamp(FREE.pitch - dy * k, -1.45, 1.45); }
+function freeTurn(dx, dy) { const k = 0.0042 * (R.camera.fov / 52) * (1 + Math.min(2.5, hyp2(dx, dy) / 14)); FREE.ease = false; FREE.yaw -= dx * k; FREE.pitch = clamp(FREE.pitch - dy * k, -1.45, 1.45); }
 // last, after everything that places the camera (12c tick): turn it by as far as you've dragged
 function freeApply(rdt) {
   if (FREE.hintT > 0 && (FREE.hintT -= rdt) <= 0.6) { const h = $("lookHint"); h.style.opacity = Math.max(0, FREE.hintT / 0.6).toFixed(2); if (FREE.hintT <= 0) h.hidden = true; }

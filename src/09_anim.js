@@ -114,7 +114,7 @@ class Actor {
     this.time += dt;
     if (this.ride) { this.path = null; this.yawTarget = this.yaw; } // in the saddle (the getaway, 12g): the horse carries him; whoever seats him sets pos and yaw
     if (this.path) {
-      const tg = this.path[0], dx = tg.x - this.pos.x, dz = tg.z - this.pos.z, d = Math.hypot(dx, dz);
+      const tg = this.path[0], dx = tg.x - this.pos.x, dz = tg.z - this.pos.z, d = hyp2(dx, dz);
       if (d < 0.04) { this.path.shift(); if (!this.path.length) { this.path = null; const r = this.arrive; this.arrive = null; if (r) r(); } }
       else { this.yawTarget = Math.atan2(dx, dz); const mv = Math.min(d, this.speed * Math.max(this.walkW, 0.2) * dt); this.pos.x += dx / d * mv; this.pos.z += dz / d * mv; }
     }
@@ -148,7 +148,7 @@ class Actor {
     const lw = this.lookPt ? 1 : 0; this.lookW += (lw - this.lookW) * Math.min(1, dt * 4);
     { let ty = 0, tp = 0; const yl = this.lookYaw ?? 1.15, lo = this.lookDown ?? -0.6, hi = this.lookUp ?? 0.5; // (lookDown, lookYaw: v53, the noose on his neck holds his chin up)
       const pt = this.glance && this.glance.t > 0 ? this.glance.p : this.lookPt;
-      if (this.lookW > 0.02 && pt) { B.Head.getWorldPosition(A5); const d = A4.copy(pt).sub(A5).applyQuaternion(Q4.copy(this.root.quaternion).invert()); ty = clamp(Math.atan2(d.x, d.z), -yl, yl) * this.lookW; tp = clamp(Math.atan2(d.y, Math.hypot(d.x, d.z)), lo, hi) * this.lookW; }
+      if (this.lookW > 0.02 && pt) { B.Head.getWorldPosition(A5); const d = A4.copy(pt).sub(A5).applyQuaternion(Q4.copy(this.root.quaternion).invert()); ty = clamp(Math.atan2(d.x, d.z), -yl, yl) * this.lookW; tp = clamp(Math.atan2(d.y, hyp2(d.x, d.z)), lo, hi) * this.lookW; }
       const L = headTurn(this, ty, tp, dt), yaw = clamp(L.hy, -yl, yl), pitch = clamp(L.hp, Math.min(0, lo), hi), nk = this.lookNeck ?? 0.4; // (v58: a spring, not a slide)
       if (Math.abs(yaw) + Math.abs(pitch) > 0.002) { turnBone(B.Neck, this, yaw * nk, -pitch * nk, 0); turnBone(B.Head, this, yaw * (1 - nk), -pitch * (1 - nk), -yaw * 0.06); } }
     if (this.talkAmt > 0.01) { const k = this.talkAmt, t = this.time; // speech: small emphasis nods riding the syllables
@@ -188,7 +188,7 @@ class Actor {
       const gust = 1.1 + 0.7 * Math.sin(t * 4.3 + k * 1.7) + 0.4 * Math.sin(t * 9.1 + k);
       v.x += ((an.x - p.x) * 24 - v.x * 2.6 + WIND.v.x * gust * 0.9) * h; v.y += ((an.y - p.y) * 24 - v.y * 2.6) * h; v.z += ((an.z - p.z) * 24 - v.z * 2.6 + WIND.v.z * gust * 0.9) * h;
       p.addScaledVector(v, h);
-      const d = A2.subVectors(p, an); const hl = Math.hypot(d.x, d.z); if (hl > 0.22) { d.x *= 0.22 / hl; d.z *= 0.22 / hl; p.x = an.x + d.x; p.z = an.z + d.z; }
+      const d = A2.subVectors(p, an); const hl = hyp2(d.x, d.z); if (hl > 0.22) { d.x *= 0.22 / hl; d.z *= 0.22 / hl; p.x = an.x + d.x; p.z = an.z + d.z; }
       d.y = Math.min(0.05, Math.max(-0.03, d.y)) + (d.x * d.x + d.z * d.z) * 0.9; // a swinging tail rises
       this.ch.coatU[k].copy(d).applyMatrix3(C.mi);
     }

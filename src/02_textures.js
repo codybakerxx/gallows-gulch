@@ -11,7 +11,7 @@ function normalMap(H, w, h, strength) {
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const xl = (x - 1 + w) % w, xr = (x + 1) % w, yu = (y - 1 + h) % h, yd = (y + 1) % h;
     const dx = (H[y * w + xr] - H[y * w + xl]) * strength, dy = (H[yd * w + x] - H[yu * w + x]) * strength;
-    const l = Math.hypot(dx, dy, 1), i = (y * w + x) * 4;
+    const l = hyp3(dx, dy, 1), i = (y * w + x) * 4;
     out[i] = (-dx / l * 0.5 + 0.5) * 255; out[i + 1] = (dy / l * 0.5 + 0.5) * 255; out[i + 2] = (1 / l * 0.5 + 0.5) * 255; out[i + 3] = 255;
   }
   return dataTex(w, h, out, false);

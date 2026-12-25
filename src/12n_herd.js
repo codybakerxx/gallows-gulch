@@ -36,7 +36,7 @@ function updateHerd(dt) {
     // grazing, or looking about; the tied one stands easy with its head low
     H.mood -= dt; if (H.mood <= 0) { const up = H.neckT > 0.6; H.neckT = H.kind === "tied" ? (Math.random() < 0.5 ? 0.12 : 0.35) : up ? rnd(-0.05, 0.25) : rnd(1.26, 1.34); H.mood = up ? rnd(2, 4.5) : rnd(6, 14); H.look = H.neckT > 0.6 ? rnd(-0.25, 0.25) : rnd(-0.75, 0.75); if (Math.random() < 0.4) H.rest = !H.rest; /* (looks round; shifts its weight off one hind foot or back onto it) */
       if (H.path && H.neckT < 0.6 && !H.walk && Math.random() < 0.6) { H.pi = (H.pi + 1) % H.path.length; H.walk = { to: H.path[H.pi] }; H.neckT = 0.42; } }
-    if (H.walk) { const to = H.walk.to, dx = to.x - H.x, dz = to.z - H.z, d = Math.hypot(dx, dz), want = Math.atan2(dx, dz), dy = ((want - H.yaw + Math.PI) % TAU + TAU) % TAU - Math.PI;
+    if (H.walk) { const to = H.walk.to, dx = to.x - H.x, dz = to.z - H.z, d = hyp2(dx, dz), want = Math.atan2(dx, dz), dy = ((want - H.yaw + Math.PI) % TAU + TAU) % TAU - Math.PI;
       H.yaw += clamp(dy, -dt * 0.9, dt * 0.9); const v = Math.abs(dy) > 0.6 ? 0.35 : 1.25; H.x += Math.sin(H.yaw) * v * dt; H.z += Math.cos(H.yaw) * v * dt;
       H.v = v; H.look = clamp(dy, -0.5, 0.5);
       H.stepT -= dt; if (H.stepT <= 0) { H.stepT = 0.4; if (!Sound.hushed && H.grp.position.distanceTo(R.camera.position) < 30) Sound.hoof(H.grp.position); } // (quiet over the drop and the snap, as the crows are)

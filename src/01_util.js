@@ -15,6 +15,8 @@ function rng(seed) {
   return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
     t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 }
+// (v59: Math.hypot makes rubbish for the collector on every call, and the rope and the flag call it a hundred thousand times a second)
+const hyp2 = (x, y) => Math.sqrt(x * x + y * y), hyp3 = (x, y, z) => Math.sqrt(x * x + y * y + z * z);
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3();
 const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion();
@@ -44,7 +46,7 @@ function worley(x, y, px, py, s) {
   const ix = Math.floor(x), iy = Math.floor(y); let f1 = 9, f2 = 9, id = 0, bx = 0, by = 0;
   for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
     const cx = ix + i, cy = iy + j, wx = ((cx % px) + px) % px, wy = ((cy % py) + py) % py, h = ihash(wx, wy, s);
-    const fx = cx + (h & 1023) / 1023, fy = cy + ((h >>> 10) & 1023) / 1023, d = Math.hypot(fx - x, fy - y);
+    const fx = cx + (h & 1023) / 1023, fy = cy + ((h >>> 10) & 1023) / 1023, d = hyp2(fx - x, fy - y);
     if (d < f1) { f2 = f1; f1 = d; id = h; bx = fx; by = fy; } else if (d < f2) f2 = d;
   }
   _wor.f1 = f1; _wor.f2 = f2; _wor.id = id; _wor.cx = bx; _wor.cy = by; return _wor;

@@ -121,7 +121,7 @@ function trailTex() {
   for (let k = 0; k < 72; k++) { const cx = clamp(0.5 + gauss() * 0.3, 0.22, 0.78) * W, cy = r() * Hh, a = (r() - 0.5) * 0.7, sz = 0.85 + r() * 0.32, dep = 0.22 + 0.78 * Math.pow(r(), 1.8), slide = r() < 0.2 ? 1.3 + r() * 0.5 : 1; // (most of them old and trodden soft; now and then one skidded)
     const A = 0.058 * sz / px, B = 0.066 * sz * slide / px, R = Math.ceil(B * 1.7), ca = Math.cos(a), sa = Math.sin(a), sharp = 0.05 + 0.2 * (1 - dep);
     for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const x = Math.round(cx + dx); if (x < 0 || x >= W) continue; const y = ((Math.round(cy + dy) % Hh) + Hh) % Hh, i = y * W + x;
-      const lx = dx * ca - dy * sa, ly = dx * sa + dy * ca, d = Math.hypot(lx / A, ly / B), toe = smoothstep(-0.6, -0.15, ly / B); // (ly: along the trail, the toe ahead)
+      const lx = dx * ca - dy * sa, ly = dx * sa + dy * ca, d = hyp2(lx / A, ly / B), toe = smoothstep(-0.6, -0.15, ly / B); // (ly: along the trail, the toe ahead)
       const dish = smoothstep(1.0, 0.82 - sharp, d) * 0.55, rim = smoothstep(0.13 + sharp, 0.0, Math.abs(d - 0.83)) * toe * 0.55;
       const kick = smoothstep(0.98, 1.1, d) * smoothstep(1.7, 1.15, d) * smoothstep(0.1, -0.7, ly / B); // (thrown back, behind the print)
       dent[i] = Math.max(dent[i], (dish + rim) * dep); lip[i] = Math.max(lip[i], kick * dep * 0.8); } }

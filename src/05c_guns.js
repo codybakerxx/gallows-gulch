@@ -74,7 +74,7 @@ function loft(secs, { n = 20, sub = 1, crease = 45, caps = true, x = 0 } = {}) {
     for (let i = 0; i < S.length - 1; i++) { const A = S[Math.max(0, i - 1)], B = S[i], C = S[i + 1], D = S[Math.min(S.length - 1, i + 2)]; for (let k = 0; k < sub; k++) { const q = { c: B.c }; for (const f of ["x", "y", "z", "a", "w", "h", "p"]) q[f] = cr(A[f], B[f], C[f], D[f], k / sub); q.w = Math.max(q.w, 1e-4); q.h = Math.max(q.h, 1e-4); o.push(q); } }
     o.push(S[S.length - 1]); S = o; }
   if (S[0].c) n = S[0].c.length; const pos = [], uv = [], ix = [], sg = (c, e) => Math.sign(c) * Math.pow(Math.abs(c), e); let len = 0;
-  S.forEach((s, i) => { if (i) len += Math.hypot(s.y - S[i - 1].y, s.z - S[i - 1].z); const ca = Math.cos(s.a), sa = Math.sin(s.a);
+  S.forEach((s, i) => { if (i) len += hyp2(s.y - S[i - 1].y, s.z - S[i - 1].z); const ca = Math.cos(s.a), sa = Math.sin(s.a);
     for (let j = 0; j <= n; j++) { const t = (j % n) / n * TAU, q = s.c ? s.c[j % n] : [sg(Math.cos(t), 2 / s.p), sg(Math.sin(t), 2 / s.p)], v = q[1] * s.h / 2; pos.push(x + s.x + q[0] * s.w / 2, s.y + v * ca, s.z + v * sa); uv.push(j / n * (s.w + s.h) * 1.6, len); } });
   let T = 0; for (let i = 0; i < S.length - 1 && !T; i++) T = -(S[i + 1].y - S[i].y) * Math.sin(S[i].a) + (S[i + 1].z - S[i].z) * Math.cos(S[i].a); const f = T < 0, tri = (a, b, c) => f ? ix.push(a, c, b) : ix.push(a, b, c), w = n + 1;
   for (let i = 0; i < S.length - 1; i++) for (let j = 0; j < n; j++) { const a = i * w + j; tri(a, a + 1, a + w); tri(a + 1, a + w + 1, a + w); }

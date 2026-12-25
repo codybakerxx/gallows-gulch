@@ -42,7 +42,7 @@ function ammoTap(e) {
   if (!ammoLive()) return false;
   const r = $("scene").getBoundingClientRect(), p = _am1.copy(AMMO.at).project(R.camera); if (p.z > 1 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.05) return false;
   const sx = r.left + (p.x * 0.5 + 0.5) * r.width, sy = r.top + (-p.y * 0.5 + 0.5) * r.height, rad = Math.max(AMMO_CFG.tapR, 0.14 / Math.max(0.3, AMMO.at.distanceTo(R.camera.position)) * r.height);
-  if (Math.hypot(e.clientX - sx, e.clientY - sy) > rad) return false;
+  if (hyp2(e.clientX - sx, e.clientY - sy) > rad) return false;
   ammoTake(); return true;
 }
 function ammoTake() {

@@ -57,7 +57,7 @@ function updateWeed(dt) {
   const sub = 3, h = Math.min(dt, 0.05) / sub;
   for (let s = 0; s < sub; s++) {
     // aerodynamic drag (it is mostly air): a = k |u| u, u = wind - velocity; plus a lift-ish flutter in gusts
-    const ux = WIND.v.x * 1.9 - W.v.x, uy = -W.v.y, uz = WIND.v.z * 1.5 - W.v.z, um = Math.hypot(ux, uy, uz), kd = 0.55; // the breeze is gustier at ground level where it catches
+    const ux = WIND.v.x * 1.9 - W.v.x, uy = -W.v.y, uz = WIND.v.z * 1.5 - W.v.z, um = hyp3(ux, uy, uz), kd = 0.55; // the breeze is gustier at ground level where it catches
     W.v.x += kd * um * ux * h; W.v.y += (kd * um * uy - 9.81) * h; W.v.z += kd * um * uz * h;
     W.v.y += (Math.random() - 0.4) * WIND.gust * 3.5 * h;
     W.p.addScaledVector(W.v, h);

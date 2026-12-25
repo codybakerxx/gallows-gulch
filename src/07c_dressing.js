@@ -27,7 +27,7 @@ function sackMesh(r) {
   for (let j = 0; j <= rows; j++) { const t = j / rows, c = cv.getPoint(t), fold = smoothstep(0.38, 0.75, t); for (let i = 0; i <= seg; i++) { const a = i / seg * TAU, cx = Math.cos(a), sz = Math.sin(a), k = 1 + 0.1 * tfbm(cx * 1.3 + ph, sz * 1.3 + c.y * 3, 3) + fold * 0.17 * Math.pow(Math.abs(Math.sin(a * 5 + ph + 1.4 * tfbm(cx + ph, sz, 2))), 0.8) - fold * 0.08 + (1 - fold) * 0.02 * Math.sin(a * 9 + c.y * 24);
     pos.push(cx * c.x * k * fat + tilt * c.y, c.y, sz * c.x * k * 0.84 + tilt * 0.6 * c.y); uv.push(i / seg * 5, c.y * 4 + 0.1); } }
   for (let j = 0; j < rows; j++) for (let i = 0; i < seg; i++) { const a = j * (seg + 1) + i, b = a + seg + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); }
-  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); { const n = g.attributes.normal; for (let j = 0; j <= rows; j++) { const a = j * (seg + 1), b = a + seg, x = n.getX(a) + n.getX(b), y = n.getY(a) + n.getY(b), z = n.getZ(a) + n.getZ(b), l = Math.hypot(x, y, z) || 1; n.setXYZ(a, x / l, y / l, z / l); n.setXYZ(b, x / l, y / l, z / l); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); { const n = g.attributes.normal; for (let j = 0; j <= rows; j++) { const a = j * (seg + 1), b = a + seg, x = n.getX(a) + n.getX(b), y = n.getY(a) + n.getY(b), z = n.getZ(a) + n.getZ(b), l = hyp3(x, y, z) || 1; n.setXYZ(a, x / l, y / l, z / l); n.setXYZ(b, x / l, y / l, z / l); } }
   const cap = new THREE.CircleGeometry(0.09, 14); cap.rotateX(-Math.PI / 2); cap.translate(tilt * 0.53, 0.522, tilt * 0.32); const m = shadowed(new THREE.Mesh(weldGeos([g, cap]), MAT.burlap)), tw = []; for (const y of [0.452, 0.464]) { const t = new THREE.TorusGeometry(0.05, 0.007, 5, 16); t.rotateX(Math.PI / 2 + 0.1); t.translate(tilt * y, y, tilt * 0.6 * y); tw.push(t); }
   const grp = new THREE.Group(); grp.add(m, shadowed(new THREE.Mesh(weldGeos(tw), MAT.rope))); return grp;
 }
@@ -151,7 +151,7 @@ function tumbleSpawn(w, anywhere) { const r = w.r, al = lerp(16, 62, r()), wd = 
   else if (solid) { let s = sd; while (s < 0 && (solidHit(x + wd.x * s, z + wd.z * s, w.rad) || !solidClear(x + wd.x * s, z + wd.z * s, x, z, w.rad))) s += 0.5; sd = Math.min(s, -1); }
   w.p = V3(x, 0, z).addScaledVector(wd, sd); w.v = 0; w.life = 0; w.hop = 0; w.vy = 0; w.y = 0; w.held = 0; w.fade = anywhere && !solid ? 1 : 0; return w; }
 function updateTumbleweeds(dt) {
-  const D = DRESS.weeds; if (!D || !D.im.visible) return; const wind = WIND.v, ws = Math.hypot(wind.x, wind.z) || 1, dir = _v1.set(wind.x / ws, 0, wind.z / ws);
+  const D = DRESS.weeds; if (!D || !D.im.visible) return; const wind = WIND.v, ws = hyp2(wind.x, wind.z) || 1, dir = _v1.set(wind.x / ws, 0, wind.z / ws);
   let tint = false, glowing = false; D.weeds.forEach((w, i) => { const gl = w.fire ? w.glow || 0 : 0; if (D.glowA.getX(i) !== gl) { D.glowA.setX(i, gl); glowing = true; }
     if (w.gone > 0) { w.gone -= dt; D.m4.makeScale(0, 0, 0); D.im.setMatrixAt(i, D.m4); if (w.gone <= 0) { w.gone = 0; tumbleSpawn(w); D.im.setColorAt(i, D.col.setRGB(1, 1, 1)); tint = true; } return; } /* (v42: burned to ash; another blows in later) */
     const target = (0.9 + 0.5 * Math.sin(w.ph + w.life * 0.7)) * Math.min(3.2, ws * 1.4) * (1 + WIND.gust * 0.8); w.v += (target - w.v) * Math.min(1, dt * 1.5); w.life += dt;
@@ -214,7 +214,7 @@ function buildWindmill() {
   for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const leg = woodBox(0.16, H + 0.4, 0.16, MAT.woodDark); leg.position.set(a * 0.95, H / 2, b * 0.95); leg.rotation.set(-b * 0.075, 0, a * 0.075); grp.add(leg); }
   for (let k = 1; k < 5; k++) { const yy = k * H / 5, half = 0.95 + (H / 2 - yy) * Math.tan(0.075); // (girts round the tower where the legs are at that height, braces across each face)
     for (const [ax, rot] of [[0, 0], [1, Math.PI / 2]]) for (const e of [-1, 1]) { const girt = woodBox(half * 2 + 0.1, 0.07, 0.05, MAT.wood); girt.position.set(ax ? e * half : 0, yy, ax ? 0 : e * half); girt.rotation.y = rot; grp.add(girt);
-      const len = Math.hypot(half * 2, H / 5), br = woodBox(0.05, len, 0.04, MAT.wood); br.position.set(ax ? e * half : 0, yy - H / 10, ax ? 0 : e * half); br.rotation.set(0, rot, (k % 2 ? 1 : -1) * Math.atan2(half * 2, H / 5)); grp.add(br); } }
+      const len = hyp2(half * 2, H / 5), br = woodBox(0.05, len, 0.04, MAT.wood); br.position.set(ax ? e * half : 0, yy - H / 10, ax ? 0 : e * half); br.rotation.set(0, rot, (k % 2 ? 1 : -1) * Math.atan2(half * 2, H / 5)); grp.add(br); } }
   const deck = woodBox(1.0, 0.08, 1.0, MAT.plank); deck.position.y = H; grp.add(deck);
   const head = new THREE.Group(); head.position.y = H + 0.35; grp.add(head);
   const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.7, 12), steel); hub.rotation.x = Math.PI / 2; head.add(hub);
@@ -229,6 +229,6 @@ function buildWindmill() {
   const tower = grp.children.filter(o => o.isMesh); for (const m of bakeStatic(tower)) R.scene.add(m); for (const m of tower) grp.remove(m); // (the tower merged by material too)
   head.position.y = H + 0.35; grp.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); R.scene.add(grp); DRESS.mill = { wheel, head, spin: 0 };
 }
-function updateWindmill(dt) { const M = DRESS.mill; if (!M) return; const ws = Math.hypot(WIND.v.x, WIND.v.z);
+function updateWindmill(dt) { const M = DRESS.mill; if (!M) return; const ws = hyp2(WIND.v.x, WIND.v.z);
   M.spin += ((0.9 + ws * 0.9) * (1 + WIND.gust * 0.6) - M.spin) * Math.min(1, dt * 0.5); M.wheel.rotation.z -= M.spin * dt;
   const want = Math.atan2(-WIND.v.x, -WIND.v.z); M.head.rotation.y += Math.atan2(Math.sin(want - M.head.rotation.y), Math.cos(want - M.head.rotation.y)) * Math.min(1, dt * 0.3); }

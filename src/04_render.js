@@ -260,7 +260,7 @@ function updateShafts(dusk) { // where the sun sits on screen, and how strongly 
   const S = R.shafts; if (!S || !TIERS[R.tier].shafts || R.lite) { if (S) S.amount = 0; if (R.vol) R.vol.amount = 0; if (R.post) { R.post.uniforms.shaftAmt.value = 0; R.post.uniforms.volAmt.value = 0; } R.grade.uniforms.flare.value = 0; return 0; } const cam = R.camera;
   cam.getWorldDirection(_cf2); const facing = _cf2.dot(SKY.sunDir);
   _sun.copy(SKY.sunDir).multiplyScalar(1000).add(cam.position).project(cam);
-  const off = Math.hypot(_sun.x, _sun.y), vis = facing > 0 ? smoothstep(1.9, 0.9, off) * smoothstep(0.0, 0.25, facing) : 0;
+  const off = hyp2(_sun.x, _sun.y), vis = facing > 0 ? smoothstep(1.9, 0.9, off) * smoothstep(0.0, 0.25, facing) : 0;
   S.mat.uniforms.sun.value.set(_sun.x * 0.5 + 0.5, _sun.y * 0.5 + 0.5);
   S.mat.uniforms.color.value.copy(SKY.uniforms.sunCol.value).multiplyScalar(1.0 + 0.6 * dusk);
   S.amount = vis * lerp(0.6, 0.9, dusk) * (R.vol && TIERS[R.tier].vol ? 0.5 : 1); if (R.post) R.post.uniforms.shaftAmt.value = S.amount;

@@ -10,7 +10,7 @@ function buildGallows() {
   for (const z of [z0 + 0.08, tz0 - 0.08, tz1 + 0.08, z1 - 0.08]) place(woodBox(P.w, 0.2, 0.12, MAT.woodDark, true), P.x, H - 0.16, z);
   for (const x of [tx0 - 0.07, tx1 + 0.07]) place(woodBox(0.12, 0.2, P.d, MAT.woodDark), x, H - 0.16, P.z);
   // X braces between legs (front pair outside the drop zone, sides)
-  const brace = (ax, az, bx, bz) => { const len = Math.hypot(bx - ax, bz - az, H - 0.5); const m = woodBox(0.09, len, 0.06, MAT.woodDark);
+  const brace = (ax, az, bx, bz) => { const len = hyp3(bx - ax, bz - az, H - 0.5); const m = woodBox(0.09, len, 0.06, MAT.woodDark);
     m.position.set((ax + bx) / 2, H / 2 - 0.1, (az + bz) / 2); m.lookAt(bx, H - 0.35, bz); m.rotateX(Math.PI / 2); g.add(m); };
   brace(x0 + 0.08, z0 + 0.08, x0 + 0.08, z1 - 0.08); brace(x0 + 0.08, z1 - 0.08, x0 + 0.08, z0 + 0.08);
   brace(x0 + 0.08, z0 + 0.08, P.x - 0.95, z0 + 0.08); brace(P.x - 0.95, z0 + 0.08, x0 + 0.08, z0 + 0.08);
@@ -54,9 +54,9 @@ function buildGallows() {
   // stairs
   const S = LAY.stairs, rise = H / S.n, run = (S.zBot - S.zTop) / S.n;
   for (let i = 1; i < S.n; i++) place(woodBox(S.w, 0.05, run + 0.04, MAT.wood), S.x, i * rise, S.zBot - (i - 0.5) * run);
-  for (const sx of [-1, 1]) { const len = Math.hypot(H, S.zBot - S.zTop); const s = woodBox(0.06, 0.28, len, MAT.woodDark); s.position.set(S.x + sx * (S.w / 2 + 0.03), H / 2 - 0.1, (S.zBot + S.zTop) / 2); s.rotation.x = Math.atan2(H, S.zBot - S.zTop); g.add(s); }
+  for (const sx of [-1, 1]) { const len = hyp2(H, S.zBot - S.zTop); const s = woodBox(0.06, 0.28, len, MAT.woodDark); s.position.set(S.x + sx * (S.w / 2 + 0.03), H / 2 - 0.1, (S.zBot + S.zTop) / 2); s.rotation.x = Math.atan2(H, S.zBot - S.zTop); g.add(s); }
   const rpb = place(woodBox(0.08, 1.0, 0.08, MAT.woodDark), S.x + 0.56, 0.5, S.zBot - 0.1), rpt = place(woodBox(0.08, 1.0, 0.08, MAT.woodDark), S.x + 0.56, H + 0.5, S.zTop + 0.05);
-  { const len = Math.hypot(H, S.zBot - S.zTop - 0.15); const rail = woodBox(0.07, 0.07, len, MAT.wood); rail.position.set(S.x + 0.56, H / 2 + 0.98, (S.zBot + S.zTop) / 2); rail.rotation.x = Math.atan2(H, S.zBot - S.zTop - 0.15); g.add(rail); }
+  { const len = hyp2(H, S.zBot - S.zTop - 0.15); const rail = woodBox(0.07, 0.07, len, MAT.wood); rail.position.set(S.x + 0.56, H / 2 + 0.98, (S.zBot + S.zTop) / 2); rail.rotation.x = Math.atan2(H, S.zBot - S.zTop - 0.15); g.add(rail); }
   // back railing
   for (let x = x0 + 0.1; x <= x1; x += 0.85) place(woodBox(0.08, 1.0, 0.08, MAT.woodDark), x, H + 0.5, z0 + 0.1);
   place(woodBox(P.w, 0.07, 0.07, MAT.wood, true), P.x, H + 1.0, z0 + 0.1);

@@ -88,7 +88,7 @@ function laserTap(e) {
   const L = LASER, S = SIEGE; if (!L.ready || L.state !== "crate" || !L.crate.visible || S.phase === "won" || S.phase === "dead" || S.phase === "cut") return false;
   const r = $("scene").getBoundingClientRect(), p = _l1.copy(L.crate.position).project(R.camera); if (p.z > 1 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.05) return false;
   const sx = r.left + (p.x * 0.5 + 0.5) * r.width, sy = r.top + (-p.y * 0.5 + 0.5) * r.height, rad = Math.max(46, 0.13 / Math.max(0.3, L.crate.position.distanceTo(R.camera.position)) * r.height);
-  if (Math.hypot(e.clientX - sx, e.clientY - sy) > rad) return false;
+  if (hyp2(e.clientX - sx, e.clientY - sy) > rad) return false;
   if (S.run) return true;
   if (S.cover !== 1) { const C = S.covers[1]; S.run = { from: CAM.pos.clone(), to: C.stand.clone(), t: 0, dur: Math.max(0.5, CAM.pos.distanceTo(C.stand) / SIEGE_CFG.runSpeed), to_i: 1, pick: true }; S.crouch = true; return true; }
   laserTake(); return true;
@@ -116,7 +116,7 @@ function revTap(e) {
   const L = LASER, S = SIEGE; if (!L.ready || !laserHeld() || !L.rev.visible || S.phase === "won" || S.phase === "dead" || S.phase === "cut") return false;
   const r = $("scene").getBoundingClientRect(), c = L.rev.localToWorld(_l2.set(0, 0.02, 0.05)), p = _l1.copy(c).project(R.camera); if (p.z > 1 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.05) return false;
   const sx = r.left + (p.x * 0.5 + 0.5) * r.width, sy = r.top + (-p.y * 0.5 + 0.5) * r.height, rad = Math.max(46, 0.13 / Math.max(0.3, c.distanceTo(R.camera.position)) * r.height);
-  if (Math.hypot(e.clientX - sx, e.clientY - sy) > rad) return false;
+  if (hyp2(e.clientX - sx, e.clientY - sy) > rad) return false;
   if (S.run) return true;
   if (S.cover !== 1) { const C = S.covers[1]; S.run = { from: CAM.pos.clone(), to: C.stand.clone(), t: 0, dur: Math.max(0.5, CAM.pos.distanceTo(C.stand) / SIEGE_CFG.runSpeed), to_i: 1, pick: "rev" }; S.crouch = true; return true; }
   revTake(); return true;

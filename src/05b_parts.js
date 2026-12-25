@@ -8,11 +8,11 @@ const RICH = () => !!TIERS[R.tier].cham; // (all but the low tier)
 function softNormals(g0, crease = 180) {
   const g = g0.index ? g0.toNonIndexed() : g0, p = g.attributes.position, n = p.count, F = new Float32Array(n), N = new Float32Array(n * 3), at = new Map(), cos = Math.cos(crease * Math.PI / 180), U = new Float32Array(n);
   for (let i = 0; i < n; i += 3) { const ax = p.getX(i), ay = p.getY(i), az = p.getZ(i), ux = p.getX(i + 1) - ax, uy = p.getY(i + 1) - ay, uz = p.getZ(i + 1) - az, vx = p.getX(i + 2) - ax, vy = p.getY(i + 2) - ay, vz = p.getZ(i + 2) - az;
-    F[i] = uy * vz - uz * vy; F[i + 1] = uz * vx - ux * vz; F[i + 2] = ux * vy - uy * vx; const l = Math.hypot(F[i], F[i + 1], F[i + 2]) || 1e-9; U[i] = F[i] / l; U[i + 1] = F[i + 1] / l; U[i + 2] = F[i + 2] / l; }
+    F[i] = uy * vz - uz * vy; F[i + 1] = uz * vx - ux * vz; F[i + 2] = ux * vy - uy * vx; const l = hyp3(F[i], F[i + 1], F[i + 2]) || 1e-9; U[i] = F[i] / l; U[i + 1] = F[i + 1] / l; U[i + 2] = F[i + 2] / l; }
   for (let i = 0; i < n; i++) { const k = Math.round(p.getX(i) * 5e3) + "," + Math.round(p.getY(i) * 5e3) + "," + Math.round(p.getZ(i) * 5e3), t = i - i % 3; const a = at.get(k); if (a) a.push(t, i); else at.set(k, [t, i]); }
   for (const a of at.values()) for (let q = 0; q < a.length; q += 2) { const t = a[q], i = a[q + 1]; let x = 0, y = 0, z = 0;
     for (let s = 0; s < a.length; s += 2) { const u = a[s]; if (crease < 180 && U[t] * U[u] + U[t + 1] * U[u + 1] + U[t + 2] * U[u + 2] < cos) continue; x += F[u]; y += F[u + 1]; z += F[u + 2]; }
-    const l = Math.hypot(x, y, z) || 1; N[i * 3] = x / l; N[i * 3 + 1] = y / l; N[i * 3 + 2] = z / l; }
+    const l = hyp3(x, y, z) || 1; N[i * 3] = x / l; N[i * 3 + 1] = y / l; N[i * 3 + 2] = z / l; }
   g.setAttribute("normal", new THREE.BufferAttribute(N, 3)); return g;
 }
 const shadowed = m => { m.castShadow = true; m.receiveShadow = true; return m; };
@@ -46,7 +46,7 @@ function barrelGeos() {
 function wagonWheel(r, n, wood = MAT.wood, seed = 1) {
   const g = new THREE.Group(), q = rng(seed), W = [], I = [], w = r * 0.045 + 0.018, h = r * 0.055 + 0.026, ring = (ra, rb, za, zb, arc0 = 0, arc = TAU, seg = 40, uo = 0) => {
     const F = [[ra, za, ra, zb], [rb, zb, rb, za], [ra, zb, rb, zb], [rb, za, ra, za]], pos = [], uv = [], ix = []; // inner, outer, front, back
-    for (const [r0, z0, r1, z1] of F) { const b = pos.length / 3; for (let i = 0; i <= seg; i++) { const a = arc0 + arc * i / seg, c = Math.cos(a), s = Math.sin(a); pos.push(c * r0, s * r0, z0, c * r1, s * r1, z1); uv.push(uo + 0.02, a * r + uo, uo + 0.02 + Math.hypot(r1 - r0, z1 - z0), a * r + uo); }
+    for (const [r0, z0, r1, z1] of F) { const b = pos.length / 3; for (let i = 0; i <= seg; i++) { const a = arc0 + arc * i / seg, c = Math.cos(a), s = Math.sin(a); pos.push(c * r0, s * r0, z0, c * r1, s * r1, z1); uv.push(uo + 0.02, a * r + uo, uo + 0.02 + hyp2(r1 - r0, z1 - z0), a * r + uo); }
       for (let i = 0; i < seg; i++) { const k = b + i * 2; ix.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } }
     const G = new THREE.BufferGeometry(); G.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); G.setIndex(ix); G.computeVertexNormals(); return G; };
   const nf = Math.max(4, n / 2 | 0); for (let i = 0; i < nf; i++) W.push(ring(r - h, r, -w / 2, w / 2, i / nf * TAU + 0.006, TAU / nf - 0.012, RICH() ? 8 : 5, (q() * 4 | 0) * 0.25 + 0.06));
@@ -157,7 +157,7 @@ function doorUnit(w, h, kind = "panel", mat = MAT.trimDark, trim = MAT.trim, o =
     const lw = w / 2 - 0.012, lh = h * 0.56; for (const e of [-1, 1]) { const B = [], q = (bw, bh, bd, x, y, z, rx = 0) => B.push(putAt(woodBox(bw, bh, bd, mat), x, y, z, rx)), s = 0.055; for (const f of [-1, 1]) q(s, lh, 0.032, f * (lw - s) / 2, 0, 0); for (const y of [-lh / 2 + 0.05, 0.02, lh / 2 - 0.05]) q(lw - s * 2, 0.085, 0.028, 0, y, 0);
       for (const [a, b] of [[-lh / 2 + 0.09, -0.02], [0.06, lh / 2 - 0.09]]) { const n = Math.round((b - a) / 0.045); for (let i = 0; i < n; i++) q(lw - s * 2, 0.046, 0.007, 0, a + (b - a) * (i + 0.5) / n, 0, 0.72); }
       const leaf = joined(B, mat), hinge = new THREE.Group(); leaf.position.x = -e * lw / 2; hinge.add(leaf); hinge.position.set(e * w / 2, 0.42 + lh / 2, 0.075); hinge.rotation.y = e * (e > 0 ? 0.1 : 0.3); g.add(hinge); } }
-  else if (kind === "plank") { const n = Math.round(w / 0.17), bw = w / n; for (let i = 0; i < n; i++) put(D, bw - 0.004, h - 0.03, 0.03, -w / 2 + bw * (i + 0.5), h / 2 + 0.012, 0.024); for (const y of [0.22, h - 0.25]) put(D, w - 0.06, 0.13, 0.025, 0, y, 0.05); const dy = h - 0.6, L = Math.hypot(dy, w - 0.2); put(D, 0.11, L, 0.022, 0, h / 2, 0.048, 0, Math.atan2(w - 0.2, dy)); }
+  else if (kind === "plank") { const n = Math.round(w / 0.17), bw = w / n; for (let i = 0; i < n; i++) put(D, bw - 0.004, h - 0.03, 0.03, -w / 2 + bw * (i + 0.5), h / 2 + 0.012, 0.024); for (const y of [0.22, h - 0.25]) put(D, w - 0.06, 0.13, 0.025, 0, y, 0.05); const dy = h - 0.6, L = hyp2(dy, w - 0.2); put(D, 0.11, L, 0.022, 0, h / 2, 0.048, 0, Math.atan2(w - 0.2, dy)); }
   else { const s = 0.11, mid = h * 0.44; for (const e of [-1, 1]) put(D, s, h - 0.03, 0.042, e * (w - s) / 2, h / 2 + 0.012, 0.03); for (const [y, t] of [[0.12, 0.2], [mid, 0.15], [h - 0.07, 0.12]]) put(D, w - s * 2, t, 0.042, 0, y, 0.0298);
     const lo = [0.22, mid - 0.075], hi = [mid + 0.075, h - 0.13], pan = (a, b, x0, x1) => { put(D, x1 - x0, b - a, 0.016, (x0 + x1) / 2, (a + b) / 2, 0.012); put(D, x1 - x0 - 0.07, b - a - 0.07, 0.03, (x0 + x1) / 2, (a + b) / 2, 0.016); }, X = w / 2 - s;
     put(D, 0.09, lo[1] - lo[0], 0.04, 0, (lo[0] + lo[1]) / 2, 0.029); pan(lo[0], lo[1], -X, -0.045); pan(lo[0], lo[1], 0.045, X);
@@ -224,7 +224,7 @@ function plantGeo(seed, spec) { // spec: [tile, how many, width, height, lean (r
   const r = rng(seed), pos = [], nor = [], uv = [], col = [];
   for (const [tile, n, w, h, l0, l1, out] of spec) for (let i = 0; i < n; i++) { const yaw = (i + r() * 0.7) / n * TAU, lean = lerp(l0, l1, Math.sqrt(r())), k = 0.78 + r() * 0.42, W = w * k / 2, H = h * k, d = out * r(), c = Math.cos(yaw), s = Math.sin(yaw), tw = (r() - 0.5) * 1.2, ct = Math.cos(yaw + Math.PI / 2 + tw), st = Math.sin(yaw + Math.PI / 2 + tw), fl = r() < 0.5 ? -1 : 1;
     const row = t => { const a = lean * (0.55 + 0.75 * t), y = H * t * Math.cos(a * 0.92), o = d + H * t * Math.sin(a); return [[c * o - ct * W, y, s * o - st * W, 0], [c * o + ct * W, y, s * o + st * W, 1]]; };
-    const u0 = tile % 4 / 4 + 0.003, u1 = u0 + 0.244, v0 = tile < 4 ? 0.503 : 0.003, R3 = [row(0), row(0.5), row(1)], put = (q, t) => { pos.push(q[0], q[1], q[2]); const nx = q[0] * 1.1, ny = 0.35 + q[1] * 0.9, nz = q[2] * 1.1, L = Math.hypot(nx, ny, nz); nor.push(nx / L, ny / L, nz / L); uv.push(lerp(u0, u1, fl > 0 ? q[3] : 1 - q[3]), v0 + t * 0.494); const ao = lerp(0.42, 1, smoothstep(0, 0.55, Math.hypot(q[0], q[1] * 1.1, q[2]) / Math.max(h, 0.2))); col.push(ao, ao, ao); };
+    const u0 = tile % 4 / 4 + 0.003, u1 = u0 + 0.244, v0 = tile < 4 ? 0.503 : 0.003, R3 = [row(0), row(0.5), row(1)], put = (q, t) => { pos.push(q[0], q[1], q[2]); const nx = q[0] * 1.1, ny = 0.35 + q[1] * 0.9, nz = q[2] * 1.1, L = hyp3(nx, ny, nz); nor.push(nx / L, ny / L, nz / L); uv.push(lerp(u0, u1, fl > 0 ? q[3] : 1 - q[3]), v0 + t * 0.494); const ao = lerp(0.42, 1, smoothstep(0, 0.55, hyp3(q[0], q[1] * 1.1, q[2]) / Math.max(h, 0.2))); col.push(ao, ao, ao); };
     for (let j = 0; j < 2; j++) { const A = R3[j], B = R3[j + 1], ta = j / 2, tb = (j + 1) / 2; put(A[0], ta); put(A[1], ta); put(B[1], tb); put(A[0], ta); put(B[1], tb); put(B[0], tb); } }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); return g;
 }

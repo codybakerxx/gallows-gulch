@@ -94,7 +94,7 @@ function doorTap(e) {
   if (!doorLive()) return false; const r = $("scene").getBoundingClientRect();
   const near = (c, size) => { const p = _rg1.copy(c).project(R.camera); if (p.z > 1 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.05) return false;
     const sx = r.left + (p.x * 0.5 + 0.5) * r.width, sy = r.top + (-p.y * 0.5 + 0.5) * r.height, rad = Math.max(40, size / Math.max(1, c.distanceTo(R.camera.position)) / Math.tan(THREE.MathUtils.degToRad(R.camera.fov) / 2) * r.height * 0.5);
-    return Math.hypot(e.clientX - sx, e.clientY - sy) <= rad; };
+    return hyp2(e.clientX - sx, e.clientY - sy) <= rad; };
   if (!near(RANGE.door.c, 1.2)) return false;
   if (e.cancelable) e.preventDefault(); rangeEnter(); return true;
 }
@@ -374,7 +374,7 @@ function rangeLeave() {
   if (!RANGE.on || RANGE.going) return; RANGE.going = true; armsBeamOff();
   rangeFade(0.35, () => { const A = ARMED, laser = ARMS.cur === "laser"; RANGE.going = false; ARMS.own = laser ? RANGE.lastGun || ARMS.own || "colt" : ARMS.cur || ARMS.own || "colt"; rangeOff(); STATE.ts = 1;
     armsEquip(ARMS.own); armsLoad(A); ARMS.mode = "town"; ARMS.drawT = 0; armsStash();
-    A.from = RANGE.fromCam; armedEye(A.eye); const to = _rg2.copy(SIEGE_FOCUS).sub(A.eye); A.yaw = Math.atan2(to.x, to.z); A.pitch = Math.atan2(to.y, Math.hypot(to.x, to.z)) * 0.5; A.t = 1;
+    A.from = RANGE.fromCam; armedEye(A.eye); const to = _rg2.copy(SIEGE_FOCUS).sub(A.eye); A.yaw = Math.atan2(to.x, to.z); A.pitch = Math.atan2(to.y, hyp2(to.x, to.z)) * 0.5; A.t = 1;
     A.sign = RANGE.sign; A.hint = RANGE.hint; armedHud(); $("armBack").hidden = false; armBackLabel(true); const nm = ARMS_DEF[ARMS.own].short;
     const t = $("siegeTip"); t.textContent = laser ? `The laser stays with the gunsmith: you've the ${nm}` : `The ${nm} is yours: Holster it and the round goes on`; t.hidden = false; A.tip = 3.8; A.tipNext = laser ? "Holster it and the round goes on" : ARMED_TIP2; });
 }
@@ -388,7 +388,7 @@ function armsDraw() { const A = ARMED, S = SIEGE; if (!drawLive()) return;
   A.on = true; A.t = 1; A.cool = 0; A.back = null; A.lift = null; A.range = false; LOOK.drag = null; LOOK.yaw = LOOK.pitch = 0; LOOK.ease = false;
   if (FREE.on) { const el = FREE.which; freeReset(); if (el) el.hidden = false; }
   A.sign = !$("sign").hidden; A.hint = !$("hintBox").hidden; $("sign").hidden = true; $("skip").hidden = true; showHintBox(false); STATE.locked = true; STATE.ts = 1;
-  A.from = camFrom(); armedEye(A.eye); const to = _rg2.copy(SIEGE_FOCUS).sub(A.eye); A.yaw = Math.atan2(to.x, to.z); A.pitch = Math.atan2(to.y, Math.hypot(to.x, to.z)) * 0.5;
+  A.from = camFrom(); armedEye(A.eye); const to = _rg2.copy(SIEGE_FOCUS).sub(A.eye); A.yaw = Math.atan2(to.x, to.z); A.pitch = Math.atan2(to.y, hyp2(to.x, to.z)) * 0.5;
   A.t = 0; A.lift = { t: 0, dur: 0.5, p: null }; // (the view goes to the barrel as the weapon comes up: 12q armedLate)
   armsEquip(ARMS.own); armsUnstash(ARMS.own); ARMS.mode = "town"; ARMS.drawT = 0; S.vm.kick = 0; S.recoil = 0; Sound.clip("cock0", null, 0.9, 0, 0.1);
   showArmedUI(true); armBackLabel(true); armedHud(); }

@@ -40,7 +40,7 @@ class Ragdoll {
     this.I = {}; this.mass = 0;
     RAG_P.forEach(([nm, bone, kg, r], i) => { kg *= RAG_TUNE.mass; this.I[nm] = i; B[bone].getWorldPosition(_kA); this.x[i * 3] = _kA.x; this.x[i * 3 + 1] = _kA.y; this.x[i * 3 + 2] = _kA.z; this.w[i] = 1 / kg; this.m[i] = kg; this.rad[i] = r; this.mass += kg; });
     this.p.set(this.x); this.wb = this.w.slice();
-    const d = (a, b) => Math.hypot(this.x[a * 3] - this.x[b * 3], this.x[a * 3 + 1] - this.x[b * 3 + 1], this.x[a * 3 + 2] - this.x[b * 3 + 2]);
+    const d = (a, b) => hyp3(this.x[a * 3] - this.x[b * 3], this.x[a * 3 + 1] - this.x[b * 3 + 1], this.x[a * 3 + 2] - this.x[b * 3 + 2]);
     // the condemned man's wrists are tied: the hands stay together and off his belly. Anyone else's hands are free (a gun arm held out
     // stays no further from the body than it has to, and the two hands are never linked)
     const tied = !!actor.bound;
@@ -97,7 +97,7 @@ class Ragdoll {
     // (driven, not pushed: its own momentum is not added on top, or it would keep accelerating). It is made heavy while held, so the body hangs off it.
     for (const g of this.grabs) { const T = RAG_TUNE, k = g.i * 3, b = 1 - Math.exp(-h / T.grabTau);
       let dx = (g.tgt.x - p[k]) * b, dy = (g.tgt.y - p[k + 1]) * b, dz = (g.tgt.z - p[k + 2]) * b;
-      const carry = this.stretch > 0 ? 1 : T.liftLoad, vh = T.grabV * carry * h, hd = Math.hypot(dx, dz);
+      const carry = this.stretch > 0 ? 1 : T.liftLoad, vh = T.grabV * carry * h, hd = hyp2(dx, dz);
       if (hd > vh) { dx *= vh / hd; dz *= vh / hd; } dy = clamp(dy, -T.grabDown * h, T.grabUp * carry * h);
       x[k] = p[k] + dx; x[k + 1] = p[k + 1] + dy; x[k + 2] = p[k + 2] + dz; }
     for (let it = 0; it < RAG_TUNE.iters; it++) { this.solveBody(); this.solveJoints(); }
@@ -109,7 +109,7 @@ class Ragdoll {
   solveBody() {
     const x = this.x, w = this.w;
     for (const c of this.C) {
-      const a = c.a * 3, b = c.b * 3, dx = x[b] - x[a], dy = x[b + 1] - x[a + 1], dz = x[b + 2] - x[a + 2], L = Math.hypot(dx, dy, dz) || 1e-6;
+      const a = c.a * 3, b = c.b * 3, dx = x[b] - x[a], dy = x[b + 1] - x[a + 1], dz = x[b + 2] - x[a + 2], L = hyp3(dx, dy, dz) || 1e-6;
       const tgt = L < c.lo ? c.lo : L > c.hi ? c.hi : L; if (tgt === L) continue;
       const ws = w[c.a] + w[c.b], k = (L - tgt) / L / ws;
       x[a] += dx * k * w[c.a]; x[a + 1] += dy * k * w[c.a]; x[a + 2] += dz * k * w[c.a];
@@ -147,7 +147,7 @@ class Ragdoll {
     if (q.y < yb - 0.01) { const T = LAY.trap, m = 0.03, k = (A.y - yb) / (A.y - q.y), cx = A.x + (q.x - A.x) * k, cz = A.z + (q.z - A.z) * k;
       const ex = clamp(cx, T.x - T.w / 2 + m, T.x + T.w / 2 - m), ez = clamp(cz, T.z - T.d / 2 + m, T.z + T.d / 2 - m);
       if (ex !== cx || ez !== cz) { P.set(ex, yb, ez); pre = P.distanceTo(A); } }
-    const dx = q.x - P.x, dy = q.y - P.y, dz = q.z - P.z, L = Math.hypot(dx, dy, dz) || 1e-6, C = L + pre - this.len;
+    const dx = q.x - P.x, dy = q.y - P.y, dz = q.z - P.z, L = hyp3(dx, dy, dz) || 1e-6, C = L + pre - this.len;
     // the end of the fall: the rope has stretched as far as it will and starts to give him back
     if (this.taut && !this.caught && C < this.cPrev) { this.caught = true; this.tCatch = this.t; if (this.onCatch) this.onCatch(); } this.cPrev = C;
     if (C <= 0) { this.stretch = 0; if (this.taut) this.slackT += h; return; }
@@ -167,14 +167,14 @@ class Ragdoll {
     const T = LAY.trap, Pl = LAY.plat, H = Pl.h, x0 = T.x - T.w / 2, x1 = T.x + T.w / 2, z0 = T.z - T.d / 2, z1 = T.z + T.d / 2, x = this.x, p = this.p;
     const X0 = Pl.x - Pl.w / 2, X1 = Pl.x + Pl.w / 2, Z0 = Pl.z - Pl.d / 2, Z1 = Pl.z + Pl.d / 2, yb = H - 0.28, yt = H + 0.03, leafB = H - 0.58; let hit = 0, hk = -1;
     // move particle k by (dx,dy,dz) along a contact normal; its velocity into the surface is dropped, nothing is added
-    const shove = (k, dx, dy, dz) => { const d = Math.hypot(dx, dy, dz); if (d < 1e-9) return; const nx = dx / d, ny = dy / d, nz = dz / d;
+    const shove = (k, dx, dy, dz) => { const d = hyp3(dx, dy, dz); if (d < 1e-9) return; const nx = dx / d, ny = dy / d, nz = dz / d;
       x[k] += dx; x[k + 1] += dy; x[k + 2] += dz; p[k] += dx; p[k + 1] += dy; p[k + 2] += dz;
       const vn = (x[k] - p[k]) * nx + (x[k + 1] - p[k + 1]) * ny + (x[k + 2] - p[k + 2]) * nz; if (vn < 0) { p[k] += nx * vn; p[k + 1] += ny * vn; p[k + 2] += nz * vn; if (-vn / h > hit) { hit = -vn / h; hk = k; } } };
     for (let i = 0; i < this.n; i++) { const k = i * 3, r = this.rad[i]; let px = x[k], py = x[k + 1], pz = x[k + 2];
       // the deck: solid everywhere except the opening; push out the shortest way (up, down, or sideways into the opening)
       if (py > yb - r && py < yt + r && px > X0 - r && px < X1 + r && pz > Z0 - r && pz < Z1 + r) {
         const ex = px < x0 + r ? x0 + r - px : px > x1 - r ? x1 - r - px : 0, ez = pz < z0 + r ? z0 + r - pz : pz > z1 - r ? z1 - r - pz : 0;
-        if (ex || ez) { const hor = Math.hypot(ex, ez), up = yt + r - py, dn = py - (yb - r);
+        if (ex || ez) { const hor = hyp2(ex, ez), up = yt + r - py, dn = py - (yb - r);
           // (or off the nearest outer edge: a limb hanging over the side is pushed clear of it, not lifted onto the deck or dropped through it)
           const ox = px - (X0 - r) < X1 + r - px ? X0 - r - px : X1 + r - px, oz = pz - (Z0 - r) < Z1 + r - pz ? Z0 - r - pz : Z1 + r - pz, out = Math.min(Math.abs(ox), Math.abs(oz));
           if (out < hor && out < up && out < dn) { if (Math.abs(ox) < Math.abs(oz)) shove(k, ox, 0, 0); else shove(k, 0, 0, oz); }
@@ -199,7 +199,7 @@ class Ragdoll {
   // ---- hands-on: grab points the player can drag, and slaps from a swipe ----
   grab(i, tgt) { const g = { i, tgt: tgt.clone(), w0: this.w[i] }; this.w[i] = Math.min(this.w[i], 1 / RAG_TUNE.grabKg); this.grabs.push(g); this.play = 1; return g; }
   release(g) { const k = this.grabs.indexOf(g); if (k < 0) return; this.grabs.splice(k, 1); this.w[g.i] = g.w0; this.capSpeed(4.5); }
-  capSpeed(vmax) { const v = this.v; for (let i = 0; i < this.n; i++) { const k = i * 3, s = Math.hypot(v[k], v[k + 1], v[k + 2]); if (s > vmax) { const f = vmax / s; v[k] *= f; v[k + 1] *= f; v[k + 2] *= f; } } }
+  capSpeed(vmax) { const v = this.v; for (let i = 0; i < this.n; i++) { const k = i * 3, s = hyp3(v[k], v[k + 1], v[k + 2]); if (s > vmax) { const f = vmax / s; v[k] *= f; v[k + 1] *= f; v[k + 2] *= f; } } }
   releaseAll() { for (const g of [...this.grabs]) this.release(g); }
   // the moment the rope bites: the neck gives way (the head can loll further over), the head whips across, the legs and bound arms jerk,
   // and a spasm runs down one leg and then the other. Applied at the start of the next steps (velocities set mid-substep would be overwritten).
