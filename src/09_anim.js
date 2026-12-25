@@ -6,6 +6,7 @@ function floorAt(x, z) {
   const P = LAY.plat, S = LAY.stairs;
   if (x > P.x - P.w / 2 && x < P.x + P.w / 2 && z > P.z - P.d / 2 && z < P.z + P.d / 2 + 0.03) return P.h + 0.028;
   if (Math.abs(x - S.x) < S.w / 2 + 0.08 && z <= S.zBot + 0.1 && z >= S.zTop - 0.05) return P.h * clamp((S.zBot - z) / (S.zBot - S.zTop), 0, 1) + 0.026;
+  for (const Rf of WORLD.roofs) { const l = roofLocal(Rf, x, z); if (onRoof(Rf, l)) return roofTop(Rf, l[0]); } // (the roofs the shootout's gunmen stand on)
   return groundHeight(x, z);
 }
 // tread k: 0 = ground at the foot of the stairs, 1..12 = treads, 13 = platform deck
@@ -55,6 +56,30 @@ function buildCurl() {
   return C;
 }
 const _gq = new THREE.Quaternion();
+// v53: a hand turned so what it holds lies in its grip: the line across its knuckles (pinky to index, through the curled fingers) along s,
+// the palm facing n (both world directions). The hand's own axes for these, and where its grip point sits from the wrist, are fixed by the
+// rig: taken once. handQ gives the hand's world turn for (s, n); handWrist the wrist that puts its grip on G turned so (the arm's target);
+// alignHand turns it so after the arm is solved, before the fingers close (w blends it in)
+const _ah = { a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), d: new THREE.Vector3(), m1: new THREE.Matrix4(), m2: new THREE.Matrix4(), q: new THREE.Quaternion(), q2: new THREE.Quaternion() };
+function handAxes(actor) {
+  if (actor._hax) return actor._hax; const ax = {}; // (per actor: their sizes differ)
+  for (const side of ["L", "R"]) { const S = side === "L" ? "Left" : "Right", B = actor.ch.bones, h = B[S + "Hand"]; h.updateWorldMatrix(true, false); const qi = h.getWorldQuaternion(new THREE.Quaternion()).invert(), w = h.getWorldPosition(new THREE.Vector3());
+    const s = new THREE.Vector3().subVectors(B[S + "HandIndex1"].getWorldPosition(_ah.a), B[S + "HandPinky1"].getWorldPosition(_ah.b)).normalize(), n = palmNormal(actor, side, new THREE.Vector3());
+    n.addScaledVector(s, -n.dot(s)).normalize(); const off = gripPt(actor, side, new THREE.Vector3()).sub(w);
+    ax[side] = { s: s.applyQuaternion(qi), n: n.applyQuaternion(qi), off: off.applyQuaternion(qi) }; }
+  return (actor._hax = ax);
+}
+function handQ(actor, side, s, n, out = new THREE.Quaternion()) { const L = handAxes(actor)[side], A = _ah;
+  const ts = A.a.copy(s).normalize(), tn = A.b.copy(n).addScaledVector(ts, -n.dot(ts)); if (tn.lengthSq() < 1e-8) tn.set(ts.y, -ts.x, ts.z).cross(ts); tn.normalize();
+  A.m2.makeBasis(ts, tn, A.c.crossVectors(ts, tn)); A.m1.makeBasis(L.s, L.n, A.d.crossVectors(L.s, L.n)); return out.setFromRotationMatrix(A.m2.multiply(A.m1.transpose())); }
+function handWrist(actor, side, G, s, n, out = new THREE.Vector3()) { return out.copy(handAxes(actor)[side].off).applyQuaternion(handQ(actor, side, s, n, _ah.q2)).negate().add(G); }
+function alignHand(actor, side, s, n, w = 1) {
+  const hand = actor.ch.bones[(side === "L" ? "Left" : "Right") + "Hand"], A = _ah; handQ(actor, side, s, n, A.q);
+  if (w < 1) A.q.slerp(hand.getWorldQuaternion(A.q2), 1 - w).normalize();
+  // (v58: the forearm turns with the hand, as the two bones in it do, so the cuff doesn't wring round at the wrist)
+  const fa = hand.parent; fa.getWorldQuaternion(A.q2).invert(); A.q2.multiply(A.q); const ax = A.a.copy(hand.position).normalize(); let tw = 2 * Math.atan2(A.q2.x * ax.x + A.q2.y * ax.y + A.q2.z * ax.z, A.q2.w); tw = Math.atan2(Math.sin(tw), Math.cos(tw)); fa.quaternion.multiply(_gq.setFromAxisAngle(ax, tw * 0.55)); fa.updateMatrixWorld(true);
+  fa.getWorldQuaternion(A.q2).invert(); hand.quaternion.copy(A.q2.multiply(A.q)); hand.updateMatrixWorld(true);
+}
 // rotate a bone in world space: yaw about up, pitch about actor's left axis, roll about actor's forward axis
 function turnBone(bone, actor, yaw, pitch, roll) {
   const q = actor.root.quaternion;
@@ -78,14 +103,16 @@ class Actor {
   }
   // a run cycle beside the walk (the gunmen in the shootout dash between spots); the clip's own pace is 2.98 m/s
   addRun() { if (this.act.run) return; const a = this.mixer.clipAction(CHAR.clips.run); a.play(); a.setEffectiveWeight(0); this.act.run = a; this.runK = 0; }
-  place(x, z, yaw) { this.stair = null; this.stFeet = null; this.pos.set(x, floorAt(x, z), z); this.yaw = this.yawTarget = yaw; this.path = null; this.walkW = 0; this.root.position.copy(this.pos); this.root.rotation.y = yaw; }
+  place(x, z, yaw) { this.stair = null; this.stFeet = null; this.pos.set(x, floorAt(x, z), z); this.yaw = this.yawTarget = yaw; this.yawV = 0; this.life = null; this.path = null; this.walkW = 0; this.root.position.copy(this.pos); this.root.rotation.y = yaw; }
   walkTo(pts, speed = 1.3) { this.stair = null; this.stFeet = null; this.path = pts.map(p => V3(p[0], 0, p[1])); this.speed = speed; return new Promise(res => { this.arrive = res; }); }
   face(yaw) { this.yawTarget = yaw; }
   faceTo(x, z) { this.yawTarget = Math.atan2(x - this.pos.x, z - this.pos.z); }
   gesture(k) { const a = this.act[k]; a.reset(); a.setEffectiveWeight(1); a.play(); }
   setSad(w) { const a = this.act.sad; if (w > 0 && !a.isRunning()) a.play(); a.setEffectiveWeight(w); }
   update(dt) {
+    if (this.frozen) return; // (burning to ash: caught as he stood, 12o)
     this.time += dt;
+    if (this.ride) { this.path = null; this.yawTarget = this.yaw; } // in the saddle (the getaway, 12g): the horse carries him; whoever seats him sets pos and yaw
     if (this.path) {
       const tg = this.path[0], dx = tg.x - this.pos.x, dz = tg.z - this.pos.z, d = Math.hypot(dx, dz);
       if (d < 0.04) { this.path.shift(); if (!this.path.length) { this.path = null; const r = this.arrive; this.arrive = null; if (r) r(); } }
@@ -93,9 +120,9 @@ class Actor {
     }
     const moving = !!this.path;
     this.walkW = clamp(this.walkW + (moving ? dt * 3.2 : -dt * 3.6), 0, 1);
-    let dy = ((this.yawTarget - this.yaw + Math.PI) % TAU + TAU) % TAU - Math.PI; this.yaw += dy * Math.min(1, dt * 5.5);
+    let dy = ((this.yawTarget - this.yaw + Math.PI) % TAU + TAU) % TAU - Math.PI; { const h = Math.min(dt, 0.05); this.yawV = this.ride ? 0 : clamp((this.yawV || 0) + (dy * 64 - (this.yawV || 0) * 16) * h, -6, 6); if (Math.abs(dy) < 1e-4 && Math.abs(this.yawV) < 1e-3) this.yawV = 0; this.yaw += this.yawV * h; } // (v58: he gathers into a turn and eases out of it)
     if (this.stair) this.updateStair(dt);
-    else if (!this.hang) { const fy = floorAt(this.pos.x, this.pos.z); this.pos.y += (fy - this.pos.y) * Math.min(1, dt * 14); }
+    else if (!this.hang && !this.ride) { const fy = floorAt(this.pos.x, this.pos.z) + (this.yOff || 0); this.pos.y += (fy - this.pos.y) * Math.min(1, dt * 14); } // (yOff: a man ducking down behind a false front)
     this.root.position.copy(this.pos); this.root.rotation.set(0, this.yaw, 0);
     const run = this.act.run; if (run) this.runK += (clamp((this.speed - 1.9) / 0.9, 0, 1) - this.runK) * Math.min(1, dt * 6);
     const rk = run ? this.runK : 0;
@@ -115,14 +142,15 @@ class Actor {
     const B = this.ch.bones;
     if (this.hang) { this.updateFace(dt); this.updateTie(); if (this.extra) this.extra(this, dt); return; }
     if (this.stFeet) this.stairIK();
+    bodyLife(this, dt); // (v58: 09c)
     if (this.pre) this.pre(this, dt); // a stance laid over the clip before the head turns and the arms are solved (the shootout)
     this.updateFace(dt);
     const lw = this.lookPt ? 1 : 0; this.lookW += (lw - this.lookW) * Math.min(1, dt * 4);
-    if (this.lookW > 0.02 && this.lookPt) {
-      B.Head.getWorldPosition(A5); const d = A4.copy(this.lookPt || A5).sub(A5).applyQuaternion(Q4.copy(this.root.quaternion).invert());
-      const yaw = clamp(Math.atan2(d.x, d.z), -1.15, 1.15) * this.lookW, pitch = clamp(Math.atan2(d.y, Math.hypot(d.x, d.z)), -0.6, 0.5) * this.lookW;
-      turnBone(B.Neck, this, yaw * 0.4, -pitch * 0.4, 0); turnBone(B.Head, this, yaw * 0.6, -pitch * 0.6, 0);
-    }
+    { let ty = 0, tp = 0; const yl = this.lookYaw ?? 1.15, lo = this.lookDown ?? -0.6, hi = this.lookUp ?? 0.5; // (lookDown, lookYaw: v53, the noose on his neck holds his chin up)
+      const pt = this.glance && this.glance.t > 0 ? this.glance.p : this.lookPt;
+      if (this.lookW > 0.02 && pt) { B.Head.getWorldPosition(A5); const d = A4.copy(pt).sub(A5).applyQuaternion(Q4.copy(this.root.quaternion).invert()); ty = clamp(Math.atan2(d.x, d.z), -yl, yl) * this.lookW; tp = clamp(Math.atan2(d.y, Math.hypot(d.x, d.z)), lo, hi) * this.lookW; }
+      const L = headTurn(this, ty, tp, dt), yaw = clamp(L.hy, -yl, yl), pitch = clamp(L.hp, Math.min(0, lo), hi), nk = this.lookNeck ?? 0.4; // (v58: a spring, not a slide)
+      if (Math.abs(yaw) + Math.abs(pitch) > 0.002) { turnBone(B.Neck, this, yaw * nk, -pitch * nk, 0); turnBone(B.Head, this, yaw * (1 - nk), -pitch * (1 - nk), -yaw * 0.06); } }
     if (this.talkAmt > 0.01) { const k = this.talkAmt, t = this.time; // speech: small emphasis nods riding the syllables
       turnBone(B.Neck, this, 0, -0.025 * k, 0); turnBone(B.Head, this, Math.sin(t * 2.1) * 0.025 * k, -(0.045 * k + Math.sin(t * 6.3) * 0.015 * k), Math.sin(t * 1.6) * 0.02 * k); }
     if (this.ch.maskTalk) this.ch.maskTalk.value += ((this.talkAmt || 0) - this.ch.maskTalk.value) * Math.min(1, dt * 18);
@@ -133,11 +161,13 @@ class Actor {
       B.Hips.getWorldPosition(A5); const fw = A1.set(0, 0, 1).applyQuaternion(this.root.quaternion), lf = A2.set(1, 0, 0).applyQuaternion(this.root.quaternion);
       for (const [k, s] of [["R", -1], ["L", 1]]) { const ik = this.ik[k]; if (ik.goal === 0 || ik.boundOnly) { ik.boundOnly = true; ik.goal = 1; ik.t.copy(A5).addScaledVector(fw, 0.2).addScaledVector(lf, s * 0.035).add(A3.set(0, -0.02, 0)); } }
     }
+    restArms(this, dt);
     for (const side of ["R", "L"]) {
       const k = this.ik[side]; k.w += (k.goal - k.w) * Math.min(1, dt * (k.fast ? 14 : 7));
       if (k.w > 0.01) { const S = side === "R" ? "Right" : "Left", sh = B[S + "Arm"].getWorldPosition(new THREE.Vector3());
         const pole = k.pole || sh.clone().add(A1.set(side === "R" ? -0.5 : 0.5, -1, -0.4).applyQuaternion(this.root.quaternion));
-        twoBoneIK(B[S + "Arm"], B[S + "ForeArm"], B[S + "Hand"], k.t, pole, k.w); }
+        twoBoneIK(B[S + "Arm"], B[S + "ForeArm"], B[S + "Hand"], k.t, pole, k.w);
+        const hd = this.hold && this.hold[side]; if (hd && hd.s && hd.n && (hd.w ?? 1) > 0) alignHand(this, side, hd.s, hd.n, Math.min(k.w, hd.w ?? 1)); } // (v53: what it holds lies in its grip)
     }
     if (this.grip) this.applyGrip(dt);
     this.updateTie();
@@ -165,9 +195,12 @@ class Actor {
   }
   updateTie() {
     if (!this.ch.spec.bound) return; const B = this.ch.bones;
-    if (!this.tie) { this.tie = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 1, 6), MAT.rope); this.tie.castShadow = true; R.scene.add(this.tie); }
-    const a = B.LeftHand.getWorldPosition(A1), b = B.RightHand.getWorldPosition(A2), d = A3.subVectors(b, a), len = d.length();
-    this.tie.position.copy(a).addScaledVector(d, 0.5); this.tie.scale.set(1, Math.max(0.01, len), 1); this.tie.quaternion.setFromUnitVectors(V_UP, d.normalize());
+    if (!this.tie) { this.tie = new THREE.Group(); const coil = [], n = 4, r = 0.0052; for (let i = 0; i <= n * 14; i++) { const a = i / 14 * TAU; coil.push(V3(Math.cos(a) * 0.036, (i / 14 - n / 2) * 0.0108 + 0.0016 * Math.sin(a * 3 + 1), Math.sin(a) * 0.031)); } // (v58: turns of rope round each wrist, and a hitch between)
+      const g = ropeGeo(coil, r, { sides: 7, seg: 1.1 }), link = ropeGeo([V3(0, -0.5, 0), V3(0.012, -0.2, 0.006), V3(-0.01, 0.15, -0.004), V3(0, 0.5, 0)].map(v => v.clone().setY(v.y * 0.1)), r, { sides: 7, seg: 1.1 });
+      for (const q of [g, g, link]) { const m = new THREE.Mesh(q, MAT.rope); m.castShadow = true; m.frustumCulled = false; this.tie.add(m); } R.scene.add(this.tie); }
+    const a = B.LeftHand.getWorldPosition(A1), b = B.RightHand.getWorldPosition(A2), [cl, cr, link] = this.tie.children, d = A3;
+    for (const [m, w, el] of [[cl, a, B.LeftForeArm], [cr, b, B.RightForeArm]]) { el.getWorldPosition(d).sub(w).normalize(); m.position.copy(w).addScaledVector(d, 0.034); m.quaternion.setFromUnitVectors(V_UP, d); }
+    d.subVectors(cr.position, cl.position); const len = d.length(); link.position.copy(cl.position).addScaledVector(d, 0.5); link.scale.set(1, Math.max(0.05, len / 0.1), 1); link.quaternion.setFromUnitVectors(V_UP, d.normalize());
   }
   // ---- stairs: one tread per step, feet planted with leg IK ----
   climbStairs(k0, k1, T = 0.5) {
@@ -209,8 +242,9 @@ class Actor {
     ch.blink -= dt; let open = dead ? 0 : 1;
     if (ch.blink < 0.14 && !dead) { open = Math.min(1, Math.abs(ch.blink - 0.07) / 0.07); if (ch.blink < 0) ch.blink = (p > 0.3 ? 1.0 : 2.8) + Math.random() * 3; }
     ch.sacc -= dt; if (ch.sacc < 0) { ch.sacc = p > 0.2 ? 0.12 + Math.random() * 0.3 : 0.5 + Math.random() * 1.8; const a = 0.12 + p * 0.38; ch.jit.set((Math.random() - 0.5) * 0.07, (Math.random() - 0.5) * 0.05); ch.gazeT.set((Math.random() - 0.5) * a * 2, (Math.random() - 0.5) * a + p * 0.06, 1).normalize(); }
-    if (this.lookPt && !dead) { // eyes find the thing he is looking at, with small saccades around it
-      ch.head.updateWorldMatrix(true, false); const lp = ch.head.worldToLocal(A4.copy(this.lookPt)).sub(A5.set(-0.095, 1.655, 1.7)).normalize();
+    const seen = this.glance && this.glance.t > 0 ? this.glance.p : this.lookPt;
+    if (seen && !dead) { // eyes find the thing he is looking at, with small saccades around it
+      ch.head.updateWorldMatrix(true, false); const lp = ch.head.worldToLocal(A4.copy(seen)).sub(A5.set(-0.095, 1.655, 1.7)).normalize();
       ch.gazeT.set(lp.x / Math.max(lp.z, 0.3) + ch.jit.x, lp.y / Math.max(lp.z, 0.3) + ch.jit.y, 1); }
     ch.gazeT.set(clamp(ch.gazeT.x / ch.gazeT.z, -0.45, 0.45), clamp(ch.gazeT.y / ch.gazeT.z, -0.32, 0.3), 1).normalize();
     ch.gaze.lerp(ch.gazeT, Math.min(1, dt * 30)).normalize();

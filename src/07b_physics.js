@@ -81,6 +81,9 @@ class RopeSim {
   load(s) { this.x.set(s.x); this.v.fill(0); this.p.set(s.x); this.cut = -1; }
 }
 // ---- a tube mesh with a fixed vertex budget, re-skinned onto the particle chain each frame (Catmull-Rom smoothed, parallel-transport frames) ----
+// three-strand rope: how far out its surface stands at u (0..1 round it) and which way that faces: [radius, normal out, normal round]
+const ROPE_LAY = 0.115, _lobes = new Map();
+function ropeLobe(u) { const key = Math.round(u * 720); let q = _lobes.get(key); if (q) return q; const f = v => { const a = (((v * 3) % 1 + 1) % 1 - 0.5) * TAU / 3, c = 0.43, d = 0.57; return c * Math.cos(a) + Math.sqrt(d * d - Math.pow(c * Math.sin(a), 2)); }, r = f(u), dr = (f(u + 0.004) - f(u - 0.004)) / (0.008 * TAU), l = Math.hypot(r, dr); q = [r, r / l, -dr / l]; _lobes.set(key, q); return q; }
 class RopeTube {
   constructor(nPts, sub, radial, radius, mat) {
     this.np = nPts; this.sub = sub; this.m = (nPts - 1) * sub + 1; this.rad = radial; this.r = radius;
@@ -107,10 +110,11 @@ class RopeTube {
       const a = pts[Math.max(0, i - 1)], b = pts[Math.min(m - 1, i + 1)]; T.subVectors(b, a).normalize(); if (i > 0) len += pts[i].distanceTo(pts[i - 1]);
       if (i === 0) { N.set(0, 0, 1); if (Math.abs(T.z) > 0.9) N.set(1, 0, 0); }
       N.addScaledVector(T, -N.dot(T)); if (N.lengthSq() < 1e-8) N.set(T.y, -T.x, 0.3).addScaledVector(T, -N.dot(T)); N.normalize(); B.crossVectors(T, N);
-      for (let j = 0; j <= R; j++) { const a2 = j / R * TAU, c = Math.cos(a2), s = Math.sin(a2), k = (i * (R + 1) + j);
-        const nx = N.x * c + B.x * s, ny = N.y * c + B.y * s, nz = N.z * c + B.z * s;
-        nor[k * 3] = nx; nor[k * 3 + 1] = ny; nor[k * 3 + 2] = nz; pos[k * 3] = pts[i].x + nx * this.r; pos[k * 3 + 1] = pts[i].y + ny * this.r; pos[k * 3 + 2] = pts[i].z + nz * this.r;
-        uv[k * 2] = j / R; uv[k * 2 + 1] = len * 3; }
+      // the rings turn with the lay of the rope, so its three strands run up the mesh and stand out from it
+      const tw = -len / ROPE_LAY * TAU; for (let j = 0; j <= R; j++) { const a2 = j / R * TAU + tw, c = Math.cos(a2), s = Math.sin(a2), k = (i * (R + 1) + j), q = ropeLobe(j / R), rr = this.r * q[0];
+        const ox = N.x * c + B.x * s, oy = N.y * c + B.y * s, oz = N.z * c + B.z * s, tx = B.x * c - N.x * s, ty = B.y * c - N.y * s, tz = B.z * c - N.z * s, nx = ox * q[1] + tx * q[2], ny = oy * q[1] + ty * q[2], nz = oz * q[1] + tz * q[2];
+        nor[k * 3] = nx; nor[k * 3 + 1] = ny; nor[k * 3 + 2] = nz; pos[k * 3] = pts[i].x + ox * rr; pos[k * 3 + 1] = pts[i].y + oy * rr; pos[k * 3 + 2] = pts[i].z + oz * rr;
+        uv[k * 2] = j / R; uv[k * 2 + 1] = len / ROPE_LAY; }
     }
     this.geo.attributes.position.needsUpdate = true; this.geo.attributes.normal.needsUpdate = true; this.geo.attributes.uv.needsUpdate = true;
     this.geo.boundingSphere = null; this.length = len;
@@ -126,7 +130,7 @@ function setTrapOpen(dt, target) {
       d.vel += (G * Math.cos(d.ang) - 0.55 * d.vel) * h; d.ang += d.vel * h;
       if (d.ang > STOP) { d.ang = STOP; const sp = d.vel; d.vel = -d.vel * 0.32;
         if (sp > 1.2) { const at = V3(LAY.trap.x + d.side * LAY.trap.w * 0.5, LAY.plat.h - w, LAY.trap.z);
-          if (!d.slams) { if (d.side > 0) { Sound.bang(at); CAM.shake = Math.max(CAM.shake || 0, 0.7); kickLanterns(1); } } else if (sp > 2) Sound.knock(at, Math.min(1, sp / 6)); d.slams++; } }
+          if (!d.slams) { if (d.side > 0) { Sound.bang(at); CAM.shake = Math.max(CAM.shake || 0, 0.7); kickLanterns(1); crowsStartle(at, 25, 1.2, 3.4); } } else if (sp > 2) Sound.knock(at, Math.min(1, sp / 6)); d.slams++; } }
       if (d.ang < 0) { d.ang = 0; d.vel = Math.abs(d.vel) * 0.2; }
     }
     d.pivot.rotation.z = d.side * d.ang;
@@ -201,16 +205,13 @@ function buildSmoke() {
   const srcs = WORLD.chimneys || []; if (!srcs.length) return;
   const per = 22, n = srcs.length * per, pos = new Float32Array(n * 3), alpha = new Float32Array(n), size = new Float32Array(n);
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("alpha", new THREE.BufferAttribute(alpha, 1)); g.setAttribute("size", new THREE.BufferAttribute(size, 1));
-  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { map: { value: TEX.dust }, col: { value: new THREE.Color(0.5, 0.48, 0.47) }, scale: { value: 300 } },
-    vertexShader: "attribute float alpha, size; varying float vA; uniform float scale; void main(){ vA = alpha; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = size * scale / -mv.z; gl_Position = projectionMatrix * mv; }",
-    fragmentShader: "uniform sampler2D map; uniform vec3 col; varying float vA; void main(){ float a = texture2D(map, gl_PointCoord).a * vA; if (a < 0.004) discard; gl_FragColor = vec4(col, a); }" });
+  const m = billowMat(0xa8a49c, { attr: true, near: 1.5, floor: -99 });
   SMOKE.pts = new THREE.Points(g, m); SMOKE.pts.frustumCulled = false; R.scene.add(SMOKE.pts);
   srcs.forEach((s, si) => { for (let k = 0; k < per; k++) SMOKE.list.push({ src: s, age: k / per * 7, life: 7, p: s.clone(), v: new THREE.Vector3(0, 0.6, 0) }); });
   for (let k = 0; k < 220; k++) updateSmoke(1 / 30); // already drifting when the curtain goes up
 }
 function updateSmoke(dt) {
   if (!SMOKE.pts) return; const g = SMOKE.pts.geometry, pos = g.attributes.position.array, al = g.attributes.alpha.array, sz = g.attributes.size.array;
-  SMOKE.pts.material.uniforms.scale.value = R.h * R.dpr * 0.5 / Math.tan(THREE.MathUtils.degToRad(R.camera.fov) / 2);
   SMOKE.list.forEach((q, i) => {
     q.age += dt; if (q.age > q.life) { q.age = 0; q.p.copy(q.src); q.v.set((Math.random() - 0.5) * 0.1, 0.55 + Math.random() * 0.2, (Math.random() - 0.5) * 0.1); }
     q.v.x += (WIND.v.x * 0.8 - q.v.x) * dt * 0.6; q.v.z += (WIND.v.z * 0.8 - q.v.z) * dt * 0.6; q.v.y *= 1 - dt * 0.12;

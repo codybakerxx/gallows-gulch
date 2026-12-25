@@ -80,7 +80,8 @@ function bakeStatic(meshes) {
     m.updateMatrixWorld(true);
     const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
     g.applyMatrix4(m.matrixWorld);
-    for (const k of Object.keys(g.attributes)) if (!["position", "normal", "uv"].includes(k)) g.deleteAttribute(k);
+    for (const k of Object.keys(g.attributes)) if (!["position", "normal", "uv"].includes(k) && !(k === "color" && m.material.vertexColors)) g.deleteAttribute(k);
+    if (m.material.vertexColors && !g.attributes.color) g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3));
     if (!g.attributes.uv) g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
     const key = m.material.uuid; if (!groups.has(key)) groups.set(key, { mat: m.material, geos: [] }); groups.get(key).geos.push(g);
   }
