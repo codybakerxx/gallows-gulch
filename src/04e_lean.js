@@ -57,7 +57,17 @@ const _lnRay = new THREE.Ray(), _lnInv = new THREE.Matrix4(), _lnSph = new THREE
     dr.start = s0; dr.count = c0; this.geometry = g0; }; }
 
 // ---- culled by where they really are: three goes by one copy's own ball for an instanced mesh, so it never culls them; here each has a ball round all its copies ----
-{ const plain = THREE.Frustum.prototype.intersectsObject; THREE.Frustum.prototype.intersectsObject = function (o) { return o.cullBall ? this.intersectsSphere(o.cullBall) : plain.call(this, o); }; }
+{ const plain = THREE.Frustum.prototype.intersectsObject, man = new THREE.Sphere(new THREE.Vector3(), 1.75);
+  THREE.Frustum.prototype.intersectsObject = function (o) { const b = o.cullBone; if (b !== undefined) { const e = b.matrixWorld.elements; man.center.set(e[12], e[13], e[14]); return this.intersectsSphere(man); } return o.cullBall ? this.intersectsSphere(o.cullBall) : plain.call(this, o); }; }
+// a man (or the hangman's guests): he's in view if a ball round his hips is, wherever his pose has put his arms. What his own update puts in
+// place each frame is marked, and his bones aren't sent to the graphics card again on a frame when he's held
+function leanActor(a) {
+  const hips = a.ch.bones.Hips, S = new Set(); if (!hips) return;
+  a.root.traverse(o => { if (o.isBone) for (let p = o; p && p !== a.root && !p.posed; p = p.parent) p.posed = true; });
+  a.root.traverse(o => { if (o.isSkinnedMesh) { o.posed = true; S.add(o.skeleton); } if (o.isMesh && !o.frustumCulled) { o.cullBone = hips; o.frustumCulled = true; } }); a.skels = [...S];
+}
+function leanHold(a, on) { a.held = on; for (const k of a.skels || []) k.held = on; }
+{ const plain = THREE.Skeleton.prototype.update; THREE.Skeleton.prototype.update = function () { if (!this.held || !this.sent) { this.sent = true; plain.call(this); } }; }
 const _lnM = new THREE.Matrix4(), _lnV = new THREE.Vector3(), _lnB = new THREE.Box3();
 function leanBall(im) { // (its copies' places, in the world; a copy put away at scale 0 still counts, at its place)
   const g = im.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const c = g.boundingSphere.center, r = g.boundingSphere.radius, balls = []; _lnB.makeEmpty();
@@ -154,12 +164,16 @@ function leanNear(SM, base, lights, scene, camera, cam3) {
 // ---- placed only if it's seen ----
 // three works out every thing's place in the world each frame, hidden or not. This leaves out what's hidden (it's caught up the moment it
 // shows) and what never moves
+let POSED = false; // (inside a man whose bones were all put in place by his own update this frame)
 function leanPlace(o, force) {
+  const a = o.actor; if (a !== undefined) { if (a.held) return; if (a.fresh) { a.fresh = false; o.updateMatrix(); if (o.visible && leanSame(o.matrix.elements, o.matrixWorld.elements)) { const was = POSED; POSED = true; const C = o.children; for (let i = 0, n = C.length; i < n; i++) leanPlace(C[i], false); POSED = was; return; } } }
+  if (POSED && !force && o.posed) { if (o.visible) { const C = o.children; for (let i = 0, n = C.length; i < n; i++) leanPlace(C[i], false); } return; }
   if (o.matrixAutoUpdate) o.updateMatrix();
   if (o.matrixWorldNeedsUpdate || force) { if (o.parent === null) o.matrixWorld.copy(o.matrix); else o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix); o.matrixWorldNeedsUpdate = false; force = true;
     if (o.isSkinnedMesh) { if (o.bindMode === "attached") o.bindMatrixInverse.copy(o.matrixWorld).invert(); else if (o.bindMode === "detached") o.bindMatrixInverse.copy(o.bindMatrix).invert(); } }
   if (!o.visible) return; const C = o.children; for (let i = 0, n = C.length; i < n; i++) leanPlace(C[i], force);
 }
+function leanSame(a, b) { for (let i = 0; i < 16; i++) if (Math.abs(a[i] - b[i]) > 1e-9) return false; return true; }
 
 // ---- the people, the horses and what they carry ----
 // They move, so how fine they're drawn goes by where each is now. What's tiny on them is listed too, to be left out when it can't be seen

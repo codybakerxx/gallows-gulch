@@ -136,6 +136,12 @@ function buildCrowd() {
   for (let i = 0; i < n; i++) { const c = CROWD_SPECS[i], a = new Actor(Object.assign({ boots: 0x2e2016, gloves: 0x6a5038, lod: true }, c.spec), "crowd" + i);
     a.place(c.pos[0], c.pos[1], Math.atan2(LAY.plat.x - c.pos[0], LAY.plat.z - c.pos[1])); a.lookPt = V3(LAY.plat.x, 3.6, LAY.plat.z); a.gestureT = 3 + Math.random() * 6; LIFE.crowd.push(a); }
 }
+// (v59: the townsfolk standing about at a distance are moved every other frame, half of them on one and half on the next, so long as the
+// frames are coming quickly enough that nobody could tell; those out of view, every third. Close to, walking or in a fight: every frame)
+const _crF = new THREE.Frustum(), _crM = new THREE.Matrix4(), _crS = new THREE.Sphere(new THREE.Vector3(), 2);
 function updateCrowd(dt, mood) {
-  for (const a of LIFE.crowd) { if (!a.root.visible) continue; if (!a.siege) crowdLife(a, dt, LIFE.crowd, !!(a.ch.spec.body && a.ch.spec.body.skirt)); else if (a.glance) a.glance.t = 0; a.update(dt); if (a.siege) continue; a.gestureT -= dt; if (a.gestureT < 0) { a.gestureT = 5 + Math.random() * 9; if (Math.random() < 0.5 + mood * 0.3) a.gesture(Math.random() < 0.6 ? "shake" : "agree"); } }
+  const C = R.camera, n = LIFE.tick = (LIFE.tick || 0) + 1; _crF.setFromProjectionMatrix(_crM.multiplyMatrices(C.projectionMatrix, C.matrixWorldInverse)); let i = 0;
+  for (const a of LIFE.crowd) { i++; if (!a.root.visible) continue;
+    let h = dt + (a.owed || 0); if (!a.siege && !a.frozen && !a.path && a.walkW < 0.02 && !(a.flinchT > 0)) { _crS.center.copy(a.pos).y += 1; const seen = _crF.intersectsSphere(_crS), every = !seen ? 3 : a.pos.distanceToSquared(C.position) > 72 ? 2 : 1; if (every > 1 && (n + i) % every && h + dt < 0.052) { a.owed = h; leanHold(a, true); continue; } } a.owed = 0;
+    if (!a.siege) crowdLife(a, h, LIFE.crowd, !!(a.ch.spec.body && a.ch.spec.body.skirt)); else if (a.glance) a.glance.t = 0; a.update(h); if (a.siege) continue; a.gestureT -= h; if (a.gestureT < 0) { a.gestureT = 5 + Math.random() * 9; if (Math.random() < 0.5 + mood * 0.3) a.gesture(Math.random() < 0.6 ? "shake" : "agree"); } }
 }

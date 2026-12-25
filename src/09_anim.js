@@ -89,9 +89,19 @@ function turnBone(bone, actor, yaw, pitch, roll) {
   bone.getWorldQuaternion(Q3); Q1.multiply(Q3);
   bone.parent.getWorldQuaternion(Q4).invert(); bone.quaternion.copy(Q4.multiply(Q1)); bone.updateMatrixWorld(true);
 }
+// (v59: while a man's pose is worked out, every bone's place in the world is kept right as he goes, so where a joint is can be read straight
+// off, without working its whole chain out again from the ground up. That was 2,400 times a frame. The fingers wait for the end: nothing
+// before then needs more of them than the odd knuckle, which is worked out when it's asked for)
+let POSING = false;
+{ const O = THREE.Object3D.prototype, B = THREE.Bone.prototype, p = new THREE.Vector3(), s = new THREE.Vector3();
+  B.getWorldPosition = function (t) { return POSING && !this.finger ? t.setFromMatrixPosition(this.matrixWorld) : O.getWorldPosition.call(this, t); };
+  B.getWorldQuaternion = function (t) { if (!POSING || this.finger) return O.getWorldQuaternion.call(this, t); this.matrixWorld.decompose(p, t, s); return t; };
+  B.updateMatrixWorld = function (force) { if (POSING && this.finger === 1) return; O.updateMatrixWorld.call(this, force); }; }
+function fingersOf(ch) { const L = []; for (const S of ["Left", "Right"]) { const h = ch.bones[S + "Hand"]; if (h) for (const f of h.children) if (f.isBone && /Hand(Thumb|Index|Middle|Ring|Pinky)1$/.test(f.name)) { L.push(f); f.traverse(o => { if (o.isBone) o.finger = o === f ? 1 : 2; }); } } return L; }
 class Actor {
   constructor(spec, name) {
     this.name = name; this.ch = buildCharacter(spec); this.root = new THREE.Group(); this.root.add(this.ch.root); R.scene.add(this.root);
+    this.root.actor = this; this.fresh = this.held = false; this.fingers = fingersOf(this.ch); leanActor(this);
     this.mixer = new THREE.AnimationMixer(this.ch.root); this.act = {};
     for (const n of ["idle", "walk"]) { const a = this.mixer.clipAction(CHAR.clips[n]); a.play(); this.act[n] = a; }
     this.act.walk.setEffectiveWeight(0);
@@ -110,6 +120,7 @@ class Actor {
   gesture(k) { const a = this.act[k]; a.reset(); a.setEffectiveWeight(1); a.play(); }
   setSad(w) { const a = this.act.sad; if (w > 0 && !a.isRunning()) a.play(); a.setEffectiveWeight(w); }
   update(dt) {
+    if (this.held) leanHold(this, false); if (this.skels) for (const k of this.skels) k.sent = false;
     if (this.frozen) return; // (burning to ash: caught as he stood, 12o)
     this.time += dt;
     if (this.ride) { this.path = null; this.yawTarget = this.yaw; } // in the saddle (the getaway, 12g): the horse carries him; whoever seats him sets pos and yaw
@@ -136,7 +147,8 @@ class Actor {
       this.prevPh = ph; }
     if (this.hang) this.updateHang(dt);
     this.root.updateMatrixWorld(true);
-    this.procedural(dt);
+    POSING = true; try { this.procedural(dt); } finally { POSING = false; } for (const f of this.fingers) f.updateMatrixWorld(true);
+    this.fresh = true; // (every bone's in its place: 04e needn't do it again)
   }
   procedural(dt) {
     const B = this.ch.bones;
