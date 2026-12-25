@@ -1,6 +1,6 @@
 // ---------- SKY (v58): two photographed skies (HDRI Haven, CC0: winter_lake_01 for the afternoon, the_sky_is_on_fire for sunset) carry the
 // light: the town sees them, reflects them and is lit by them, and the sun, the haze and the bounce off the ground are matched to them ----------
-const SKY = { mesh: null, uniforms: null, sunDir: new THREE.Vector3(), sun: null, hemi: null, pmrem: null, envRT: null, envDusk: -1, scene: null, dusk: 0, horizon: new THREE.Color() };
+const SKY = { mesh: null, uniforms: null, sunDir: new THREE.Vector3(), sun: null, hemi: null, pmrem: null, envRT: null, scene: null, dusk: 0, horizon: new THREE.Color() };
 const SUN_AZ = Math.atan2(-0.835, -0.55) + 0.05; // down the main street; direction (x,z) = (cos, sin)
 // what was measured in the pictures (linear): the sky's whole light on flat ground (over pi), the haze low down away from the sun and under it, and
 // how high their suns stand (radians). gain evens the two exposures; wb takes some of the violet out of the sunset; sun is the colour and strength of the direct light that goes with each
@@ -78,12 +78,8 @@ function setDusk(d, forceEnv) {
   SKY.hemi.color.setRGB(E[0], E[1], E[2]); SKY.hemi.groundColor.setRGB(...gr); SKY.hemi.intensity = 0.22 * (SKY.hemiK ?? 1);
   SKY.fill.intensity = 0.3; SKY.fill.color.setRGB(gr[0] * 1.9, gr[1] * 1.9, gr[2] * 1.9);
   R.scene.fog.color.copy(SKY.horizon); R.scene.fog.density = lerp(0.0008, 0.0011, d) * (SKY.fogK ?? 1);
-  if (forceEnv || Math.abs(d - SKY.envDusk) > 0.12) updateEnv(d);
+  if (forceEnv) updateEnv(); else glowSet(d); // (the sky's light and the street's reflections, mixed for this moment: 04c)
 }
 // the sky, prefiltered, lights and reflects in everything
-function updateEnv(d) {
-  SKY.envDusk = d; const U = SKY.uniforms; U.bake.value = 1;
-  const rt = SKY.pmrem.fromScene(SKY.scene, 0, 0.1, 100); U.bake.value = 0;
-  if (SKY.envRT) SKY.envRT.dispose(); SKY.envRT = rt; R.scene.environment = rt.texture;
-}
+function updateEnv() { const U = SKY.uniforms; U.bake.value = 1; const rt = SKY.pmrem.fromScene(SKY.scene, 0, 0.1, 100); U.bake.value = 0; SKY.envRT = rt; R.scene.environment = rt.texture; }
 function updateSky(t, cam) { SKY.mesh.position.copy(cam.position); }

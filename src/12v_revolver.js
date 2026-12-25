@@ -16,7 +16,8 @@ async function prepRevolver(gltf) {
   const fr = new THREE.Group(); fr.rotation.y = -Math.PI / 2; fr.scale.setScalar(REV_SCALE); fr.position.set(0, 0.035 - REV_BORE[1] * REV_SCALE, 0.2 - REV_BORE[0] * REV_SCALE); proto.add(fr);
   const into = { Revolver: fr }; for (const nm of ["Hammer", "Trigger", "Cylinder"]) { const p = top.getObjectByName(nm), g = new THREE.Group(); g.name = nm; g.position.copy(p.position); fr.add(g); into[nm] = g; }
   const rel = new THREE.Matrix4(), inv = new THREE.Matrix4();
-  src.traverse(o => { if (!o.isMesh) return; let pv = o.parent; while (pv && !into[pv.name]) pv = pv.parent; if (!pv) return; // (each part under its own pivot)
+  const all = []; src.traverse(o => { if (o.isMesh) all.push(o); });
+  for (const o of all) { let pv = o.parent; while (pv && !into[pv.name]) pv = pv.parent; if (!pv) continue; if ($("loading").hidden) await leanWait(); // (each part under its own pivot; one at a time if you're already playing)
     const a = o.geometry.attributes, ud = o.geometry.userData, g = new THREE.BufferGeometry(), n = a.position.count;
     const fl = (attr, it, f) => { const arr = new Float32Array(n * it); for (let i = 0; i < n; i++) for (let k = 0; k < it; k++) arr[i * it + k] = f(attr, i, k); return new THREE.BufferAttribute(arr, it); };
     const get = (attr, i, k) => k === 0 ? attr.getX(i) : k === 1 ? attr.getY(i) : attr.getZ(i);
@@ -25,7 +26,7 @@ async function prepRevolver(gltf) {
     if (a.uv2) g.setAttribute("uv2", fl(a.uv2, 2, get));
     g.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(o.geometry.index.array) : new Uint16Array(o.geometry.index.array), 1));
     rel.copy(inv.copy(pv.matrixWorld).invert()).multiply(o.matrixWorld); g.applyMatrix4(rel); g.computeBoundingSphere();
-    const mat = o.material; mat.envMapIntensity = 1.15; const m = new THREE.Mesh(g, mat); m.name = o.name; into[pv.name === "Revolver" ? "Revolver" : pv.name].add(m); });
+    const mat = o.material; mat.envMapIntensity = 1.15; const m = new THREE.Mesh(g, mat); m.name = o.name; into[pv.name === "Revolver" ? "Revolver" : pv.name].add(m); }
   proto.updateMatrixWorld(true); await leanMovers(proto, 1); for (const L of ["lods", "tiny"]) LEAN[L] = LEAN[L].filter(q => { let p = q.o || q; while (p.parent) p = p.parent; return p !== proto; }); // (v59: the plainer shapes it's drawn with from further off, made a piece at a time so nothing stops for it: 04e)
   REV.proto = proto; for (const h of REV.holders) revFill(h); if (typeof SIEGE !== "undefined") SIEGE.occ = null; // (put into every place it's already shown)
 }

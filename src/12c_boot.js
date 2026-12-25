@@ -27,7 +27,8 @@ function wireUI() {
   const unlockAll = () => { Sound.unlock(); if (!Sound.muted && !musicStarted) { musicStarted = true; Sound.startMusic(); } };
   for (const ev of ["pointerdown", "touchend", "click", "keydown"]) document.addEventListener(ev, unlockAll, { capture: true, passive: true });
   $("vol").addEventListener("input", e => { Sound.resume(); Sound.setVolume(e.target.value / 100); savePrefs(); });
-  $("gfx").addEventListener("change", e => { setQuality(e.target.value === "auto" ? pickTier() : e.target.value); savePrefs(); });
+  $("gfx").addEventListener("change", e => { const v = e.target.value; setQuality(v === "auto" ? pickTier() : v); paceAuto(v === "auto"); savePrefs(); });
+  $("showFps").addEventListener("change", e => { paceShowSet(e.target.checked); savePrefs(); });
   $("stage").addEventListener("pointerdown", e => {
     if (e.target.closest("button,#hintBox")) return;
     if (FREE.on) { if ((SIEGE.phase === "window" || SIEGE.phase === "late") && siegeTap(e)) { freeReset(); return; } if (revolverTap(e) || doorTap(e)) return; /* (the sword can still be taken up with the sign away: v41) */ if (PLAY.on && MAN.hang) { const [sx, sy] = playLocal(e); if (playPick(sx, sy) !== null) { playDown(e); return; } } lookDown(e, "free"); if (e.cancelable) e.preventDefault(); return; } // (a sign put away: look round, 12p)
@@ -74,21 +75,12 @@ function closeMenu() {
   if (STATE.roundId === MENU_UNDER.round) for (const el of MENU_UNDER.els) el.hidden = false; // (still the same round: the sign it covered comes back)
   MENU_UNDER.els = [];
 }
-function setQuality(tier) {
-  if (!TIERS[tier] || tier === R.tier) return; R.tier = tier; const T = TIERS[tier];
-  if (R.bloom) R.bloom.enabled = T.bloom;
-  const s = SKY.sun.shadow; s.mapSize.set(T.shadow, T.shadow); if (s.map) { s.map.dispose(); s.map = null; }
-  { const rt = R.composer.renderTarget2, n = R.webgl2 ? T.msaa : 0; if (rt.samples !== n) { rt.samples = n; rt.dispose(); } }
-  resizeRenderer(R.w, R.h);
-}
 function setProgress(p, label) { $("loadBar").style.width = Math.round(p * 100) + "%"; if (label) $("loadText").textContent = label; }
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
-async function loadGLB(url) { // models ship as base64 text so the host serves them
-  const r = await fetch(url + ".txt"); if (!r.ok) throw new Error("HTTP " + r.status + " for " + url);
-  const s = atob((await r.text()).trim()), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
-  return new Promise((res, rej) => new THREE.GLTFLoader().parse(b.buffer, "", res, rej));
-}
-async function loadBin(url) { const r = await fetch(url + ".txt"); if (!r.ok) throw new Error("HTTP " + r.status + " for " + url); const s = atob((await r.text()).trim()), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b.buffer; }
+async function loadGLB(url) { const b = await loadBin(url); return new Promise((res, rej) => new THREE.GLTFLoader().parse(b, "", res, rej)); }
+async function loadBin(url) { // models ship as base64 text so the host serves them; (v59: turned back a slice at a time, so it isn't felt if the game's up by then)
+  const r = await fetch(url + ".txt"); if (!r.ok) throw new Error("HTTP " + r.status + " for " + url); const t = (await r.text()).trim(), b = new Uint8Array(t.length / 4 * 3 - (t.endsWith("==") ? 2 : t.endsWith("=") ? 1 : 0)), N = 1 << 19; let k = 0;
+  for (let at = 0; at < t.length; at += N) { const s = atob(t.slice(at, at + N)); for (let i = 0; i < s.length; i++) b[k++] = s.charCodeAt(i); if ($("loading").hidden) await nextFrame(); } return b.buffer; }
 const ASSETS = window.GULCH_ASSETS || "models/";
 async function boot() {
   const prefs = loadPrefs();
@@ -96,18 +88,19 @@ async function boot() {
   if (prefs.len in LEN_RANGE) STATE.len = prefs.len; if (prefs.diff in DIFF && prefs.v >= 2) STATE.diff = prefs.diff; STATE.best = prefs.best | 0;
   if (typeof prefs.vol === "number") { $("vol").value = prefs.vol; Sound.setVolume(prefs.vol / 100); }
   if (prefs.muted) { Sound.setMuted(true); $("muteBtn").innerHTML = soundIcon(false); $("muteBtn").setAttribute("aria-pressed", "false"); $("soundBtn").textContent = "Sound: Off"; $("soundBtn").setAttribute("aria-pressed", "false"); }
-  if (prefs.gfx) $("gfx").value = prefs.gfx;
+  if (prefs.gfx) $("gfx").value = prefs.gfx; $("showFps").checked = !!prefs.fps; paceShowSet(!!prefs.fps);
   STATE.reduceMotion = typeof prefs.motion === "boolean" ? prefs.motion : matchMedia("(prefers-reduced-motion: reduce)").matches; $("motion").checked = STATE.reduceMotion;
   STATE.cliffSeen = !!prefs.cliff; STATE.bestRide = prefs.ride | 0; STATE.rides = prefs.rides | 0;
   buildKeyboard(); wireUI(); bookInit(); hud();
   const forced = new URLSearchParams(location.search).get("tier");
-  const tier = pickTier(forced || ($("gfx").value === "auto" ? null : $("gfx").value)); TEXQ = TIERS[tier].tex;
+  const tier = pickTier(forced || ($("gfx").value === "auto" ? null : $("gfx").value)); TEXQ = TIERS[tier].tex; paceAuto(!forced && $("gfx").value === "auto");
   patchFog(SUN_AZ); initRenderer($("scene"), tier); onResize();
   setProgress(0.05, "Loading fonts…");
   try { await Promise.race([Promise.all(['100px "Permanent Marker"', '60px "Sancreek"', '700 30px "Zilla Slab"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
   Sound.loadSong((window.GULCH_AUDIO || "audio/") + "soundtrack.mp3"); Sound.preloadVoices(Object.values(VOICE_LINES).map(v => v[0]));
   const models = Promise.all(["Xbot.glb", "LeePerrySmith.glb", "Horse.glb"].map(f => (f === "Horse.glb" ? loadBin : loadGLB)(ASSETS + f)).concat(loadBin(ASSETS + "people.glb").then(readWear), loadBin(ASSETS + "heads.glb"), loadGLB(ASSETS + "RevolverLow.glb").then(prepGunLow)));
   const tl = new THREE.TextureLoader(), skins = {}, skinT = Promise.all(["skin_w1.jpg", "skin_w2.jpg", "skin_w3.jpg", "skin_m1.jpg", "skin_m2.jpg", "skin_m3.jpg", "skin_m4.jpg", "skin_m5.jpg", "skin_hand.jpg", "hair_m.webp", "horse_n.jpg", "horsehair.webp"].map(f => tl.loadAsync(ASSETS + f).then(t => { skins[f.split(".")[0]] = t; })));
+  const late = [loadGLB(ASSETS + "Revolver.glb"), loadGLB(ASSETS + "ARC09.glb")]; for (const p of late) p.catch(() => {}); // (your revolver, 12v, and the shootout's laser, 12k: the game opens without them if they're slow to come)
   const texs = Promise.all(["Map-COL.jpg", "Infinite-Level_02_Tangent_SmoothUV.jpg", "skin-spec.jpg"].map(f => tl.loadAsync(ASSETS + f)));
   setProgress(0.12, "Weathering the lumber…"); await nextFrame();
   try { await loadSkies(tl, ASSETS, ["sky_day.jpg", "sky_dusk.jpg"]); await loadPhotos(tl, ASSETS, ["dirt_c.webp", "dirt_n.jpg", "dirt_o.webp", "scrub_c.webp", "scrub_n.jpg", "scrub_o.webp", "cliff_c.webp", "cliff_n.jpg", "cliff_o.webp", "stone_c.webp", "stone_n.jpg", "stone_o.webp",
@@ -132,27 +125,20 @@ async function boot() {
   HOST.onStep = stepSnd(true); MAN.onStep = stepSnd(false, 1.25); EXEC.onStep = stepSnd(false, 0.9);
   MAN.onBreath = (a, p) => { if (p > 0.35) Sound.breath(a.ch.bones.Head.getWorldPosition(new THREE.Vector3()), p); };
   KEY_LIGHT = new THREE.PointLight(0xffd9b8, 0, 3.5, 2); R.scene.add(KEY_LIGHT);
-  buildCrowd(); prepHorse(horse, skins); buildHerd(); buildVultures(); buildSiege(); buildAmmo(); buildSolids(); buildGunProp(); buildArmedUI(); buildRangeDoor(); buildRangeUI(); buildBell(); buildChase(); buildFreeLook(); buildCrows(); buildTargets(); buildTownBreakables(); for (const s of BRK.sets) for (const m of s.meshes) if (m.castShadow) m.layers.enable(3), m.layers.enable(4); await leanTown(moves); /* (what nobody sees is left out from here on: 04e) */ Sound.crowGate = () => !CHASE.on; // (the distant crows are heard about the town, not out on the getaway)
+  buildCrowd(); prepHorse(horse, skins); buildHerd(); buildVultures(); buildSiege(); buildAmmo(); buildSolids(); buildGunProp(); buildArmedUI(); buildRangeDoor(); buildRange(); buildRangeUI(); buildBell(); buildChase(); buildFreeLook(); buildCrows(); buildTargets(); buildTownBreakables(); for (const s of BRK.sets) for (const m of s.meshes) if (m.castShadow) m.layers.enable(3), m.layers.enable(4); await leanTown(moves); /* (what nobody sees is left out from here on: 04e) */ Sound.crowGate = () => !CHASE.on; // (the distant crows are heard about the town, not out on the getaway)
   setProgress(0.95, "Saddling up…"); shot("intro", 0); resetScene(); boardDraw();
-  await nextFrame(); siegePrecompile(true); ashPrecompile(true); meatPrecompile(true); try { R.renderer.compile(R.scene, R.camera); } catch (e) { console.warn("precompile", e); } meatPrecompile(false); ashPrecompile(false); siegePrecompile(false);
-  Sound.preloadClips(SIEGE_CLIPS);
-  for (let i = 0; i < 3; i++) { await nextFrame(); tick(performance.now()); if (!i) { mirrorInit(); await nextFrame(); } }
+  let up = false; const own = [late[0].then(g => prepRevolver(g)).then(() => up && warmLate(REV.holders)).catch(e => console.warn("detailed revolver unavailable", e)), late[1].then(g => prepLaser(g)).then(() => up && warmLate([LASER.crate, SIEGE.vm.gun])).catch(e => console.warn("laser gun unavailable", e))];
+  await nextFrame(); await Promise.race([Promise.all(own), new Promise(r => setTimeout(r, 4000))]); up = true;
+  Sound.preloadClips(SIEGE_CLIPS); Sound.ready0();
+  await nextFrame(); tick(performance.now()); mirrorInit(); setProgress(0.98); await nextFrame(); await warmUp();
+  for (let i = 0; i < 2; i++) { await nextFrame(); tick(performance.now()); }
+  if (PACE.on) { shot("wide", 0); tick(performance.now()); paceTune(); shot("intro", 0); await nextFrame(); } // (how rich a picture this device can draw sixty times a second: 12y)
   $("loading").hidden = true; openMenu(); shot("wide", 4);
-  loadGLB(ASSETS + "Revolver.glb").then(prepRevolver).catch(e => console.warn("detailed revolver unavailable", e)); // (v56: your revolver, 12v: the simple one stands in till it's in)
-  loadGLB(ASSETS + "ARC09.glb").then(prepLaser).catch(e => console.warn("laser gun unavailable", e)); // (the shootout's laser, 12k: fetched once the game's up)
   last = performance.now(); requestAnimationFrame(loop);
 }
 function onResize() { const st = $("stage"), w = st.clientWidth, h = st.clientHeight; if (!w || !h || !R.renderer) return; resizeRenderer(w, h); if (CAM && !CAM.to && CAM.name) shot(CAM.name, 0);
   try { renderFrame(T); } catch (e) {} } // (draw straight away: a resized canvas is blank until the next frame, and the getaway's run changes the view's size)
-let last = 0, T = 0, perf = { n: 0, acc: 0, steps: 0 };
-// if frames run long while playing: 1) switch off AO, light shafts and skin scattering, 2) drop a quality tier (and again), 3) lower the
-// resolution a little. What was built at load (textures, the crowd, the clutter) stays; the per-pixel cost is what comes down
-function perfStep() {
-  perf.steps++;
-  if (!R.lite && R.tier !== "low") { R.lite = true; return; }
-  if (R.tier !== "low") { R.lite = false; setQuality(TIER_ORDER[TIER_ORDER.indexOf(R.tier) + 1]); if (R.tier === "medium") R.lite = true; return; }
-  if ((R.resScale || 1) > 0.8) { R.resScale = 0.85; resizeRenderer(R.w, R.h); }
-}
+let last = 0, T = 0;
 function tick(now) {
   const rdt = Math.min(window.GULCH_MAXDT || 0.05, Math.max(0, (now - last) / 1000)); last = now; const dt = rdt * STATE.ts * slowK(rdt); T += rdt;
   runTasks(dt);
@@ -164,13 +150,11 @@ function tick(now) {
   if (EXEC.gripping && !STATE.trap) EXEC.ik.R.t.copy(GAL.leverTip.getWorldPosition(A1));
   updateWind(dt); updateCrowd(dt, STATE.mood); updatePanic(dt); setTrapOpen(dt, STATE.trap); updateRopeState(T, dt); updateLanterns(dt);
   if (MAN.hang && MAN.hang.caught && MAN.hang.t - MAN.hang.tCatch > 2.5 && Math.random() < dt * 0.3) Sound.ropeCreak(GAL.anchor, 0.35); // the odd creak once he hangs still
-  updateHorse(dt); updateHerd(dt); updateVultures(dt); updateCrows(dt); updateTargets(dt); updateMeat(dt); updateAsh(dt); updateBreak(dt); updateWeed(dt); updateDust(rdt, T); updateTumbleweeds(dt); updateWindmill(dt); updatePuffs(dt); updateFlag(dt); updateSmoke(dt);
+  updateHorse(dt); updateHerd(dt); updateVultures(dt); updateCrows(dt); updateTargets(dt); updateMeat(dt); updateAsh(dt); updateBreak(dt); updateWeed(dt); updateDust(rdt, T); updateTumbleweeds(dt); updateWindmill(dt); updatePuffs(dt); boardTick(); updateFlag(dt); updateSmoke(dt);
   updateSiege(rdt, dt); updateAmmo(rdt); updateArms(rdt); updateRange(rdt); updateDrawBtn(); updateScopeBtn(); updateLaser(rdt, dt); updateGunProp(rdt); updateArmed(rdt, dt); updateBell(rdt, dt); updateChase(rdt, dt); updateCamera(rdt, T, dt); siegeLate(rdt); laserLate(rdt); chaseLate(rdt); armedLate(rdt); updateRevolver(rdt); freeApply(rdt); endPanel(); updateSky(T, R.camera); Sound.setListener(R.camera); updateBubble(rdt); updatePlay(rdt);
   renderFrame(T);
-  if (perf.steps < 7 && $("menu").hidden && $("gfx").value === "auto" && !window.GULCH_PAUSE) { perf.n++; perf.acc += rdt;
-    if (perf.n === 150) { const avg = perf.acc / perf.n; perf.n = 0; perf.acc = 0; if (avg > 1 / 27) perfStep(); } }
 }
-function loop(now) { if (window.GULCH_PAUSE) { last = now; requestAnimationFrame(loop); return; } tick(now); requestAnimationFrame(loop); }
+function loop(now) { requestAnimationFrame(loop); if (window.GULCH_PAUSE) { last = PACE.last = now; return; } const t0 = performance.now(); tick(now); paceTick(now, t0); }
 window.addEventListener("resize", onResize);
 if (window.ResizeObserver) new ResizeObserver(onResize).observe($("stage"));
 boot().catch(e => { console.error(e); const t = $("loadText"); if (t) t.textContent = "Something went wrong starting the game: " + e.message; });

@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const STORE = "gallows-gulch-3d-v1";
 function loadPrefs() { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) { return {}; } }
-function savePrefs() { try { localStorage.setItem(STORE, JSON.stringify({ v: 2, len: STATE.len, diff: STATE.diff, best: STATE.best, vol: +$("vol").value, muted: Sound.muted, gfx: $("gfx").value, motion: !!STATE.reduceMotion, cliff: !!STATE.cliffSeen, ride: STATE.bestRide | 0, rides: STATE.rides | 0 })); } catch (e) {} }
+function savePrefs() { try { localStorage.setItem(STORE, JSON.stringify({ v: 2, len: STATE.len, diff: STATE.diff, best: STATE.best, vol: +$("vol").value, muted: Sound.muted, gfx: $("gfx").value, fps: $("showFps").checked, motion: !!STATE.reduceMotion, cliff: !!STATE.cliffSeen, ride: STATE.bestRide | 0, rides: STATE.rides | 0 })); } catch (e) {} }
 const crowdCenter = () => V3(-3.0, 1.6, -5.0);
 async function lose() {
   STATE.over = true; STATE.locked = true; showHintBox(false); hud(); STATE.duskT = 1; Sound.prime(["neck0"]); // (decoded now: decoding it at the snap put the crack a beat behind the rope, v40)
@@ -16,7 +16,7 @@ async function lose() {
   MAN.hang.onCatch = snapMoment;
   await wait(1.6); if (SIEGE.on) return; // he was cut down: the shootout takes over (12d)
   STATE.word.split("").forEach((c, i) => { if (STATE.prog[i] < 1) STATE.lostReveal[i] = true; });
-  await tween(0.8, p => { STATE.prog.forEach((v, i) => { if (STATE.lostReveal[i]) STATE.prog[i] = p; }); boardDraw(); }); if (SIEGE.on) return;
+  await tween(0.8, p => { STATE.prog.forEach((v, i) => { if (STATE.lostReveal[i]) STATE.prog[i] = p; }); boardInk(); }); if (SIEGE.on) return;
   if (SIEGE.phase === "window") { while (SIEGE.phase === "window") await wait(0.03); } else await wait(2.8); if (SIEGE.on) return; // the sign comes up as the sword's four seconds run out
   STATE.streakLost = STATE.streak; STATE.streak = 0; savePrefs(); hud(); Sound.somber(); showSign(false);
 }
@@ -137,7 +137,7 @@ function newRound() {
   const pick = pickWord(STATE.len, STATE.diff), cfg = DIFF[STATE.diff];
   Object.assign(STATE, { word: pick.w, hint: pick.hint, prog: Array(pick.w.length).fill(0), lostReveal: Array(pick.w.length).fill(false), wrong: [], guessed: new Set(),
     maxWrong: cfg.max, misses: 0, hintShown: false, locked: false, over: false, ts: 1, duskT: 0, bubble: null, mood: 0 });
-  boardLayout(STATE.word); boardDraw(); resetKeys(); showHintBox(false); hud(); $("skip").hidden = true;
+  boardLayout(STATE.word); boardSheet(); resetKeys(); showHintBox(false); hud(); $("skip").hidden = true;
   Sound.setLevel(0); Sound.startMusic(); shot("wide", far ? 0 : 1.4); if (far) { LOOK.yaw = LOOK.pitch = 0; fadeIn(0.8); }
   $("kb").classList.remove("up"); requestAnimationFrame(() => setTimeout(() => $("kb").classList.add("up"), 60));
   quipNewRound(); const rid = STATE.roundId, first = !STATE.mysterySaid; STATE.mysterySaid = true;

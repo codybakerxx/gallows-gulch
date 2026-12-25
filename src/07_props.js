@@ -237,10 +237,12 @@ function boardPaper(W, H) {
     const lg = g.createLinearGradient(x0, y0, x1, y1); lg.addColorStop(0, "rgba(110,70,25,0.28)"); lg.addColorStop(1, "rgba(110,70,25,0)"); g.fillStyle = lg; g.fillRect(0, 0, W, H); }
   BOARD.paper = c; return c;
 }
-function boardDraw() {
+// the whole sheet
+function boardDraw() { boardPaint(); BOARD.todo = null; const S = STATE; BOARD.tex.needsUpdate = true; BOARD.at = S && S.word ? { word: S.word, slots: BOARD.slots, prog: S.prog.slice(), wrong: S.wrong.map(w => w.prog) } : null; }
+function boardPaint() {
   const g = BOARD.ctx, W = BOARD.W, H = BOARD.H;
   g.drawImage(boardPaper(W, H), 0, 0);
-  const S = STATE; if (!S || !S.word) { g.fillStyle = "rgba(60,70,90,0.18)"; g.font = `${H * 0.16}px "Permanent Marker",cursive`; g.textAlign = "center"; g.fillText("GALLOWS GULCH", W / 2, H * 0.56); BOARD.tex.needsUpdate = true; return; }
+  const S = STATE; if (!S || !S.word) { g.fillStyle = "rgba(60,70,90,0.18)"; g.font = `${H * 0.16}px "Permanent Marker",cursive`; g.textAlign = "center"; g.fillText("GALLOWS GULCH", W / 2, H * 0.56); return; }
   g.textAlign = "left"; g.textBaseline = "alphabetic"; g.font = `${H * 0.07}px "Permanent Marker",cursive`;
   g.fillStyle = "rgba(38,40,58,0.62)"; g.fillText(S.word.length + " LETTERS", W * 0.05, H * 0.12);
   g.textAlign = "center"; g.font = `${BOARD.font}px "Permanent Marker",cursive`;
@@ -254,8 +256,24 @@ function boardDraw() {
   g.textAlign = "left"; g.font = `${BOARD.wfont * 0.5}px "Permanent Marker",cursive`; g.fillStyle = "rgba(38,40,58,0.72)"; g.fillText("MISSED", W * 0.05, BOARD.wy);
   g.textAlign = "center"; g.font = `${BOARD.wfont}px "Permanent Marker",cursive`;
   S.wrong.forEach((w, i) => { const x = BOARD.wx0 + i * BOARD.wstep + BOARD.wstep / 2; g.save(); g.beginPath(); g.rect(x - BOARD.wstep / 2, BOARD.wy - BOARD.wfont, BOARD.wstep * w.prog, BOARD.wfont * 1.3); g.clip(); g.fillStyle = "#a82a1e"; g.fillText(w.ch, x, BOARD.wy); g.restore(); });
-  BOARD.tex.needsUpdate = true;
 }
+// as a letter's written (v59): only what the pencil's just gone over is drawn and handed to the graphics chip, a small tile at a time. (The whole
+// sheet, 8 MB, went over every frame of it before, and the game caught on it)
+function boardInk() {
+  const S = STATE, A = BOARD.at, r = R.renderer; if (!A || !R.webgl2 || A.word !== S.word || A.slots !== BOARD.slots || A.prog.length !== S.prog.length || BOARD.tex.version !== r.properties.get(BOARD.tex).__version) return boardDraw();
+  const L = []; S.prog.forEach((p, i) => { const s = BOARD.slots[i], q = A.prog[i]; if (p === q) return; A.prog[i] = p; if (p < q) { L.push([s.x - s.w / 2, s.y - BOARD.font, s.w, BOARD.font * 1.3]); return; } L.push([s.x - s.w / 2 + s.w * q, s.y - BOARD.font, s.w * (p - q), BOARD.font * 1.3]); });
+  S.wrong.forEach((w, i) => { const q = A.wrong[i] || 0; if (w.prog === q) return; A.wrong[i] = w.prog; L.push([BOARD.wx0 + i * BOARD.wstep + BOARD.wstep * q, BOARD.wy - BOARD.wfont, BOARD.wstep * (w.prog - q), BOARD.wfont * 1.3]); });
+  if (!L.length) return; const g = BOARD.ctx, W = BOARD.W, H = BOARD.H, tw = BOARD_TILE, th = H / 4, at = [];
+  g.save(); g.beginPath(); for (const [x, y, w, h] of L) { const x0 = Math.max(0, Math.floor(x) - 3), x1 = Math.min(W, Math.ceil(x + w) + 3), y0 = Math.max(0, Math.floor(y) - 2), y1 = Math.min(H, Math.ceil(y + h) + 2); g.rect(x0, y0, x1 - x0, y1 - y0);
+    for (let v = y0; v < y1; v += th) for (let u = x0; u < x1; u += tw) at.push(Math.min(u, W - tw), Math.min(v, H - th)); }
+  g.clip(); boardPaint(); g.restore(); for (let i = 0; i < at.length; i += 2) boardSend(at[i], at[i + 1], i === at.length - 2);
+}
+function boardSend(x, y, last) { const W = BOARD_TILE, H = BOARD.H / 4, U = BOARD.tile || (BOARD.tile = (() => { const c = document.createElement("canvas"); c.width = W; c.height = H; return { c, g: c.getContext("2d"), t: canvasTex(c) }; })()), t = BOARD.tex, mip = t.generateMipmaps;
+  U.g.drawImage(BOARD.canvas, x, y, W, H, 0, 0, W, H); t.generateMipmaps = mip && last; R.renderer.copyTextureToTexture(_btp.set(x, BOARD.H - y - H), U.t, t); t.generateMipmaps = mip; }
+// a new sheet for a new word: eight tiles a frame, in a quarter of a second or less
+function boardSheet() { const S = STATE; if (!R.webgl2 || BOARD.tex.version !== R.renderer.properties.get(BOARD.tex).__version) return boardDraw(); boardPaint(); BOARD.at = { word: S.word, slots: BOARD.slots, prog: S.prog.slice(), wrong: S.wrong.map(w => w.prog) }; BOARD.todo = 0; }
+function boardTick() { if (BOARD.todo == null) return; const nx = BOARD.W / BOARD_TILE, n = nx * 4; for (let k = 0; k < 8 && BOARD.todo < n; k++) { const i = BOARD.todo++; boardSend(Math.floor(i / 4) * BOARD_TILE, i % 4 * BOARD.H / 4, i === n - 1); } if (BOARD.todo >= n) BOARD.todo = null; }
+const _btp = new THREE.Vector2(), BOARD_TILE = 128;
 function slotBoardPos(i) { const s = BOARD.slots[i]; return { a: px2board(s.x - s.w * 0.35, s.y - BOARD.font * 0.35), b: px2board(s.x + s.w * 0.35, s.y - BOARD.font * 0.35), h: BOARD.font / BOARD.H * LAY.board.h }; }
 function wrongBoardPos(i) { const x = BOARD.wx0 + i * BOARD.wstep + BOARD.wstep / 2; return { a: px2board(x - BOARD.wstep * 0.4, BOARD.wy - BOARD.wfont * 0.35), b: px2board(x + BOARD.wstep * 0.4, BOARD.wy - BOARD.wfont * 0.35), h: BOARD.wfont / BOARD.H * LAY.board.h }; }
 // ---- set dressing ----

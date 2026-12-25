@@ -28,6 +28,7 @@ button:focus-visible,input:focus-visible+span,input[type=range]:focus-visible{ou
 /* HUD */
 #hud{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:10px;padding-top:10px;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));pointer-events:none;z-index:2}
+#fps{position:absolute;top:1px;left:50%;transform:translateX(-50%);font-size:10px;line-height:11px;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--parch);opacity:.9;text-shadow:0 1px 2px #000,0 0 3px #000;pointer-events:none;z-index:30} /* (v59: "Show frame rate" in the menu) */
 #gun{display:flex;align-items:center;gap:8px;pointer-events:auto}
 #cyl{width:44px;height:44px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
 #cyl g{transition:transform .5s cubic-bezier(.3,1.6,.5,1)}
@@ -355,6 +356,7 @@ legend{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:upperc
   <div id="stage">
     <canvas id="scene" aria-label="3D Wild West town with a gallows, a whiteboard and a masked host"></canvas>
     <div id="bubble" hidden></div>
+    <div id="fps" aria-hidden="true" hidden></div>
     <div id="hintBox" role="note" aria-live="polite" hidden><div class="hb-body"><p class="hb-tag">Hint</p><p id="hintText"></p></div><button id="hintClose" type="button" aria-label="Hide hint">&times;</button></div>
     <div id="hud">
       <div id="gun" title="Guesses left"><svg id="cyl" viewBox="-50 -50 100 100" aria-hidden="true"></svg><span id="left" aria-label="Guesses left">8</span></div>
@@ -399,6 +401,7 @@ legend{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:upperc
       <div class="sndrow"><button id="soundBtn" type="button" aria-pressed="true">Sound: On</button><label class="vol" for="vol">Volume <input id="vol" type="range" min="0" max="100" value="80"></label></div>
       <label class="gfxrow" for="gfx">Graphics <select id="gfx"><option value="auto">Auto</option><option value="ultra">Ultra</option><option value="high">High</option><option value="medium">Balanced</option><option value="low">Fast</option></select></label>
       <label class="gfxrow motionrow" for="motion"><input id="motion" type="checkbox"> Reduce motion</label>
+      <label class="gfxrow motionrow" for="showFps"><input id="showFps" type="checkbox"> Show frame rate</label>
       <div class="p-actions">
         <button id="resumeBtn" type="button" hidden>Resume</button>
         <button id="startBtn" type="submit">Ride Out</button>

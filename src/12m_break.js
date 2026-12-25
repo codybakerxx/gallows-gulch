@@ -95,7 +95,7 @@ function brkBreak(B, at, rd, laser) {
 const _bkBurnt = new THREE.Color(0x3a3430), _bkWhite = new THREE.Color(1, 1, 1);
 function updateBreak(dt) { for (let i = BRK.pend.length - 1; i >= 0; i--) { const P = BRK.pend[i]; P.t -= dt; if (P.t <= 0) { BRK.pend.splice(i, 1); brkBreak(P.B, P.at, P.rd.setY(-0.3).normalize(), false); } } }
 // all of it whole again (the gunmen's cover too); keep = leave the debris (a new shootout straight after a won round)
-function breakReset() { let any = false; for (const B of BRK.list) { B.hp = B.hp0; B.decals = []; if (!B.alive) { BRK.data[B.id * 4] = 255; B.alive = true; any = true; } } if (any && BRK.tex) BRK.tex.needsUpdate = true; BRK.pend = []; }
+function breakReset() { let any = false; for (const B of BRK.list) { B.hp = B.hp0; B.decals = []; if (!B.alive) { BRK.data[B.id * 4] = 255; B.alive = true; any = true; } } if (any && BRK.tex) BRK.tex.needsUpdate = FAR.dirty = true; BRK.pend = []; }
 // the debris they leave (instanced, one draw each: 12j)
 function buildBreakDebris() {
   const plank = new THREE.BoxGeometry(1, 0.06, 0.2), stave = new THREE.BoxGeometry(1.1, 0.05, 0.16); stave.translate(0, 0.0, 0);

@@ -139,7 +139,7 @@ async function hostWrite(pos, setP, dur = 0.34, wig = 14) {
   const tip = (x, y) => boardWorld(x, y).addScaledVector(n, 0.07);
   HOST.setIK("R", tip(pos.a[0], pos.a[1]), 1, null); HOST.lookPt = tip(lx, pos.a[1]);
   await wait(0.28); Sound.cap(HOST.lookPt); Sound.squeak(HOST.lookPt, (dur - 0.02) / STATE.ts);
-  await tween(dur, p => { setP(p); const x = lerp(pos.a[0], pos.b[0], p), y = pos.a[1] + Math.sin(p * wig) * pos.h * 0.22; HOST.ik.R.t.copy(tip(x, y)); HOST.lookPt = tip(x, pos.a[1]); boardDraw(); });
+  await tween(dur, p => { setP(p); const x = lerp(pos.a[0], pos.b[0], p), y = pos.a[1] + Math.sin(p * wig) * pos.h * 0.22; HOST.ik.R.t.copy(tip(x, y)); HOST.lookPt = tip(x, pos.a[1]); boardInk(); });
 }
 async function hostReturn() { HOST.setIK("R", null, 0); HOST.ch.marker.visible = false; const [x, z] = hostIdle(); HOST.lookPt = null; await HOST.walkTo([[x, z]], 1.45); HOST.faceTo(CAM.pos.x, CAM.pos.z); }
 // ---- the condemned man moves between stations; stairs are climbed tread by tread ----

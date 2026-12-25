@@ -1,5 +1,5 @@
 // ---------- RENDERER + FILMIC POST ----------
-const R = { renderer: null, scene: null, camera: null, composer: null, bloom: null, grade: null, tier: "high", dpr: 1, w: 1, h: 1, webgl2: false };
+const R = { renderer: null, scene: null, camera: null, composer: null, bloom: null, grade: null, tier: "high", fx: 1, dpr: 1, w: 1, h: 1, webgl2: false };
 // detail: close-up detail textures layered over ground, wood and stone (0 off, 1 on, 2 with a second, finer octave); clutter: how much
 // small stuff lies about the town and the desert (stones, debris, tumbleweeds, porch props), 0-1.5
 const TIERS = {
@@ -216,7 +216,7 @@ class AirPass extends THREE.Pass {
   setSize(w, h) { const a = Math.max(1, w >> 1), b = Math.max(1, h >> 1); this.raw.setSize(a, b); this.rt.setSize(a, b); this.size.set(a, b); this.mat.uniforms.fullRes.value.set(Math.max(1, w), Math.max(1, h)); if (R.post) R.post.uniforms.airRes.value.set(a, b); }
   render(renderer) { // writes only its own half-res target; the post pass applies it
     const U = this.mat.uniforms, cam = R.camera, sh = SKY.sun.shadow, T = TIERS[R.tier], e = cam.projectionMatrixInverse.elements, dust = R.vol && R.vol.amount > 0.001 && sh.map;
-    U.slices.value = R.ao && R.ao.enabled ? (T.ao > 14 ? 3 : 2) : 0; U.vsteps.value = dust ? Math.min(T.vol, this.mat.defines.VSTEPS) : 0;
+    U.slices.value = R.ao && R.ao.enabled ? Math.ceil((T.ao > 14 ? 3 : 2) * R.fx - 0.01) : 0; U.vsteps.value = dust ? Math.min(Math.ceil(T.vol * R.fx), this.mat.defines.VSTEPS) : 0;
     U.tDepth.value = R.sceneDepth; U.lens.value.set(e[0], e[5]); U.near.value = cam.near; U.far.value = cam.far; U.projScale.value = this.size.y / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2)); if (R.ao) U.radius.value = R.ao.radius;
     if (dust) { U.tShadow.value = sh.map.texture; U.tFar.value = FAR.tex; U.shadowMatrix.value.copy(sh.matrix); U.camWorld.value.copy(cam.matrixWorld); U.camPos.value.setFromMatrixPosition(cam.matrixWorld); U.sunDir.value.copy(SKY.sunDir); }
     renderer.setRenderTarget(this.raw); this.quad.material = this.mat; this.quad.render(renderer);
@@ -239,24 +239,24 @@ class ShaftsPass extends THREE.Pass {
   constructor(samples) {
     super(); this.needsSwap = false; this.amount = 0;
     this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
-    this.mat = new THREE.ShaderMaterial({ uniforms: { tDepth: { value: null }, sun: { value: new THREE.Vector2(0.5, 0.5) }, aspect: { value: 1 }, color: { value: new THREE.Color() }, density: { value: 0.92 }, decay: { value: 0.95 }, spread: { value: 6.5 } },
+    this.mat = new THREE.ShaderMaterial({ uniforms: { tDepth: { value: null }, sun: { value: new THREE.Vector2(0.5, 0.5) }, aspect: { value: 1 }, color: { value: new THREE.Color() }, density: { value: 0.92 }, decay: { value: 0.95 }, spread: { value: 6.5 }, looks: { value: samples } },
       defines: { N: samples }, depthTest: false, depthWrite: false,
       vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-      fragmentShader: `uniform sampler2D tDepth; uniform vec2 sun; uniform float aspect, density, decay, spread; uniform vec3 color; varying vec2 vUv;
+      fragmentShader: `uniform sampler2D tDepth; uniform vec2 sun; uniform float aspect, density, decay, spread, looks; uniform vec3 color; varying vec2 vUv;
         void main() {
-          vec2 d = (sun - vUv) * density / float(N), uv = vUv + d * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+          vec2 d = (sun - vUv) * density / looks, uv = vUv + d * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
           float ill = 1.0, acc = 0.0, wsum = 0.0;
-          for (int i = 0; i < N; i++) {
+          for (int i = 0; i < N; i++) { if (float(i) >= looks) break;
             vec2 q = (uv - sun) * vec2(aspect, 1.0);
             float sky = step(0.9999995, texture2D(tDepth, clamp(uv, 0.001, 0.999)).x);
-            acc += sky * exp(-dot(q, q) * spread) * ill; wsum += ill; ill *= decay; uv += d;
+            acc += sky * exp(-dot(q, q) * spread) * ill; wsum += ill; ill *= pow(decay, float(N) / looks); uv += d;
           }
           gl_FragColor = vec4(color * acc / wsum, 1.0);
         }` });
     this.quad = new THREE.FullScreenQuad(this.mat);
   }
   setSize(w, h) { this.rt.setSize(Math.max(1, w >> 1), Math.max(1, h >> 1)); this.mat.uniforms.aspect.value = w / Math.max(1, h); }
-  render(renderer) { if (this.amount < 0.001) return; this.mat.uniforms.tDepth.value = R.sceneDepth; renderer.setRenderTarget(this.rt); this.quad.render(renderer); }
+  render(renderer) { if (this.amount < 0.001) return; this.mat.uniforms.tDepth.value = R.sceneDepth; this.mat.uniforms.looks.value = Math.max(12, Math.round(this.mat.defines.N * R.fx)); renderer.setRenderTarget(this.rt); this.quad.render(renderer); }
 }
 const _sun = new THREE.Vector3(), _cf2 = new THREE.Vector3();
 function updateShafts(dusk) { // where the sun sits on screen, and how strongly its beams show

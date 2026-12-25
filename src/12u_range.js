@@ -138,7 +138,7 @@ function buildRange() {
       m.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(m); for (const f of [0.28, 0.72]) pegs.push([lerp(bx.min.x, bx.max.x, f), m.position.y - 0.012, 0.015]); });
     rack.add(shadowed(new THREE.Mesh(weldGeos(pegs.map(([x, y, z]) => { const g = new THREE.CylinderGeometry(0.008, 0.009, 0.12, 8); g.rotateX(Math.PI / 2 - 0.22); g.translate(x, y - 0.02, z + 0.05); return g; })), MAT.woodDark)));
     const sign = signBoard("GUNSMITH'S RANGE", 2.2, 0.34, "#d9c8a4", "#3a2214", MAT.woodDark); sign.position.set(0, 2.24, 0.0); rack.add(sign);
-    put(rack, -3.4, 1.4, 0, Math.atan2(-3.4, -1.4)); } // (turned to face you: you're 3.4 m to its right and 1.4 back)
+    put(rack, -3.4, 1.4, 0, Math.atan2(-3.4, -1.4)); RANGE.rack = rack; } // (turned to face you: you're 3.4 m to its right and 1.4 back)
   for (const s of [-1, 1]) for (let v = 1; v <= 31; v += 6) { const p = poleMesh(0.065, 0.055, 1.15, MAT.wood, 10); put(p, s < 0 ? -9.3 : 7.8, v, -0.04); p.rotation.x += Math.sin(v * 3 + s) * 0.03; }
   for (const s of [-1, 1]) { const pts = []; for (let v = 1; v <= 31; v += 1) { const u = ((v - 1) % 6) / 6; pts.push(rangePt(s < 0 ? -9.225 : 7.725, v, 0.97 - 0.62 * u * (1 - u))); } const rp = shadowed(new THREE.Mesh(ropeGeo(pts, 0.012, { seg: 5, sides: 9, lay: 0.3 }), MAT.rope)); G.add(rp); }
   { const bank = shadowed(new THREE.Mesh(bankGeo(22, 7, 2.75, 3), triMat(PH.dirt, 0xffffff, 1.9, {}, { bump: 1.2 }))); put(bank, 0, 34.2, 0); // (v58: earth, dug and thrown up behind the planks)
@@ -176,7 +176,12 @@ function buildRange() {
   { const fr = new THREE.Group(), P = []; for (const x of [-0.7, 0.7]) { P.push(putAt(woodBox(0.11, 2.4, 0.11, MAT.wood), x, 1.2, 0), putAt(woodBox(0.07, 0.62, 0.05, MAT.wood), x * 0.76, 2.16, 0, 0, 0, Math.sign(x) * 0.78)); } P.push(putAt(woodBox(1.75, 0.11, 0.12, MAT.wood), 0, 2.41, 0)); fr.add(joined(P, MAT.wood)); put(fr, -2.4, 27);
     const g = T({ kind: "gong", r: 0.36, swing: 0, sv: 0 }), piv = g.m = new THREE.Group(), disc = g.disc = new THREE.Mesh(gongGeo(0.36), rangeHot(wornMetal("bell", { s: 2.6, amt: 0.55 }), g)); disc.position.y = -0.72; piv.add(disc);
     const links = []; for (const e of [-1, 1]) for (let i = 0; i < 12; i++) { const l = new THREE.TorusGeometry(0.014, 0.0036, 6, 12); l.scale(0.72, 1.25, 1); if (i % 2) l.rotateY(Math.PI / 2); l.translate(e * (0.16 + 0.03 * i / 11), 0.0 - i * 0.0295, 0); links.push(l); } piv.add(new THREE.Mesh(weldGeos(links), MAT.iron)); put(piv, -2.4, 27, 2.33); dyn(piv); } // (two chains)
-  rangeStand(null, true); markStill(G, new Set(RANGE.tg.map(g => g.m))); G.visible = false; // (its posts, bench and bank throw long shadows: 04b)
+  rangeStand(null, true); markStill(G, new Set(RANGE.tg.map(g => g.m))); // (its posts, bench and bank throw long shadows: 04b)
+  // v59: what never moves is joined up, a stretch of the lane at a time (the rack of weapons by itself), so it's drawn in a few goes instead of a few hundred
+  { const cells = new Map(); G.updateMatrixWorld(true); G.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.children.length || o.userData.dyn || !(o.layers.mask & 16) || !leanPlain(o.material) || !o.castShadow || o.geometry.groups.length) return;
+      let k = ""; for (let p = o; p !== G; p = p.parent) if (p === RANGE.rack) k = "rack"; if (!k) { const c = _rg1.setFromMatrixPosition(o.matrixWorld).sub(RANGE.o); k = Math.floor((c.x * RANGE.f.x + c.z * RANGE.f.z) / 11) + (c.x * RANGE.r.x + c.z * RANGE.r.z < 0 ? "l" : "r"); } if (!cells.has(k)) cells.set(k, []); cells.get(k).push(o); });
+    for (const L of cells.values()) { const B = bakeStatic(L); for (const m of L) m.parent.remove(m); for (const b of B) { G.add(b); b.layers.enable(3); b.layers.enable(4); } } }
+  G.visible = false;
 }
 function rangeGlowTex() { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   gr.addColorStop(0, "rgba(255,226,170,1)"); gr.addColorStop(0.35, "rgba(255,190,110,0.45)"); gr.addColorStop(1, "rgba(255,170,90,0)"); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return canvasTex(c); }

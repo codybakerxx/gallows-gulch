@@ -9,6 +9,10 @@ const Sound = (() => {
   const AUDIO = window.GULCH_AUDIO || "audio/";
   const now = () => ctx.currentTime;
   function buf(sec, fn, ch = 1) { const n = Math.max(1, Math.floor(ctx.sampleRate * sec)), b = ctx.createBuffer(ch, n, ctx.sampleRate); for (let c = 0; c < ch; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = fn(i / ctx.sampleRate, i, c); } return b; }
+  // the noise and the two echoes, worked out while the game loads (v59: they took a moment at the first tap, when the sound comes on)
+  const pre = { rate: 48000, noise: null, ir: null, far: null, fn: { noise: () => Math.random() * 2 - 1, far: t => (Math.random() * 2 - 1) * Math.pow(1 - t / 4.5, 2.2) * 0.35,
+    ir: (t, i, c) => { let v = (Math.random() * 2 - 1) * Math.pow(1 - t / 2.4, 3.2) * 0.5; for (const e of [0.031, 0.047, 0.071, 0.093, 0.13]) if (Math.abs(t - e - c * 0.004) < 0.0012) v += 0.5 * (Math.random() * 2 - 1); return v; } } };
+  function ready0() { if (pre.noise) return; const mk = (sec, k, ch) => { pre[k] = []; for (let c = 0; c < ch; c++) { const n = Math.floor(pre.rate * sec), d = new Float32Array(n), f = pre.fn[k]; for (let i = 0; i < n; i++) d[i] = f(i / pre.rate, i, c); pre[k].push(d); } }; mk(2, "noise", 1); mk(2.4, "ir", 2); mk(4.5, "far", 2); }
   function init() {
     if (ctx) return true; const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
     ctx = new AC(); const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -12; comp.ratio.value = 3;
@@ -20,15 +24,16 @@ const Sound = (() => {
     voice.an = ctx.createAnalyser(); voice.an.fftSize = 512; voice.an.smoothingTimeConstant = 0; voice.data = new Float32Array(512);
     const anSink = ctx.createGain(); anSink.gain.value = 0; voice.an.connect(anSink); anSink.connect(master); // keeps the analyser pulled on every browser
     sfx = ctx.createGain(); sfx.gain.value = 1; sfx.connect(master); amb = ctx.createGain(); amb.gain.value = 0.9; amb.connect(master);
-    NOISE = buf(2, () => Math.random() * 2 - 1);
+    ready0(); const made = (sec, k) => { const L = pre[k]; if (ctx.sampleRate !== pre.rate) return buf(sec, pre.fn[k], L.length); const b = ctx.createBuffer(L.length, L[0].length, pre.rate); L.forEach((d, c) => b.getChannelData(c).set(d)); return b; };
+    NOISE = made(2, "noise");
     // outdoor street reverb: early reflections off the facades + short diffuse tail
-    const ir = buf(2.4, (t, i, c) => { let v = (Math.random() * 2 - 1) * Math.pow(1 - t / 2.4, 3.2) * 0.5; for (const e of [0.031, 0.047, 0.071, 0.093, 0.13]) if (Math.abs(t - e - c * 0.004) < 0.0012) v += 0.5 * (Math.random() * 2 - 1); return v; }, 2);
+    const ir = made(2.4, "ir");
     const verb = ctx.createConvolver(); verb.buffer = ir; verbIn = ctx.createGain(); verbIn.gain.value = 0.35; verbIn.connect(verb); verb.connect(master);
-    const far = ctx.createConvolver(); far.buffer = buf(4.5, (t) => (Math.random() * 2 - 1) * Math.pow(1 - t / 4.5, 2.2) * 0.35, 2);
+    const far = ctx.createConvolver(); far.buffer = made(4.5, "far");
     verbFar = ctx.createGain(); verbFar.gain.value = 0.5; verbFar.connect(far); far.connect(master);
     song.filter = ctx.createBiquadFilter(); song.filter.type = "lowpass"; song.filter.frequency.value = 20000; song.filter.Q.value = 0.5;
     song.gain = ctx.createGain(); song.gain.gain.value = 0; song.filter.connect(song.gain); song.gain.connect(duckG);
-    startAmbience(); decodeSong(); crowAmb.t = setTimeout(crowAmbient, 6000); setTimeout(() => { for (const id of voice.fetches.keys()) voiceBuffer(id); for (const nm of clips.fetches.keys()) clipBuffer(nm); }, 400); return true;
+    startAmbience(); decodeSong(); crowAmb.t = setTimeout(crowAmbient, 6000); setTimeout(async () => { let n = 0; for (const p of [...[...clips.fetches.keys()].map(nm => () => clipBuffer(nm)), ...[...voice.fetches.keys()].map(id => () => voiceBuffer(id))]) { const w = p(); if (++n % 3 === 0) await w; } }, 400); return true;
   }
   function preloadVoices(ids) {
     for (const id of ids) if (!voice.fetches.has(id))
@@ -310,7 +315,7 @@ const Sound = (() => {
     neckSnap(neck, knot) { if (!ctx) return; const n = neck.clone(), k = knot.clone();
       clipBuffer("neck0").then(b => { if (!ctx) return; if (b) { api.clip("neck0", n, 1.6, 0, 0.05, 1, 5); return; }
         const t = now(); noise(t, 0.045, 1.0, "highpass", 1900, 0.7, at(k, 0.05)); drum(t, 100, 45, 0.11, 0.75, at(n, 0.04, 3)); api.crack(n, 2.6, 0.05); }); },
-    preloadClips,
+    preloadClips, ready0,
     prime(names) { for (const nm of names) clipBuffer(nm); }, // (fetched and decoded ahead, so the first time it plays it's on the moment: the neck, v40)
     clip(nm, pos, gain = 1, delay = 0, wet = 0.22, rate = 1, ref = 3) { if (!ctx) return; clipBuffer(nm).then(b => { if (!b || !ctx) return; const t = now() + delay, s = ctx.createBufferSource(); s.buffer = b;
       s.playbackRate.value = rate; const g = ctx.createGain(); g.gain.value = gain; s.connect(g); g.connect(at(pos, wet, ref)); s.start(t); }); },
