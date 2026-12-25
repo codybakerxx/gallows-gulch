@@ -2,7 +2,26 @@
 
 The version numbers are the published versions of the game (first published as a claude.ai artifact). Newest first.
 
-## v58 (preview)
+## v59 (preview)
+A pass over how smoothly it runs, everywhere in the game. The rules, the controls and the sounds are as they were in v58,
+and the look is meant to be the same too.
+- **No more building things while you play.** Everything the game can show (the shootout, the getaway, the drop, the
+  range, all the guns) is now made ready behind the loading screen. v58 made some of it the first time you saw it, and
+  the picture stood still while it did. The writing on the board used to send a whole new board to the graphics chip for
+  each letter; now it only sends the letter.
+- **Less work in every picture.** What's behind you, too far off to see or in nobody's shadow is no longer drawn.
+  Shadows of things that don't move are kept from one picture to the next. Things that stand still are joined together
+  and left alone. The town rests while you're out on the trail.
+- **Far less memory thrown away,** so the browser stops to tidy up less often.
+- **Auto graphics aim for sixty pictures a second.** The game times one picture on your device while it loads, picks how
+  much it can carry, and keeps watching while you play. It used to do nothing until you were under 27. What it gives up
+  goes in order, the least noticeable first. A phone in battery saver that holds every page to thirty is left alone.
+- **Show frame rate.** A new tick box in the menu puts the frame rate, the slowest picture and the graphics setting in
+  the corner of the screen.
+- **The rope and the flag move in even steps.** With uneven frame times the noose could be thrown about, or up over the
+  beam. It now hangs and swings the same at any frame rate.
+
+## v58
 A pass over the look of everything in the game except the laser gun. The rules, the timings, the ammunition, the
 controls and the sounds are as they were in v57.
 - **Models.** New buildings (lapped boards, shingle roofs, porches, sash windows, doors, signs), gallows, wagon,

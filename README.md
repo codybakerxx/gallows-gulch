@@ -261,8 +261,9 @@ or **Play Again** after one ends.
   live. The crows' calls are real crows, strung into calls as the game goes, with a quiet spell after each. The
   getaway's hoofbeats are a real horse at a gallop, one recorded hoof hit for every hoof that lands.
 - 382 vocabulary words, each with a definition written for the game.
-- Graphics tiers (Fast, Balanced, High, Ultra, or Auto). Auto starts phones on High and computers on Ultra, and steps
-  down by itself if frames run long. High adds bloom, soft shadows, ambient occlusion, light shafts, volumetric light,
+- Graphics tiers (Fast, Balanced, High, Ultra, or Auto). Auto starts phones on High and computers on Ultra,
+  times a picture on your device while the game loads, and gives up a little at a time to hold sixty a second. Tick
+  **Show frame rate** in the menu to see what you're getting. High adds bloom, soft shadows, ambient occlusion, light shafts, volumetric light,
   skin shading and close-up detail textures; Ultra doubles the texture resolution and the sun's shadow map and adds
   more of everything. All but Fast meter the light and finish the picture with a film-style tone curve.
 - Built for touch, with safe-area insets for notched phones, sound that plays even with an iPhone's ring/silent
@@ -293,7 +294,7 @@ public repository.
 
 ```
 build.py                 builds dist/ from src/ and assets/ (standard library only)
-src/                     the game: one HTML shell and 55 JavaScript modules, loaded in the order build.py lists
+src/                     the game: one HTML shell and 58 JavaScript modules, loaded in the order build.py lists
   00_head.html           page markup and all CSS: HUD, keyboard, menu poster, end sign, Word Book, the getaway's HUD
   01_util.js             helpers, seeded noise
   02_textures.js         materials, and the textures still painted in code
@@ -303,6 +304,7 @@ src/                     the game: one HTML shell and 55 JavaScript modules, loa
   04b_shade.js           the sun's long shadows: a second, wide shadow map of the whole town
   04c_mirror.js          the street's reflection in glass, water and polished metal
   04d_tone.js            tone mapping: the light meter, the film curve, colour
+  04e_lean.js            only draw what can be seen: what stands still, what's out of view, what casts no shadow (v59)
   05_sky.js              the two photographed skies, the sun, the haze and the light they give
   05b_parts.js           what the town is made of: doors, windows, barrels, wheels, lanterns, signs, plants, rocks
   05c_guns.js            worn metal, gunstocks and barrels, for the weapons and brasswork
@@ -346,6 +348,8 @@ src/                     the game: one HTML shell and 55 JavaScript modules, loa
   12u_range.js           the door to it (the store's side door), the gunsmith's range out the back (practice, Reset, the challenges, the laser's burning), going and coming back
   12v_revolver.js        your revolver: the detailed model put in its place (hand, barrel, crate, the Colt), the hammer and cylinder at each shot
   12x_hands.js           your own gloved hands on what you hold
+  12y_pace.js            auto graphics: times the picture, gives up a little at a time to hold sixty a second; the frame rate readout (v59)
+  12z_warm.js            behind the loading screen: draws everything the game can show once, so nothing is built mid-play (v59)
   12g_chase.js           the getaway: posse, horses, the turn, the fight, the results
   12h_runner.js          the getaway's run: three lanes, swipes and jumps, the course, the desert along the trail
   12i_canyon.js          the canyon at the end and the filmed fall

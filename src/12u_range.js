@@ -87,8 +87,8 @@ function rangeEdgeGlint(rdt, on) {
   if (e > 0 && !onScr(RANGE.door.c)) { const v = _rg1.copy(RANGE.door.c).applyMatrix4(R.camera.matrixWorldInverse);
     if (v.z < 0 && Math.abs(Math.atan2(v.x, -v.z)) < 1.4) { const p = _rg2.copy(RANGE.door.c).project(R.camera), k = 1 / Math.max(Math.abs(p.x), Math.abs(p.y), 1e-3), r = $("scene").getBoundingClientRect(), m = 24;
       const x = r.left + m + (p.x * k * 0.5 + 0.5) * (r.width - 2 * m), y = r.top + m + (-p.y * k * 0.5 + 0.5) * (r.height - 2 * m);
-      el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%) rotate(${(cyc * 50).toFixed(1)}deg) scale(${(0.55 + 0.6 * e).toFixed(3)})`; el.style.opacity = (e * 0.9).toFixed(3); show = true; } }
-  if (!show && el.style.opacity !== "0") el.style.opacity = "0"; RANGE.glintOn = show;
+      el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%) rotate(${(cyc * 50).toFixed(1)}deg) scale(${(0.55 + 0.6 * e).toFixed(3)})`; el.style.opacity = (e * 0.9).toFixed(3); el.style.display = ""; show = true; } }
+  if (!show && el.style.opacity !== "0") { el.style.opacity = "0"; el.style.display = "none"; } RANGE.glintOn = show; // (v59: taken off the page between twinkles, so the browser hasn't got to mix it with the picture every frame)
 }
 function doorTap(e) {
   if (!doorLive()) return false; const r = $("scene").getBoundingClientRect();

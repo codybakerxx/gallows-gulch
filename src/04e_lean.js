@@ -127,7 +127,12 @@ function leanSteps(geos, sizes, keep = 0.72) {
 function leanSet(mesh, steps, ball, s = 1, near = 0) { if (!steps.length) return; mesh.lod = { full: mesh.geometry, steps, ball, s, near, k: -1 }; LEAN.lods.push(mesh); } // (s: the thing's size in the world: the steps are in its own measure)
 // a thing that changes its shape for another (a townsman seen close to, and back): with the plainer ones that go with that one, if it has any
 const LEAN_OF = new Map();
-function leanShape(m, g) { if (!m) return; const L = m.lod, E = LEAN_OF.get(g) || []; m.geometry = g; if (L) { L.full = g; L.steps = E; L.k = -1; } else if (E.length) leanSet(m, E, null, m.matrixWorld.getMaxScaleOnAxis() || 1, 2.2); }
+// how many metres one unit of its shape is. A skinned shape goes where its bones put it, whatever its own place in the tree says (the hands' skeleton is in
+// centimetres and their shape in metres: going by the first made mittens of them)
+const _ls1 = new THREE.Matrix4();
+function leanScale(o) { if (!o.isSkinnedMesh || !o.skeleton || !o.skeleton.bones.length) return o.matrixWorld.getMaxScaleOnAxis() || 1; const S = o.skeleton, k = _ls1.multiplyMatrices(S.bones[0].matrixWorld, S.boneInverses[0]).multiply(o.bindMatrix).getMaxScaleOnAxis() || 1;
+  return o.bindMode === "attached" ? k : k * o.matrixWorld.getMaxScaleOnAxis() / (o.bindMatrix.getMaxScaleOnAxis() || 1); }
+function leanShape(m, g) { if (!m) return; const L = m.lod, E = LEAN_OF.get(g) || []; m.geometry = g; if (L) { L.full = g; L.steps = E; L.k = -1; } else if (E.length) leanSet(m, E, null, leanScale(m), 2.2); }
 const leanFull = m => m.lod ? m.lod.full : m.geometry;
 // each frame: how fine each has to be from here, by the size of a dot on the screen at that distance (with a little slack, so none flickers between two)
 function leanPick(cam) {
@@ -182,7 +187,7 @@ async function leanMovers(root, slice = 6) {
   const L = []; root.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.lod || (o.layers.mask & 16)) return; const g = o.geometry; if (!g.attributes.position || o.userData.fluid || g.attributes.position.usage !== THREE.StaticDrawUsage) return;
     if (!o.isSkinnedMesh) { if (!g.boundingSphere) g.computeBoundingSphere(); const r = g.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis(); if (r > 0 && r < 0.2 && !o.tiny) { o.tiny = true; LEAN.tiny.push({ o, r, c: g.boundingSphere.center, off: false, mask: o.layers.mask }); } }
     if (o.userData.brkMesh || !leanPlain(o.material) || !g.attributes.normal || g.morphAttributes.position || g.groups.length || g.drawRange.count !== Infinity || (g.index ? g.index.count : g.attributes.position.count) < 1500) return; L.push(o); });
-  let n = 0; for (const o of L) { const g = o.geometry, k = o.matrixWorld.getMaxScaleOnAxis() || 1; let S = LEAN_OF.get(g); if (!S) { if (!g.index) leanWeld(g); LEAN_OF.set(g, S = g.index ? leanSteps([g], LEAN_STEPS.map(c => c / k))[0] : []); if (++n % slice === 0) await leanWait(); }
+  let n = 0; for (const o of L) { const g = o.geometry, k = leanScale(o); let S = LEAN_OF.get(g); if (!S) { if (!g.index) leanWeld(g); LEAN_OF.set(g, S = g.index ? leanSteps([g], LEAN_STEPS.map(c => c / k))[0] : []); if (++n % slice === 0) await leanWait(); }
     if (!g.boundingSphere) g.computeBoundingSphere(); leanSet(o, S, null, k, o.isSkinnedMesh ? 2.2 : g.boundingSphere.radius * k); if (o.lod && !o.isSkinnedMesh) o.lod.mid = g.boundingSphere.center; }
 }
 
