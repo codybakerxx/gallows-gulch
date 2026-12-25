@@ -233,7 +233,7 @@ function plantMat(sway, color = 0xffffff) {
   const m = swayMat(new THREE.MeshStandardMaterial({ map: TEX.plants, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.85, color, vertexColors: true }), sway), sw = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => { sw(sh, r); sh.fragmentShader = sh.fragmentShader.replace("#include <alphatest_fragment>", `{ vec2 px = vUv * vec2(2048.0, 1024.0); vec2 dx = dFdx(px), dy = dFdy(px); float mip = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy)))); diffuseColor.a *= 1.0 + mip * 0.3; }\n#include <alphatest_fragment>`)
     .replace("#include <normal_fragment_begin>", THREE.ShaderChunk.normal_fragment_begin.replace(/normal = normal \* faceDirection;/g, "")) // (both sides of a card are lit as the dome they stand in)
-    .replace("void main() {", "float plSh = 1.0;\nvoid main() {")
+    .replace("void main() {", "#define LIT_BEHIND\nfloat plSh = 1.0;\nvoid main() {")
     .replace("#include <lights_fragment_begin>", THREE.ShaderChunk.lights_fragment_begin.replace(/directLight\.color \*= (all\( bvec2\( directLight\.visible, receiveShadow \) \) \? getShadow\( directionalShadowMap[^;]*);/, "{ float sv = $1; if ( UNROLLED_LOOP_INDEX == 0 ) plSh = sv; directLight.color *= sv; }"))
     .replace("#include <color_fragment>", "#include <color_fragment>\n{ float pl = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)); diffuseColor.rgb = mix(diffuseColor.rgb, pl * vec3(1.12, 1.0, 0.78), 0.4); }") // (sun-bleached and dusty)
     .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>

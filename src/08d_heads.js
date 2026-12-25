@@ -63,6 +63,7 @@ function strandMat(color, women, U) {
           if (brim.z > 0.5) { float zh = mix(0.60, 0.94, smoothstep(0.9, 2.5, vHQ.y)) + 0.07 * sin(vHQ.y * 5.1 + 1.0) + 0.045 * sin(vHQ.y * 11.0 + vHQ.x * 2.0), fr = (zh - vHQ.z) / 0.2 + (hl - 0.28) * 2.2 + (fract(sin(floor(vUv.x * 640.0) * 12.9898) * 43758.5453) - 0.5) * 1.1; hairA *= clamp(fr + 0.5, 0.0, 1.0); if (vHQ.y > 0.2 && hairA < 0.35) discard; } }
         diffuseColor.rgb = strand * (0.35 + 2.6 * hl) * mix(0.35, 1.0, vHA);`)
       .replace("#include <lights_fragment_begin>", `
+        #define LIT_BEHIND
         vec3 hT; { vec3 dp1 = dFdx(-vViewPosition), dp2 = dFdy(-vViewPosition); vec2 d1 = dFdx(vUv), d2 = dFdy(vUv); hT = normalize(dp1 * d2.x - dp2 * d1.x + vec3(1e-6)); }
         #include <lights_fragment_begin>
         #if NUM_DIR_LIGHTS > 0

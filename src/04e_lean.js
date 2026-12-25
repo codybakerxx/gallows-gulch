@@ -194,6 +194,6 @@ async function leanTown(moves) {
   await leanWait();
   // rays into everything else that's big enough to be worth it
   scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh && !o.userData.dyn) leanBlocks(o); });
-  scene.traverse(o => { if ((o.isMesh || o.isLine) && still(o) && !o.children.length) { o.updateMatrix(); o.matrixAutoUpdate = false; LEAN.still.push(o); } }); scene.updateMatrixWorld(true);
+  scene.traverse(o => { if ((o.isMesh || o.isLine) && still(o) && !o.children.length && o !== SKY.mesh) { o.updateMatrix(); o.matrixAutoUpdate = false; LEAN.still.push(o); } }); scene.updateMatrixWorld(true);
   LEAN.n++; FAR.dirty = true; scene.matrixWorldAutoUpdate = scene.matrixAutoUpdate = false; if (SIEGE) SIEGE.occ = null;
 }

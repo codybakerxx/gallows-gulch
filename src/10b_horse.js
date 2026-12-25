@@ -149,10 +149,10 @@ function horseReins() {
 }
 function horseReinsLay(H, T) {
   const hand = T.opt.reins(_ht4), g = T.reins.geometry, P = g.attributes.position.array, N = g.attributes.normal.array, S = 16, A = HORSE.at, len = T.opt.reinLen || 0, ph = H.act.time / HORSE.clip.duration * TAU, sd = _ht5.set(1, 0, 0).transformDirection(H.grp.matrixWorld);
-  for (let r = 0; r < 2; r++) { const e = r ? -1 : 1, bit = H.grp.localToWorld(horsePt(H, r ? A.bitR : A.bitL, _ht)), hx = hand.x + sd.x * 0.045 * e, hy = hand.y + sd.y * 0.045 * e, hz = hand.z + sd.z * 0.045 * e, dx = bit.x - hx, dy = bit.y - hy, dz = bit.z - hz, L = hyp3(dx, dy, dz);
+  const sx = sd.x, sy = sd.y, sz = sd.z; for (let r = 0; r < 2; r++) { const e = r ? -1 : 1, bit = H.grp.localToWorld(horsePt(H, r ? A.bitR : A.bitL, _ht)), hx = hand.x + sd.x * 0.045 * e, hy = hand.y + sd.y * 0.045 * e, hz = hand.z + sd.z * 0.045 * e, dx = bit.x - hx, dy = bit.y - hy, dz = bit.z - hz, L = hyp3(dx, dy, dz);
     const sag = len > L ? Math.min(0.6, Math.sqrt(len * len - L * L) * 0.55) : L * (0.07 + 0.035 * Math.sin(ph * 2 + e * 0.4) * H.sk.wg), out = 0.05 * e * (len ? 0.5 : 1); // (slack, or held; a little wide of the neck)
-    for (let k = 0; k <= S; k++) { const t = k / S, b = Math.sin(t * Math.PI), x = hx + dx * t + sd.x * out * b, y = hy + dy * t - b * sag, z = hz + dz * t + sd.z * out * b, ty = dy / S - Math.cos(t * Math.PI) * Math.PI / S * sag, l = hyp3(dx / S, ty, dz / S) || 1, tx = dx / S / l, tyy = ty / l, tz = dz / S / l; // (flat to the neck: its width across the hang, its thin way to the side)
-      let nx = sd.x, ny = sd.y, nz = sd.z; const q = nx * tx + ny * tyy + nz * tz; nx -= tx * q; ny -= tyy * q; nz -= tz * q; const nl = hyp3(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl; const wx = tyy * nz - tz * ny, wy = tz * nx - tx * nz, wz = tx * ny - tyy * nx, a = (r * (S + 1) + k) * 4;
+    for (let k = 0; k <= S; k++) { const t = k / S, b = Math.sin(t * Math.PI), x = hx + dx * t + sx * out * b, y = hy + dy * t - b * sag, z = hz + dz * t + sz * out * b, ty = dy / S - Math.cos(t * Math.PI) * Math.PI / S * sag, l = Math.sqrt((dx * dx + dz * dz) / (S * S) + ty * ty) || 1, tx = dx / S / l, tyy = ty / l, tz = dz / S / l; // (flat to the neck: its width across the hang, its thin way to the side)
+      let nx = sx, ny = sy, nz = sz; const q = nx * tx + ny * tyy + nz * tz; nx -= tx * q; ny -= tyy * q; nz -= tz * q; const nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= nl; ny /= nl; nz /= nl; const wx = tyy * nz - tz * ny, wy = tz * nx - tx * nz, wz = tx * ny - tyy * nx, a = (r * (S + 1) + k) * 4;
       for (let c = 0; c < 4; c++) { const u = c === 0 || c === 3 ? -0.009 : 0.009, w = c < 2 ? 0.0018 : -0.0018, i = (a + c) * 3; P[i] = x + wx * u + nx * w; P[i + 1] = y + wy * u + ny * w; P[i + 2] = z + wz * u + nz * w; const s = c < 2 ? 0.85 : -0.85, f = u > 0 ? 0.5 : -0.5; N[i] = nx * s + wx * f; N[i + 1] = ny * s + wy * f; N[i + 2] = nz * s + wz * f; } } }
   g.attributes.position.needsUpdate = true; g.attributes.normal.needsUpdate = true;
 }
@@ -238,6 +238,7 @@ function horseHairMat(color, u) {
           diffuseColor.a = hs.a; hairA = clamp((hs.a - 0.3) / max(fwidth(hs.a), 0.08) + 0.5, 0.0, 1.0); hl = hs.r; hAO2 = mix(0.62, 1.0, hs.b) * mix(0.7, 1.0, smoothstep(0.0, 0.16, vEx.w));
           diffuseColor.rgb = mix(strand, strand * vec3(1.55, 1.4, 1.25) + 0.006, smoothstep(0.55, 1.0, vEx.w) * 0.6) * (0.35 + 1.5 * hl) * (0.72 + 0.56 * hs.g) * mix(0.55, 1.0, hAO2); } // (bleached a little at the ends)`)
       .replace("#include <lights_fragment_begin>", `
+        #define LIT_BEHIND
         vec3 hT; { vec3 dp1 = dFdx(-vViewPosition), dp2 = dFdy(-vViewPosition); vec2 d1 = dFdx(vUv), d2 = dFdy(vUv); hT = normalize(dp1 * d2.x - dp2 * d1.x + vec3(1e-6)); }
         ${THREE.ShaderChunk.lights_fragment_begin.replace(/directLight\.color \*= (all\( bvec2\( directLight\.visible, receiveShadow \) \) \? getShadow\( directionalShadowMap[^;]*);/, "directLight.color *= mix(0.3, 1.0, $1);")}
         #if NUM_DIR_LIGHTS > 0

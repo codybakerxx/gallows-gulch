@@ -227,6 +227,7 @@ const MORPH_GLSL = `
   }`;
 // skin: wrapped, per-channel diffuse (light bleeds red through the skin), spec map, pores, translucent ears, sweat as a clear coat
 const SKIN_LIGHT = `
+  #define LIT_BEHIND
   vec3 skinGeoN = vec3(0.0, 0.0, 1.0); float skinThin = 0.0;
   void RE_Direct_Skin(const in IncidentLight directLight, const in GeometricContext geometry, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
     ReflectedLight tmp = ReflectedLight(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0));

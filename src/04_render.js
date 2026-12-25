@@ -19,14 +19,14 @@ function pickTier(pref) {
 // one post pass after the scene: depth-of-field gather for close-ups (samples only count if their own blur reaches this
 // pixel, so a sharp face never smears into the soft background) and the depth-aware upsample of the half-res AO
 const PostShader = {
-  uniforms: { tDiffuse: { value: null }, tDepth: { value: null }, tAO: { value: null }, tShafts: { value: null }, res: { value: new THREE.Vector2(1, 1) }, aoRes: { value: new THREE.Vector2(1, 1) },
+  uniforms: { tDiffuse: { value: null }, tDepth: { value: null }, tAir: { value: null }, tShafts: { value: null }, res: { value: new THREE.Vector2(1, 1) }, airRes: { value: new THREE.Vector2(1, 1) }, dofN: { value: 40 }, sssN: { value: 20 },
     focus: { value: 1 }, aperture: { value: 2.0 }, maxCoC: { value: 10 }, amount: { value: 0 }, aoStrength: { value: 0 }, shaftAmt: { value: 0 }, near: { value: 0.1 }, far: { value: 4000 },
     sssAmt: { value: 0 }, sssWidth: { value: 0.0026 }, projScale: { value: 1000 },
-    tVol: { value: null }, volRes: { value: new THREE.Vector2(1, 1) }, volAmt: { value: 0 }, volCol: { value: new THREE.Color(1, 0.7, 0.4) } },
+    volAmt: { value: 0 }, volCol: { value: new THREE.Color(1, 0.7, 0.4) } },
   vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
   fragmentShader: `
-    uniform sampler2D tDiffuse, tDepth, tAO, tShafts; uniform vec2 res, aoRes; uniform float focus, aperture, maxCoC, amount, aoStrength, shaftAmt, near, far, sssAmt, sssWidth, projScale;
-    uniform sampler2D tVol; uniform vec2 volRes; uniform float volAmt; uniform vec3 volCol; varying vec2 vUv;
+    uniform sampler2D tDiffuse, tDepth, tAir, tShafts; uniform vec2 res, airRes; uniform float dofN, sssN, focus, aperture, maxCoC, amount, aoStrength, shaftAmt, near, far, sssAmt, sssWidth, projScale;
+    uniform float volAmt; uniform vec3 volCol; varying vec2 vUv;
     float skinW(float a) { return clamp((0.72 - a) / 0.14, 0.0, 1.0) * step(0.3, a); }
     float lzd(float d) { return (near * far) / (far - (far - near) * d); }
     float coc(float d) { float z = lzd(d); return clamp(abs(z - focus) / z * aperture, 0.0, 1.0) * maxCoC * amount; }
@@ -40,7 +40,7 @@ const PostShader = {
           vec3 acc = col, ws = vec3(1.0);
           float rot = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2832;
           for (int i = 0; i < SSS_N; i++) {
-            float fi = (float(i) + 0.5) / float(SSS_N), r = sqrt(fi), a = float(i) * 2.39996 + rot;
+            if (float(i) >= sssN) break; float fi = (float(i) + 0.5) / sssN, r = sqrt(fi), a = float(i) * 2.39996 + rot;
             vec2 uv = vUv + vec2(cos(a), sin(a)) * r * rpx / res;
             vec4 s = texture2D(tDiffuse, uv); float dz = lzd(texture2D(tDepth, uv).x) - z0;
             vec3 w = skinW(s.a) * exp(-dz * dz * 90000.0) * exp(-r * r / vec3(0.34, 0.16, 0.09));
@@ -55,9 +55,9 @@ const PostShader = {
       if (amount > 0.01) {
         float r0 = coc(d0);
         if (r0 >= 0.6) {
-          vec3 acc = col; float ws = 1.0;
+          vec3 acc = col; float ws = 1.0, dn = floor(clamp(r0 * r0 * 0.6, 8.0, dofN)); // (a small blur needs few looks)
           for (int i = 0; i < DOF_N; i++) {
-            float fi = float(i) + 0.5, r = sqrt(fi / float(DOF_N)) * r0, a = fi * 2.39996;
+            if (float(i) >= dn) break; float fi = float(i) + 0.5, r = sqrt(fi / dn) * r0, a = fi * 2.39996;
             vec2 uv = vUv + vec2(cos(a), sin(a)) * r / res;
             float rs = coc(texture2D(tDepth, uv).x), w = smoothstep(r - 1.5, r, rs);
             acc += texture2D(tDiffuse, uv).rgb * w; ws += w;
@@ -65,23 +65,15 @@ const PostShader = {
           col = acc / ws;
         }
       }
-      if (aoStrength > 0.001) {
-        float z0 = lzd(d0), acc = 0.0, ws = 0.0;
-        for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-          vec2 uv = vUv + vec2(float(i), float(j)) * 1.34 / aoRes;
-          float w = 1.0 / (0.003 + abs(lzd(texture2D(tDepth, uv).x) - z0) / z0);
-          acc += texture2D(tAO, uv).r * w; ws += w;
-        }
+      if (aoStrength + volAmt > 0.001) { // the half-size picture of the dust and the shade, laid back on by depth: each of its dots stands on every other dot of this one
+        float z0 = lzd(d0); vec2 g = (gl_FragCoord.xy - 1.5) * 0.5, i0 = floor(g + 0.01), f = g - i0; vec4 air = vec4(0.0); float ws = 0.0;
+        for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) {
+          vec2 o = vec2(float(i), float(j)), b = mix(1.0 - f, f, o); vec4 q = texture2D(tAir, (i0 + o + 0.5) / airRes); float w = b.x * b.y / (0.003 + abs(q.a - z0) / z0); air += q * w; ws += w; }
+        air /= max(ws, 1e-6);
         // light that bounces out of a corner carries the colour of what is there: pale and warm things never go as black as dark ones
-        float l = dot(col, vec3(0.2126, 0.7152, 0.0722)), ao = acc / ws; vec3 alb = clamp(col / max(max(col.r, max(col.g, col.b)), 1e-4), 0.0, 1.0) * 0.55, m = max(vec3(ao), ((ao * (2.0404 * alb - 0.3324) + (-4.7951 * alb + 0.6417)) * ao + (2.7552 * alb + 0.6903)) * ao);
-        col *= mix(vec3(1.0), m, aoStrength * (1.0 - 0.6 * smoothstep(0.35, 1.8, l))); // (and the sun reaches into a corner that the sky doesn't)
-      }
-      if (volAmt > 0.001) { // depth-aware upsample of the half-res light shafts
-        float z0 = lzd(d0); vec4 acc = vec4(0.0); float ws = 0.0;
-        for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-          vec2 uv = vUv + vec2(float(i), float(j)) * 1.5 / volRes;
-          float w = 1.0 / (0.004 + abs(lzd(texture2D(tDepth, uv).x) - z0) / z0); acc += texture2D(tVol, uv) * w; ws += w; }
-        acc /= ws; col = col * mix(1.0, acc.a, 0.35 * volAmt) + acc.rgb * volCol * volAmt;
+        if (aoStrength > 0.001) { float l = dot(col, vec3(0.2126, 0.7152, 0.0722)), ao = air.b; vec3 alb = clamp(col / max(max(col.r, max(col.g, col.b)), 1e-4), 0.0, 1.0) * 0.55, m = max(vec3(ao), ((ao * (2.0404 * alb - 0.3324) + (-4.7951 * alb + 0.6417)) * ao + (2.7552 * alb + 0.6903)) * ao);
+          col *= mix(vec3(1.0), m, aoStrength * (1.0 - 0.6 * smoothstep(0.35, 1.8, l))); } // (and the sun reaches into a corner that the sky doesn't)
+        if (volAmt > 0.001) col = col * mix(1.0, air.g, 0.35 * volAmt) + air.r * volCol * volAmt;
       }
       if (shaftAmt > 0.001) col += texture2D(tShafts, vUv).rgb * shaftAmt; // sunlight scattering off the dust in the air, blocked by everything solid
       gl_FragColor = vec4(col, c0.a);
@@ -131,7 +123,8 @@ function patchShadows(tier, ext = 30, depth = SUN_FAR - 1) {
         float d = unpackRGBAToDepth( texture2D( shadowMap, shadowCoord.xy + vec2( cos( an ), sin( an ) ) * sqrt( fi ) * ${hi ? "14.0" : "9.0"} * texelSize ) );
         if ( d < zR ) { blk += d; nb += 1.0; }
       }
-      if ( nb > 0.5 ) {
+      if ( nb > ${hi ? "11.5" : "5.5"} ) shadow = 0.0; // (every look met something: it's all in the dark, and there's no edge to soften)
+      else if ( nb > 0.5 ) {
         float pen = clamp( ( zR - blk / nb ) * ${km} * shadowMapSize.x, 1.0, ${hi ? "14.0" : "9.0"} ), s = 0.0;
         for ( int i = 0; i < ${hi ? 20 : 10}; i ++ ) {
           float fi = ( float( i ) + 0.5 ) / ${hi ? "20.0" : "10.0"}, an = float( i ) * 2.39996 + rot * 1.618;
@@ -142,28 +135,44 @@ function patchShadows(tier, ext = 30, depth = SUN_FAR - 1) {
       `;
   C.shadowmap_pars_fragment = src.slice(0, a) + pcss + src.slice(b);
 }
-// ground-truth style ambient occlusion from the scene depth: in a few slices round the view ray, find how far the horizon rises on
-// each side and integrate the sky left between them, cosine weighted. Half-res; the post pass blurs it by depth and applies it
-class AOPass extends THREE.Pass {
-  constructor(samples) {
-    super(); this.needsSwap = false; this.strength = 0.85;
-    this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.UnsignedByteType, depthBuffer: false });
-    const vs = "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }";
-    this.aoMat = new THREE.ShaderMaterial({ uniforms: { tDepth: { value: null }, projInv: { value: new THREE.Matrix4() }, aoRes: { value: new THREE.Vector2(1, 1) }, fullRes: { value: new THREE.Vector2(1, 1) }, projScale: { value: 1 }, radius: { value: 0.9 } },
-      vertexShader: vs, defines: { SLICES: samples > 14 ? 3 : 2, STEPS: samples > 14 ? 5 : samples > 10 ? 5 : 3 },
-      fragmentShader: `uniform sampler2D tDepth; uniform mat4 projInv; uniform vec2 aoRes, fullRes; uniform float projScale, radius; varying vec2 vUv;
-        vec3 vpos(vec2 uv) { uv = (floor(clamp(uv, 0.0, 0.9999) * fullRes) + 0.5) / fullRes; float d = texture2D(tDepth, uv).x; vec4 p = projInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); return p.xyz / p.w; } // (from the centre of a real depth texel: between two, the pick flips and leaves bands)
-        void main() {
-          vec2 tx = 1.0 / fullRes, u0 = (floor(vUv * fullRes) + 0.5) / fullRes;
-          if (texture2D(tDepth, u0).x > 0.99995) { gl_FragColor = vec4(1.0); return; }
-          vec3 P = vpos(u0);
+// light that can't reach a surface is no longer worked out: the sun on the side turned away from it (nor its shadow), a lantern out of range or not
+// lit. What glows from behind (skin, leaves, hair) says so with LIT_BEHIND
+function patchLights() {
+  const C = THREE.ShaderChunk, src = C.lights_fragment_begin, call = "RE_Direct( directLight, geometry, material, reflectedLight );", d = src.indexOf("DirectionalLight directionalLight;"), info = "getDirectionalLightInfo( directionalLight, geometry, directLight );";
+  if (d < 0 || !src.includes(info) || !src.includes(call)) { console.warn("light patch skipped"); return; }
+  C.lights_fragment_begin = src.slice(0, d).split(call).join("if ( directLight.visible ) { " + call + " }") + src.slice(d).replace(info, info + `
+      #ifndef LIT_BEHIND
+        directLight.visible = dot( geometry.normal, directLight.direction ) > 0.0;
+        #ifdef USE_CLEARCOAT
+          directLight.visible = directLight.visible || dot( geometry.clearcoatNormal, directLight.direction ) > 0.0;
+        #endif
+      #endif`).split(call).join("if ( directLight.visible && directLight.color.r + directLight.color.g + directLight.color.b > 0.0 ) { " + call + " }");
+}
+// the shade in the corners and the sunlit dust, worked out together at half size and smoothed there, so the full-size picture only has to look the answer up.
+// The shade is ground-truth style ambient occlusion from the scene depth: in a few slices round the view ray, find how far the horizon rises on
+// each side and integrate the sky left between them, cosine weighted. The dust marches each view ray through the air, testing the sun's shadow map
+// at every step, so light beams form wherever the gallows, buildings and people block the sun (works with the sun off-screen too)
+class AirPass extends THREE.Pass {
+  constructor(ao, vol) {
+    super(); this.needsSwap = false; const rt = () => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }), vs = "void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }";
+    this.raw = rt(); this.rt = rt(); this.size = new THREE.Vector2(1, 1);
+    this.mat = new THREE.ShaderMaterial({ defines: { SLICES: ao > 14 ? 3 : 2, STEPS: ao > 10 ? 5 : 3, VSTEPS: Math.max(4, vol) }, depthTest: false, depthWrite: false, vertexShader: vs,
+      uniforms: { tDepth: { value: null }, tShadow: { value: null }, tFar: { value: null }, farMatrix: { value: FAR.m }, shadowMatrix: { value: new THREE.Matrix4() }, camWorld: { value: new THREE.Matrix4() }, camPos: { value: new THREE.Vector3() }, near: { value: 0.1 }, far: { value: 4000 },
+        lens: { value: new THREE.Vector2(1, 1) }, aoRes: { value: this.size }, fullRes: { value: new THREE.Vector2(1, 1) }, projScale: { value: 1 }, radius: { value: 0.9 }, slices: { value: 3 }, vsteps: { value: 40 },
+        sunDir: { value: new THREE.Vector3(0, 1, 0) }, dens: { value: 0.014 }, hFall: { value: 0.3 }, maxDist: { value: 70 }, shadowBias: { value: -0.0008 } },
+      fragmentShader: `#include <packing>
+        uniform sampler2D tDepth, tShadow, tFar; uniform mat4 shadowMatrix, farMatrix, camWorld; uniform vec3 camPos, sunDir; uniform vec2 lens, aoRes, fullRes; uniform float projScale, radius, slices, vsteps, dens, hFall, maxDist, shadowBias, near, far;
+        float lin(float d) { return (near * far) / (far - (far - near) * d); }
+        vec3 vpos(vec2 uv) { uv = (floor(clamp(uv, 0.0, 0.9999) * fullRes) + 0.5) / fullRes; float z = lin(texture2D(tDepth, uv).x); return vec3((uv * 2.0 - 1.0) * lens * z, -z); } // (from the centre of a real depth texel: between two, the pick flips and leaves bands)
+        float hg(float c, float g) { float g2 = g * g; return (1.0 - g2) / (12.566 * pow(1.0 + g2 - 2.0 * g * c, 1.5)); }
+        float ign;
+        float shade(vec2 u0, vec3 P) {
+          vec2 tx = 1.0 / fullRes; float rpx = min(radius * projScale / -P.z, 72.0); if (rpx < 1.2) return 1.0;
           vec3 pr = vpos(u0 + vec2(tx.x, 0.0)), pl = vpos(u0 - vec2(tx.x, 0.0)), pu = vpos(u0 + vec2(0.0, tx.y)), pd = vpos(u0 - vec2(0.0, tx.y));
           vec3 dx = abs(pr.z - P.z) < abs(P.z - pl.z) ? pr - P : P - pl, dy = abs(pu.z - P.z) < abs(P.z - pd.z) ? pu - P : P - pd;
-          vec3 N = normalize(cross(dx, dy)), V = normalize(-P); P *= 0.9985;
-          float rpx = min(radius * projScale / -P.z, 72.0), ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), jit = fract(ign * 7.31 + 0.37), vis = 0.0;
-          if (rpx < 1.2) { gl_FragColor = vec4(1.0); return; }
+          vec3 N = normalize(cross(dx, dy)), V = normalize(-P); P *= 0.9985; float jit = fract(ign * 7.31 + 0.37), vis = 0.0;
           for (int s = 0; s < SLICES; s++) {
-            float phi = (float(s) + ign) / float(SLICES) * 3.14159265; vec2 dir = vec2(cos(phi), sin(phi));
+            if (float(s) >= slices) break; float phi = (float(s) + ign) / slices * 3.14159265; vec2 dir = vec2(cos(phi), sin(phi));
             vec3 D = vec3(dir, 0.0), O = D - dot(D, V) * V, A = normalize(cross(O, V)), PN = N - A * dot(N, A); float ln = max(length(PN), 1e-4), n = sign(dot(O, PN)) * acos(clamp(dot(PN, V) / ln, 0.0, 1.0));
             for (int e = 0; e < 2; e++) {
               float sg = e == 0 ? -1.0 : 1.0, low = cos(n + sg * 1.5707963), hc = low;
@@ -175,40 +184,13 @@ class AOPass extends THREE.Pass {
               vis += ln * 0.25 * (-cos(2.0 * h - n) + cos(n) + 2.0 * h * sin(n));
             }
           }
-          gl_FragColor = vec4(vec3(clamp(vis / float(SLICES), 0.0, 1.0)), 1.0);
-        }` });
-    this.aoMat.depthTest = false; this.aoMat.depthWrite = false;
-    this.quad = new THREE.FullScreenQuad(null);
-  }
-  setSize(w, h) { const a = Math.max(1, w >> 1), b = Math.max(1, h >> 1); this.rt.setSize(a, b); this.aoMat.uniforms.aoRes.value.set(a, b); this.aoMat.uniforms.fullRes.value.set(Math.max(1, w), Math.max(1, h)); if (R.post) R.post.uniforms.aoRes.value.set(a, b); }
-  render(renderer) { // writes only its own half-res target; the post pass applies it
-    const cam = R.camera, A = this.aoMat.uniforms;
-    A.tDepth.value = R.sceneDepth; A.projInv.value.copy(cam.projectionMatrixInverse); A.projScale.value = A.aoRes.value.y / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2));
-    renderer.setRenderTarget(this.rt); this.quad.material = this.aoMat; this.quad.render(renderer);
-  }
-}
-// volumetric sunlight: march each half-res pixel's view ray through dusty air, testing the sun's shadow map at every step,
-// so light beams form wherever the gallows, buildings and people block the sun (works with the sun off-screen too)
-class VolumetricPass extends THREE.Pass {
-  constructor(steps) {
-    super(); this.needsSwap = false; this.amount = 0;
-    this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
-    this.mat = new THREE.ShaderMaterial({ defines: { STEPS: steps }, depthTest: false, depthWrite: false,
-      uniforms: { tDepth: { value: null }, tShadow: { value: null }, tFar: { value: null }, farMatrix: { value: FAR.m }, shadowMatrix: { value: new THREE.Matrix4() }, invProj: { value: new THREE.Matrix4() }, camWorld: { value: new THREE.Matrix4() }, camPos: { value: new THREE.Vector3() }, near: { value: 0.1 }, far: { value: 4000 },
-        sunDir: { value: new THREE.Vector3(0, 1, 0) }, dens: { value: 0.014 }, hFall: { value: 0.3 }, maxDist: { value: 70 }, shadowBias: { value: -0.0008 } },
-      vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-      fragmentShader: `#include <packing>
-        uniform sampler2D tDepth, tShadow, tFar; uniform mat4 shadowMatrix, farMatrix, invProj, camWorld; uniform vec3 camPos, sunDir; uniform float dens, hFall, maxDist, shadowBias, near, far; varying vec2 vUv;
-        float hg(float c, float g) { float g2 = g * g; return (1.0 - g2) / (12.566 * pow(1.0 + g2 - 2.0 * g * c, 1.5)); }
-        void main() {
-          float d = texture2D(tDepth, vUv).x;
-          vec4 vr = invProj * vec4(vUv * 2.0 - 1.0, -1.0, 1.0); vec3 dv = normalize(vr.xyz / vr.w);
-          float zl = (near * far) / (far - (far - near) * d), L = min(zl / max(-dv.z, 1e-3), maxDist);
-          vec3 rd = normalize(mat3(camWorld) * dv);
-          float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-          float dt = L / float(STEPS), t = dt * ign, T = 1.0, acc = 0.0;
-          for (int i = 0; i < STEPS; i++) {
-            vec3 x = camPos + rd * t;
+          return clamp(vis / slices, 0.0, 1.0);
+        }
+        vec2 dust(vec2 u0, float z) { // in-scattered sunlight (to be tinted by the sun colour) + transmittance
+          vec3 dv = normalize(vec3((u0 * 2.0 - 1.0) * lens, -1.0)); float L = min(z / max(-dv.z, 1e-3), maxDist); vec3 rd = normalize(mat3(camWorld) * dv);
+          float dt = L / vsteps, t = dt * ign, T = 1.0, acc = 0.0;
+          for (int i = 0; i < VSTEPS; i++) {
+            if (float(i) >= vsteps) break; vec3 x = camPos + rd * t;
             float sig = dens * exp(-max(x.y, 0.0) * hFall);
             vec4 sc = shadowMatrix * vec4(x, 1.0); vec2 e = min(sc.xy, 1.0 - sc.xy);
             float inside = smoothstep(0.0, 0.06, min(e.x, e.y)) * step(sc.z, 1.0);
@@ -218,17 +200,38 @@ class VolumetricPass extends THREE.Pass {
             acc += T * sig * lit * dt; T *= exp(-sig * dt); t += dt;
           }
           float c = dot(rd, sunDir), ph = mix(hg(c, 0.12), hg(c, 0.7), 0.5) * mix(0.25, 1.0, smoothstep(-0.7, 0.5, c)); // (little of it comes back when the sun's behind you)
-          gl_FragColor = vec4(vec3(acc * ph), T); // in-scattered sunlight (to be tinted by the sun colour) + transmittance
+          return vec2(acc * ph, T);
+        }
+        void main() { // (each dot here answers for a real one of the full picture: every other one, across and down)
+          vec2 u0 = min((floor(gl_FragCoord.xy) * 2.0 + 1.5) / fullRes, 1.0 - 0.5 / fullRes); vec3 P = vpos(u0); ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+          vec4 o = vec4(0.0, 1.0, 1.0, -P.z); if (slices > 0.5 && -P.z < far * 0.98) o.b = shade(u0, P); if (vsteps > 0.5) o.rg = dust(u0, -P.z); gl_FragColor = o;
         }` });
+    // smoothed, but never across an edge in depth
+    this.blur = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, vertexShader: vs, uniforms: { t: { value: null }, res: { value: this.size } },
+      fragmentShader: `uniform sampler2D t; uniform vec2 res; void main() { vec2 uv = gl_FragCoord.xy / res; vec4 c = texture2D(t, uv), acc = vec4(0.0); float z0 = max(c.a, 1e-3), ws = 0.0;
+        for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec4 q = texture2D(t, uv + vec2(float(i), float(j)) * 1.34 / res); float w = 1.0 / (0.003 + abs(q.a - z0) / z0); acc += q * w; ws += w; }
+        gl_FragColor = vec4(acc.rgb / ws, c.a); }` });
     this.quad = new THREE.FullScreenQuad(this.mat);
   }
-  setSize(w, h) { this.rt.setSize(Math.max(1, w >> 1), Math.max(1, h >> 1)); if (R.post) R.post.uniforms.volRes.value.set(Math.max(1, w >> 1), Math.max(1, h >> 1)); }
-  render(renderer) {
-    const sh = SKY.sun.shadow; if (this.amount < 0.001 || !sh.map) { if (R.post) R.post.uniforms.volAmt.value = 0; return; }
-    const U = this.mat.uniforms, cam = R.camera; U.tDepth.value = R.sceneDepth; U.tShadow.value = sh.map.texture; U.tFar.value = FAR.tex; U.shadowMatrix.value.copy(sh.matrix);
-    U.invProj.value.copy(cam.projectionMatrixInverse); U.camWorld.value.copy(cam.matrixWorld); U.near.value = cam.near; U.far.value = cam.far;
-    U.camPos.value.setFromMatrixPosition(cam.matrixWorld); U.sunDir.value.copy(SKY.sunDir);
-    renderer.setRenderTarget(this.rt); this.quad.render(renderer);
+  setSize(w, h) { const a = Math.max(1, w >> 1), b = Math.max(1, h >> 1); this.raw.setSize(a, b); this.rt.setSize(a, b); this.size.set(a, b); this.mat.uniforms.fullRes.value.set(Math.max(1, w), Math.max(1, h)); if (R.post) R.post.uniforms.airRes.value.set(a, b); }
+  render(renderer) { // writes only its own half-res target; the post pass applies it
+    const U = this.mat.uniforms, cam = R.camera, sh = SKY.sun.shadow, T = TIERS[R.tier], e = cam.projectionMatrixInverse.elements, dust = R.vol && R.vol.amount > 0.001 && sh.map;
+    U.slices.value = R.ao && R.ao.enabled ? (T.ao > 14 ? 3 : 2) : 0; U.vsteps.value = dust ? Math.min(T.vol, this.mat.defines.VSTEPS) : 0;
+    U.tDepth.value = R.sceneDepth; U.lens.value.set(e[0], e[5]); U.near.value = cam.near; U.far.value = cam.far; U.projScale.value = this.size.y / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2)); if (R.ao) U.radius.value = R.ao.radius;
+    if (dust) { U.tShadow.value = sh.map.texture; U.tFar.value = FAR.tex; U.shadowMatrix.value.copy(sh.matrix); U.camWorld.value.copy(cam.matrixWorld); U.camPos.value.setFromMatrixPosition(cam.matrixWorld); U.sunDir.value.copy(SKY.sunDir); }
+    renderer.setRenderTarget(this.raw); this.quad.material = this.mat; this.quad.render(renderer);
+    this.blur.uniforms.t.value = this.raw.texture; renderer.setRenderTarget(this.rt); this.quad.material = this.blur; this.quad.render(renderer);
+  }
+}
+// the glow round bright things: as three.js draws it, but handed to the last pass instead of being laid over the whole picture first
+class GlowPass extends THREE.UnrealBloomPass {
+  render(r, write, read) {
+    const q = this.fsQuad, go = (m, to) => { q.material = m; r.setRenderTarget(to); q.render(r); };
+    this.highPassUniforms.tDiffuse.value = read.texture; this.highPassUniforms.luminosityThreshold.value = this.threshold; go(this.materialHighPassFilter, this.renderTargetBright); let from = this.renderTargetBright;
+    for (let i = 0; i < this.nMips; i++) { const m = this.separableBlurMaterials[i], U = m.uniforms, a = this.renderTargetsHorizontal[i], b = this.renderTargetsVertical[i];
+      U.colorTexture.value = from.texture; U.direction.value = THREE.UnrealBloomPass.BlurDirectionX; go(m, a); U.colorTexture.value = a.texture; U.direction.value = THREE.UnrealBloomPass.BlurDirectionY; go(m, b); from = b; }
+    const C = this.compositeMaterial.uniforms; C.bloomStrength.value = this.strength; C.bloomRadius.value = this.radius; C.bloomTintColors.value = this.bloomTintColors; go(this.compositeMaterial, this.renderTargetsHorizontal[0]);
+    R.grade.uniforms.tBloom.value = this.renderTargetsHorizontal[0].texture;
   }
 }
 // crepuscular rays: march each pixel toward the sun through the depth buffer; only open sky lets light through, so beams and gaps cut shafts in the dusty air
@@ -272,29 +275,28 @@ function updateShafts(dusk) { // where the sun sits on screen, and how strongly 
 }
 function initRenderer(canvas, tierName) {
   R.tier = tierName; const T = TIERS[tierName];
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance", stencil: false, depth: true });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance", stencil: false, depth: false });
   R.webgl2 = renderer.capabilities.isWebGL2;
   renderer.outputEncoding = THREE.LinearEncoding; renderer.toneMapping = THREE.NoToneMapping;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = true;
-  R.renderer = renderer; R.maxAniso = renderer.capabilities.getMaxAnisotropy(); if (T.pcss) patchShadows(tierName); patchFar(tierName); patchMirror();
+  R.renderer = renderer; R.maxAniso = renderer.capabilities.getMaxAnisotropy(); if (T.pcss) patchShadows(tierName); patchFar(tierName); patchLights(); patchMirror();
   R.scene = new THREE.Scene();
   R.camera = new THREE.PerspectiveCamera(45, 1, 0.1, 4000);
   const hdrType = R.webgl2 || renderer.extensions.has("OES_texture_half_float") ? THREE.HalfFloatType : THREE.UnsignedByteType;
-  const rt = new THREE.WebGLRenderTarget(4, 4, { type: hdrType, samples: R.webgl2 ? T.msaa : 0 });
-  const depthOK = R.webgl2 || renderer.extensions.has("WEBGL_depth_texture");
-  if (depthOK) rt.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
-  R.composer = new THREE.EffectComposer(renderer, rt);
-  if (depthOK) R.composer.renderTarget2.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType); // its own source: a clone would share the GL texture and form a feedback loop
-  const rp = new THREE.RenderPass(R.scene, R.camera), rpr = rp.render.bind(rp); rp.render = (r, w, rb, dt, m) => { R.sceneDepth = rb.depthTexture; if (R.grade) R.grade.uniforms.tDepth.value = R.sceneDepth || null; rpr(r, w, rb, dt, m); R.stats = { calls: r.info.render.calls, tris: r.info.render.triangles }; }; R.composer.addPass(rp);
+  // the scene is always drawn into the second target: that one alone keeps four samples a dot and the depth. The first only ever takes a finished
+  // picture, so a phone doesn't carry four copies of it in and out of memory for every effect
+  const depthOK = R.webgl2 || renderer.extensions.has("WEBGL_depth_texture"); R.composer = new THREE.EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: hdrType, depthBuffer: !depthOK }));
+  const main = R.composer.renderTarget2; main.depthBuffer = true; main.samples = R.webgl2 ? T.msaa : 0; if (depthOK) main.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
+  const rp = new THREE.RenderPass(R.scene, R.camera), rpr = rp.render.bind(rp); rp.render = (r, w, rb, dt, m) => { R.sceneDepth = rb.depthTexture; if (R.grade) R.grade.uniforms.tDepth.value = R.sceneDepth || null; rpr(r, w, rb, dt, m); dropSamples(r, rb); R.stats = { calls: r.info.render.calls, tris: r.info.render.triangles }; }; R.composer.addPass(rp);
   if (depthOK) { // the post pass reads the scene target and writes the other one, so the scene depth is never overwritten mid-frame
     PostShader.defines = { DOF_N: tierName === "ultra" ? 40 : tierName === "high" ? 32 : 20, SSS_N: Math.max(4, T.sss || 4) }; const post = new THREE.ShaderPass(PostShader); post.needsSwap = true; post.enabled = false; const base = post.render.bind(post);
-    post.render = (r, w, rb, dt, m) => { const P = post.uniforms; P.tDepth.value = R.sceneDepth; P.tAO.value = R.ao ? R.ao.rt.texture : null; P.tShafts.value = R.shafts ? R.shafts.rt.texture : null; P.tVol.value = R.vol ? R.vol.rt.texture : null; base(r, w, rb, dt, m); };
-    R.post = R.dof = post;
-    if (T.ao) { R.ao = new AOPass(T.ao); R.composer.addPass(R.ao); }
+    post.render = (r, w, rb, dt, m) => { const P = post.uniforms; P.tDepth.value = R.sceneDepth; P.tAir.value = R.air ? R.air.rt.texture : null; P.tShafts.value = R.shafts ? R.shafts.rt.texture : null; base(r, w, rb, dt, m); };
+    R.post = R.dof = post; post.uniforms.dofN.value = R.maxDof = PostShader.defines.DOF_N; post.uniforms.sssN.value = R.maxSss = PostShader.defines.SSS_N;
+    if (T.ao) R.ao = { strength: 0.85, enabled: true, radius: 0.9 }; if (T.vol) R.vol = { amount: 0 };
     if (T.shafts) { R.shafts = new ShaftsPass(T.shafts); R.composer.addPass(R.shafts); }
-    if (T.vol) { R.vol = new VolumetricPass(T.vol); R.composer.addPass(R.vol); }
+    if (T.ao || T.vol) { R.air = new AirPass(T.ao, T.vol); R.composer.addPass(R.air); }
     R.composer.addPass(post); }
-  if (T.bloom) { R.bloom = new THREE.UnrealBloomPass(new THREE.Vector2(256, 256), 0.22, 0.45, 1.5); R.composer.addPass(R.bloom);
+  if (T.bloom) { R.bloom = new GlowPass(new THREE.Vector2(256, 256), 0.22, 0.45, 1.5); R.composer.addPass(R.bloom);
     // halation: the wide, soft part of the glow bleeds warm red like light scattering back through film emulsion
     const tints = [new THREE.Vector3(1, 1, 1), new THREE.Vector3(1, 0.98, 0.95), new THREE.Vector3(1.02, 0.94, 0.87), new THREE.Vector3(1.05, 0.89, 0.78), new THREE.Vector3(1.08, 0.84, 0.7)];
     if (R.bloom.compositeMaterial && R.bloom.compositeMaterial.uniforms.bloomTintColors) R.bloom.compositeMaterial.uniforms.bloomTintColors.value = tints; }
@@ -302,22 +304,27 @@ function initRenderer(canvas, tierName) {
   R.grade = new THREE.ShaderPass(GradeShader); R.composer.addPass(R.grade);
   for (const p of R.composer.passes) if (p.material) { p.material.depthTest = false; p.material.depthWrite = false; } // full-screen passes must never test against the scene depth
 }
+// once the picture is drawn and its edges are smoothed, the four copies of each dot are done with: said outright, a phone's graphics chip never writes them out
+const _drop = [];
+function dropSamples(r, rt) { const f = rt.samples > 0 && r.properties.get(rt).__webglMultisampledFramebuffer, gl = r.getContext(); if (!f || !gl.invalidateFramebuffer) return; if (!_drop.length) _drop.push(gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT);
+  r.state.bindFramebuffer(gl.READ_FRAMEBUFFER, f); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, _drop); r.state.bindFramebuffer(gl.READ_FRAMEBUFFER, null); }
 function resizeRenderer(w, h) {
   // whole-pixel buffer sizes: a fractional size (e.g. after the resolution step-down) leaves the multisampled colour and depth
   // attachments a pixel apart, the resolve blit then fails and every depth-based effect reads stale depth
-  const T = TIERS[R.tier], want = Math.min(window.devicePixelRatio || 1, T.dpr) * (R.resScale || 1);
-  const pw = Math.max(1, Math.round(w * want)), ph = Math.max(1, Math.round(h * want)); R.w = w; R.h = h; R.dpr = pw / w;
-  R.renderer.setPixelRatio(1); R.renderer.setSize(pw, ph, false);
-  R.composer.setPixelRatio(1); R.composer.setSize(pw, ph);
+  const T = TIERS[R.tier], want = Math.min(window.devicePixelRatio || 1, T.dpr), k = R.resScale || 1;
+  const pw = Math.max(1, Math.round(w * want)), ph = Math.max(1, Math.round(h * want)); R.w = w; R.h = h;
+  const sw = Math.max(1, Math.round(pw * k)), sh = Math.max(1, Math.round(ph * k)); R.dpr = sw / w; // (the scene may be drawn a little smaller than the screen when frames run long; the last pass, its grain and the words stay sharp)
+  R.renderer.setPixelRatio(1); if ($("scene").width !== pw || $("scene").height !== ph) R.renderer.setSize(pw, ph, false);
+  R.composer._pixelRatio = 1; R.composer.setSize(sw, sh);
   // the depth textures ride on the resized targets; give them the new size now, before anything samples them. three allocates depth
   // textures with immutable storage on first upload, so one upload at the stale size would never match the colour buffer again
-  for (const rt of [R.composer.renderTarget1, R.composer.renderTarget2]) if (rt.depthTexture) { rt.depthTexture.image.width = rt.width; rt.depthTexture.image.height = rt.height; }
-  if (R.bloom) R.bloom.setSize(Math.round(pw / 2), Math.round(ph / 2));
+  { const rt = R.composer.renderTarget2; if (rt.depthTexture) { rt.depthTexture.image.width = rt.width; rt.depthTexture.image.height = rt.height; } }
+  if (R.bloom) R.bloom.setSize(Math.round(sw / 2), Math.round(sh / 2));
   R.grade.uniforms.res.value.set(pw, ph);
-  if (R.post) { R.post.uniforms.res.value.set(pw, ph); R.post.uniforms.maxCoC.value = 10 * R.dpr; }
+  if (R.post) { R.post.uniforms.res.value.set(sw, sh); R.post.uniforms.maxCoC.value = 10 * R.dpr; }
   R.camera.aspect = w / h; R.camera.updateProjectionMatrix();
 }
 function renderFrame(t) {
   aimSun(t); if (LEAN.n) { leanPlace(R.scene, false); leanPick(R.camera); } updateMirror(); const G = R.grade.uniforms; G.time.value = t; // (its depth input is set by the scene pass each frame, so it is never last frame's target)
-  R.composer.render();
+  const C = R.composer; C.readBuffer = C.renderTarget2; C.writeBuffer = C.renderTarget1; C.render();
 }

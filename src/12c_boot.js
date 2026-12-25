@@ -78,7 +78,7 @@ function setQuality(tier) {
   if (!TIERS[tier] || tier === R.tier) return; R.tier = tier; const T = TIERS[tier];
   if (R.bloom) R.bloom.enabled = T.bloom;
   const s = SKY.sun.shadow; s.mapSize.set(T.shadow, T.shadow); if (s.map) { s.map.dispose(); s.map = null; }
-  for (const rt of [R.composer.renderTarget1, R.composer.renderTarget2]) { rt.samples = R.webgl2 ? T.msaa : 0; rt.dispose(); }
+  { const rt = R.composer.renderTarget2, n = R.webgl2 ? T.msaa : 0; if (rt.samples !== n) { rt.samples = n; rt.dispose(); } }
   resizeRenderer(R.w, R.h);
 }
 function setProgress(p, label) { $("loadBar").style.width = Math.round(p * 100) + "%"; if (label) $("loadText").textContent = label; }

@@ -93,35 +93,32 @@ class RopeTube {
     g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(nv * 2), 2).setUsage(THREE.DynamicDrawUsage));
     const idx = []; for (let i = 0; i < this.m - 1; i++) for (let j = 0; j < radial; j++) { const a = i * (radial + 1) + j, b = a + radial + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
     g.setIndex(idx); this.geo = g; this.mesh = new THREE.Mesh(g, mat); this.mesh.userData.fluid = true; this.mesh.frustumCulled = false; this.mesh.castShadow = true; this.mesh.receiveShadow = true;
-    this.pts = Array.from({ length: this.m }, () => new THREE.Vector3()); this.lobe = new Float32Array((radial + 1) * 3); for (let j = 0; j <= radial; j++) this.lobe.set(ropeLobe(j / radial), j * 3); this.last = new Float32Array(nPts * 3).fill(1e9); this.N = new THREE.Vector3(1, 0, 0); this.T = new THREE.Vector3(); this.B = new THREE.Vector3();
+    this.pts = Array.from({ length: this.m }, () => new THREE.Vector3()); this.lobe = new Float32Array((radial + 1) * 3); for (let j = 0; j <= radial; j++) this.lobe.set(ropeLobe(j / radial), j * 3); this.last = new Float32Array(nPts * 3).fill(1e9);
   }
   update(src) { // src(i, out) gives control point i of nPts
-    const m = this.m, S = this.sub, pts = this.pts, last = this.last;
-    // (v59: a rope that has moved less than a fifth of a millimetre keeps the mesh it has)
-    let moved = 0; for (let i = 0; i < this.np; i++) { src(i, _v1); const k = i * 3; moved = Math.max(moved, Math.abs(_v1.x - last[k]), Math.abs(_v1.y - last[k + 1]), Math.abs(_v1.z - last[k + 2])); }
-    if (moved < 0.0002) return; for (let i = 0; i < this.np; i++) { src(i, _v1); const k = i * 3; last[k] = _v1.x; last[k + 1] = _v1.y; last[k + 2] = _v1.z; }
-    const P0 = _v1, P1 = _v2, P2 = _v3, P3 = _v4;
-    for (let i = 0; i < this.np - 1; i++) {
-      src(Math.max(0, i - 1), P0); src(i, P1); src(i + 1, P2); src(Math.min(this.np - 1, i + 2), P3);
-      if (i === 0) P0.copy(P1).multiplyScalar(2).sub(P2); if (i + 2 > this.np - 1) P3.copy(P2).multiplyScalar(2).sub(P1);
-      for (let s = 0; s < S; s++) { const t = s / S, t2 = t * t, t3 = t2 * t, o = pts[i * S + s];
-        o.set(0, 0, 0).addScaledVector(P0, -0.5 * t3 + t2 - 0.5 * t).addScaledVector(P1, 1.5 * t3 - 2.5 * t2 + 1).addScaledVector(P2, -1.5 * t3 + 2 * t2 + 0.5 * t).addScaledVector(P3, 0.5 * t3 - 0.5 * t2); }
-    }
-    src(this.np - 1, pts[m - 1]);
-    const pos = this.geo.attributes.position.array, nor = this.geo.attributes.normal.array, uv = this.geo.attributes.uv.array, R = this.rad, T = this.T, N = this.N, B = this.B;
-    let len = 0;
-    for (let i = 0; i < m; i++) {
-      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(m - 1, i + 1)]; T.subVectors(b, a).normalize(); if (i > 0) len += pts[i].distanceTo(pts[i - 1]);
-      if (i === 0) { N.set(0, 0, 1); if (Math.abs(T.z) > 0.9) N.set(1, 0, 0); }
-      N.addScaledVector(T, -N.dot(T)); if (N.lengthSq() < 1e-8) N.set(T.y, -T.x, 0.3).addScaledVector(T, -N.dot(T)); N.normalize(); B.crossVectors(T, N);
+    const m = this.m, n = this.np, S = this.sub, pts = this.pts, last = this.last, C = this.ctl || (this.ctl = new Float64Array(n * 3)), Q = this.path || (this.path = new Float64Array(m * 3));
+    // (v59: a rope that has moved less than a fifth of a millimetre keeps the mesh it has; and it's worked out in plain arrays, which leave nothing behind to be cleared away)
+    let moved = 0; for (let i = 0, k = 0; i < n; i++, k += 3) { src(i, _v1); const x = C[k] = _v1.x, y = C[k + 1] = _v1.y, z = C[k + 2] = _v1.z, d = Math.max(Math.abs(x - last[k]), Math.abs(y - last[k + 1]), Math.abs(z - last[k + 2])); if (d > moved) moved = d; }
+    if (moved < 0.0002) return; last.set(C);
+    for (let i = 0; i < n - 1; i++) { const k1 = i * 3, k2 = k1 + 3, k0 = k1 - 3, k3 = k2 + 3;
+      for (let s = 0; s < S; s++) { const t = s / S, t2 = t * t, t3 = t2 * t, w0 = -0.5 * t3 + t2 - 0.5 * t, w1 = 1.5 * t3 - 2.5 * t2 + 1, w2 = -1.5 * t3 + 2 * t2 + 0.5 * t, w3 = 0.5 * t3 - 0.5 * t2, o = (i * S + s) * 3;
+        for (let c = 0; c < 3; c++) { const p1 = C[k1 + c], p2 = C[k2 + c], p0 = i > 0 ? C[k0 + c] : 2 * p1 - p2, p3 = i + 2 < n ? C[k3 + c] : 2 * p2 - p1; Q[o + c] = p0 * w0 + p1 * w1 + p2 * w2 + p3 * w3; } } }
+    { const o = (m - 1) * 3, k = (n - 1) * 3; Q[o] = C[k]; Q[o + 1] = C[k + 1]; Q[o + 2] = C[k + 2]; }
+    const g = this.geo.attributes, pos = g.position.array, nor = g.normal.array, uv = g.uv.array, R = this.rad, lob = this.lobe, rad = this.r, da = TAU / R, cd = Math.cos(da), sd = Math.sin(da);
+    let len = 0, Nx = 0, Ny = 0, Nz = 1;
+    for (let i = 0; i < m; i++) { const q = i * 3, a = i > 0 ? q - 3 : q, b = i < m - 1 ? q + 3 : q, px = Q[q], py = Q[q + 1], pz = Q[q + 2]; pts[i].x = px; pts[i].y = py; pts[i].z = pz;
+      let Tx = Q[b] - Q[a], Ty = Q[b + 1] - Q[a + 1], Tz = Q[b + 2] - Q[a + 2], l = Math.sqrt(Tx * Tx + Ty * Ty + Tz * Tz) || 1; Tx /= l; Ty /= l; Tz /= l; if (i > 0) { const x = px - Q[q - 3], y = py - Q[q - 2], z = pz - Q[q - 1]; len += Math.sqrt(x * x + y * y + z * z); }
+      if (i === 0 && Math.abs(Tz) > 0.9) { Nx = 1; Nz = 0; }
+      let d = Nx * Tx + Ny * Ty + Nz * Tz; Nx -= Tx * d; Ny -= Ty * d; Nz -= Tz * d; if (Nx * Nx + Ny * Ny + Nz * Nz < 1e-8) { Nx = Ty; Ny = -Tx; Nz = 0.3; d = Nx * Tx + Ny * Ty + Nz * Tz; Nx -= Tx * d; Ny -= Ty * d; Nz -= Tz * d; } l = Math.sqrt(Nx * Nx + Ny * Ny + Nz * Nz); Nx /= l; Ny /= l; Nz /= l;
+      const Bx = Ty * Nz - Tz * Ny, By = Tz * Nx - Tx * Nz, Bz = Tx * Ny - Ty * Nx;
       // the rings turn with the lay of the rope, so its three strands run up the mesh and stand out from it
-      const tw = -len / ROPE_LAY * TAU, da = TAU / R, cd = Math.cos(da), sd = Math.sin(da), lob = this.lobe, Nx = N.x, Ny = N.y, Nz = N.z, Bx = B.x, By = B.y, Bz = B.z, px = pts[i].x, py = pts[i].y, pz = pts[i].z, rad = this.r; let c = Math.cos(tw), s = Math.sin(tw), k = i * (R + 1) * 3, u = i * (R + 1) * 2;
+      const tw = -len / ROPE_LAY * TAU; let c = Math.cos(tw), s = Math.sin(tw), k = i * (R + 1) * 3, u = i * (R + 1) * 2;
       for (let j = 0; j <= R; j++, k += 3, u += 2) { const q0 = lob[j * 3], q1 = lob[j * 3 + 1], q2 = lob[j * 3 + 2], rr = rad * q0;
         const ox = Nx * c + Bx * s, oy = Ny * c + By * s, oz = Nz * c + Bz * s;
         nor[k] = ox * q1 + (Bx * c - Nx * s) * q2; nor[k + 1] = oy * q1 + (By * c - Ny * s) * q2; nor[k + 2] = oz * q1 + (Bz * c - Nz * s) * q2; pos[k] = px + ox * rr; pos[k + 1] = py + oy * rr; pos[k + 2] = pz + oz * rr;
         uv[u] = j / R; uv[u + 1] = len / ROPE_LAY; const c2 = c * cd - s * sd; s = s * cd + c * sd; c = c2; }
     }
-    this.geo.attributes.position.needsUpdate = true; this.geo.attributes.normal.needsUpdate = true; this.geo.attributes.uv.needsUpdate = true;
+    g.position.needsUpdate = g.normal.needsUpdate = g.uv.needsUpdate = true;
     this.geo.boundingSphere = null; this.length = len;
   }
 }
