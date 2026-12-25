@@ -8,7 +8,7 @@
 const PACE_STEPS = [
   { res: 1, fx: 1, cost: 1 }, { res: 0.92, fx: 0.8, cost: 0.83 }, { res: 0.84, fx: 0.65, cost: 0.69 }, { res: 0.78, fx: 0.5, cost: 0.59 },
   { res: 0.72, fx: 0.5, msaa: 2, shadow: 0.5, cost: 0.49 }, { res: 0.72, fx: 0, msaa: 2, shadow: 0.5, cost: 0.4 }, { res: 0.62, fx: 0, msaa: 2, shadow: 0.5, cost: 0.31 }, { res: 0.52, fx: 0, msaa: 2, shadow: 0.5, cost: 0.23 }];
-const PACE = { on: false, level: 0, top: PACE_STEPS.length - 1, budget: 12.5, win: new Float32Array(40), n: 0, slow: 0, good: 0, last: 0, probe: 0, sum: 0, cpu: 0, hold: 0, screen: 16.7, undo: null, log: [],
+const PACE = { on: false, level: 0, top: PACE_STEPS.length - 1, budget: 13.5, win: new Float32Array(40), n: 0, t: 0, slow: 0, good: 0, last: 0, probe: 0, sum: 0, cpu: 0, hold: 0, screen: 16.7, undo: null, log: [],
   show: false, el: null, f: { n: 0, t: 0, worst: 0 } };
 const _dot = new Uint8Array(4);
 function paceSync() { const gl = R.renderer.getContext(); R.renderer.state.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, _dot); } // (comes back only when everything asked for has been drawn)
@@ -35,7 +35,7 @@ function paceTick(now, t0) {
   const P = PACE, dt = now - P.last; P.last = now; if (P.show) paceShow(dt);
   if (P.probe) { const a = performance.now(); paceSync(); P.probe--; if (P.probe < 3) { P.sum += performance.now() - t0; P.cpu += a - t0; } if (!P.probe) paceJudge(P.sum / 3, P.cpu / 3); return; } // (the first only clears what was still waiting to be drawn)
   if (!P.on || dt > 250 || dt <= 0) { P.n = 0; return; } if (P.hold > 0) P.hold -= dt; // (a hitch that long is something being got ready, or the page put away)
-  P.win[P.n++] = dt; if (P.n < P.win.length) return; P.n = 0; const W = P.win.sort(), n = W.length - 3; let s = 0; for (let i = 0; i < n; i++) s += W[i]; const avg = s / n; if (W[n >> 1] < P.screen) P.screen = Math.max(4, W[n >> 1]);
+  P.win[P.n++] = dt; P.t = P.n > 1 ? P.t + dt : dt; if (P.n < P.win.length && (P.t < 1000 || P.n < 8)) return; const W = P.win.subarray(0, P.n).sort(), n = W.length - (P.n > 20 ? 3 : 1); P.n = 0; let s = 0; for (let i = 0; i < n; i++) s += W[i]; const avg = s / n; if (W[n >> 1] < P.screen) P.screen = Math.max(4, W[n >> 1]);
   if (P.undo) { const u = P.undo; P.undo = null; if (avg > u.avg * 0.94 && avg > 17.6) { P.hold = 45000; setQuality(R.tier, u.level); return; } } // (it bought nothing: the wait is somewhere else, so the picture is given back)
   const fast = P.screen < 10.5, late = avg > 17.6 || (fast && P.level < 2 && avg > 11.6 && avg > P.screen * 1.3); P.avg = avg; // (a quick screen gets a little help toward ninety and more, but not at the cost of the look)
   if (!late) { P.slow = 0; P.good += avg * W.length; if (P.good > 20000 && P.level && P.hold <= 0 && (!$("menu").hidden || !$("sign").hidden)) { P.good = 0; P.probe = 4; P.sum = P.cpu = 0; P.up = true; } return; } // (long steady: at the next sign or menu, see if it can take more)
@@ -43,7 +43,7 @@ function paceTick(now, t0) {
 }
 function paceJudge(all, cpu) {
   const P = PACE, gpu = all - cpu * 0.5; P.log.push([P.level, +all.toFixed(1), +cpu.toFixed(1)]); if (P.log.length > 40) P.log.shift();
-  if (P.up) { if (gpu * PACE_STEPS[P.level - 1].cost / PACE_STEPS[P.level].cost < P.budget * 0.8) setQuality(R.tier, P.level - 1); return; }
+  if (P.up) { if (gpu * PACE_STEPS[P.level - 1].cost / PACE_STEPS[P.level].cost < P.budget * 0.85) setQuality(R.tier, P.level - 1); return; }
   const quick = P.avg <= 17.6, want = quick ? 9.5 : P.budget; if (gpu <= want || all - cpu < 2.5) { P.hold = 15000; return; } // (drawn in good time: held back by something else)
   const b = P.budget; P.budget = want; const l = Math.max(P.level + 1, pacePick(gpu, quick ? 2 : P.level + 3)); P.budget = b; P.undo = { level: P.level, avg: P.avg }; setQuality(R.tier, Math.min(l, P.top));
 }
