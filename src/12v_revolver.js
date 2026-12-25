@@ -10,7 +10,7 @@ const REV_SCALE = 0.9; // (the model's 33 cm long; a touch smaller sits in the h
 // the model in the game's frame: barrel along +z, the bore on (0, 0.035) and the muzzle at z 0.2, as the simple one's (so the flash and the
 // laser's beam line up: 12d revolver, 12k LASER_BORE)
 const REV_BORE = [0.2749, 0.0593]; // (in the model's own frame, barrel along +x: the muzzle's x, the bore's height)
-function prepRevolver(gltf) {
+async function prepRevolver(gltf) {
   const src = gltf.scene, top = src.getObjectByName("Revolver"); src.updateMatrixWorld(true);
   const proto = new THREE.Group(); proto.name = "revolverModel";
   const fr = new THREE.Group(); fr.rotation.y = -Math.PI / 2; fr.scale.setScalar(REV_SCALE); fr.position.set(0, 0.035 - REV_BORE[1] * REV_SCALE, 0.2 - REV_BORE[0] * REV_SCALE); proto.add(fr);
@@ -26,6 +26,7 @@ function prepRevolver(gltf) {
     g.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(o.geometry.index.array) : new Uint16Array(o.geometry.index.array), 1));
     rel.copy(inv.copy(pv.matrixWorld).invert()).multiply(o.matrixWorld); g.applyMatrix4(rel); g.computeBoundingSphere();
     const mat = o.material; mat.envMapIntensity = 1.15; const m = new THREE.Mesh(g, mat); m.name = o.name; into[pv.name === "Revolver" ? "Revolver" : pv.name].add(m); });
+  proto.updateMatrixWorld(true); await leanMovers(proto, 1); for (const L of ["lods", "tiny"]) LEAN[L] = LEAN[L].filter(q => { let p = q.o || q; while (p.parent) p = p.parent; return p !== proto; }); // (v59: the plainer shapes it's drawn with from further off, made a piece at a time so nothing stops for it: 04e)
   REV.proto = proto; for (const h of REV.holders) revFill(h); if (typeof SIEGE !== "undefined") SIEGE.occ = null; // (put into every place it's already shown)
 }
 // a place the revolver is shown. opts: each (called on every mesh of what's put in), mat (a material swapped for each of the model's:
@@ -40,6 +41,7 @@ function revFill(h) {
   // every frame it'd cost a phone more than it shows). Not the one in your hand (hand): that casts none
   if (REV.proto && !o.hand) { const s = revolver(), inv = REV.noColour || (REV.noColour = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
     s.traverse(q => { if (q.isMesh) { q.material = inv; q.castShadow = true; q.userData.dyn = true; } }); h.add(s); }
+  if (REV.proto && LEAN.n) { h.updateWorldMatrix(true, true); leanMovers(h); }
 }
 // in your hand it's held as the simple one was: upright, square on, pointing straight down the sight (12d siegeLate, 12q armedLate).
 // (It was tilted in the wrist for a while in v56, to show more of its side; that read as held wrong.)

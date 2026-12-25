@@ -42,6 +42,7 @@ function prepLaser(gltf) {
     s.visible = false; s.renderOrder = 8; R.scene.add(s); LASER[k] = s; }
   LASER.glowA.material.depthTest = false;
   LASER.sparks = pointPool(220, 0.045, 0x8fd6ff, true); LASER.scorch = decalPool(140, scorchTex(), false, 0.16); LASER.scorch.im.visible = false; // (drawn only once there is a mark)
+  if (LEAN.n) leanMovers(crate, 1); // (v59: its shadow, and the gun itself from across the street, drawn plainer; in your hand it's as it was made)
   LASER.ready = true; resetLaser();
 }
 function laserGlowTex() { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);

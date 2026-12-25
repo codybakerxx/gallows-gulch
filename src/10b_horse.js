@@ -137,7 +137,7 @@ const _ht = new THREE.Vector3(), _ht2 = new THREE.Vector3(), _ht3 = new THREE.Ve
 function horseTackUpdate(H, dt) {
   const T = H.tack; if (!T || !H.grp.visible) return; horsePose(H, dt); const A = HORSE.at, B = T.back, s = horsePt(H, A.seat, _ht), f = horsePt(H, A.fore, _ht2), r = horsePt(H, A.rear, _ht3);
   B.y = s.y; B.z = s.z; B.pitch = Math.atan2(f.y - r.y, f.z - r.z); if (B.y0 === null) B.y0 = B.y; B.y0 += (B.y - B.y0) * Math.min(1, dt * 1.5);
-  { const far = H.grp.position.distanceToSquared(R.camera.position) > (R.tier === "low" ? 49 : R.tier === "medium" ? 169 : 400) * (60 / Math.max(20, R.camera.fov)); if (far !== H.sk.far) { H.sk.far = far; if (!H.mesh.userData.lean) H.mesh.geometry = HORSE.geo.body[far ? 1 : 0]; if (H.kit && !H.kit.userData.lean) H.kit.geometry = HORSE.geo.kit[far ? 1 : 0]; } }
+  { const far = H.grp.position.distanceToSquared(R.camera.position) > (R.tier === "low" ? 49 : R.tier === "medium" ? 169 : 400) * (60 / Math.max(20, R.camera.fov)); if (far !== H.sk.far) { H.sk.far = far; if (!H.mesh.lod) H.mesh.geometry = HORSE.geo.body[far ? 1 : 0]; if (H.kit && !H.kit.lod) H.kit.geometry = HORSE.geo.kit[far ? 1 : 0]; } }
   if (T.reins && T.reins.visible) horseReinsLay(H, T);
 }
 // the reins: two flat straps of leather from the hands (or the rail it's tied to) to the bit, hanging in a curve that slackens and lifts with the stride

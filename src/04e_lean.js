@@ -6,7 +6,7 @@
 //  - the still things' shadows are kept from frame to frame, and only what moves is drawn into them again;
 //  - far off, where a chamfer or a bolt is smaller than a dot on the screen, the plain shape is drawn;
 //  - what's hidden isn't posed or placed.
-const LEAN = { cells: [], fields: [], still: [], lods: [], n: 0, sig: 0, px: 0.0005, cache: null };
+const LEAN = { cells: [], fields: [], still: [], lods: [], tiny: [], q: 1.6, n: 0, sig: 0, px: 0.0005, cache: null };
 
 // ---- corners shared: a triangle list made into an index over the corners that differ ----
 function leanWeld(g) {
@@ -48,7 +48,7 @@ function leanBlocks(mesh) {
 const _lnRay = new THREE.Ray(), _lnInv = new THREE.Matrix4(), _lnSph = new THREE.Sphere();
 { const plain = THREE.Mesh.prototype.raycast;
   THREE.Mesh.prototype.raycast = function (rc, hits) {
-    const g = (this.userData.lean && this.userData.lean.full) || this.geometry, B = g.userData.blocks; if (!B) return plain.call(this, rc, hits); if (this.material === undefined) return;
+    const g = (this.lod && this.lod.full) || this.geometry, B = g.userData.blocks; if (!B) return plain.call(this, rc, hits); if (this.material === undefined) return;
     if (!g.boundingSphere) g.computeBoundingSphere(); _lnSph.copy(g.boundingSphere).applyMatrix4(this.matrixWorld); if (!rc.ray.intersectsSphere(_lnSph)) return;
     _lnInv.copy(this.matrixWorld).invert(); _lnRay.copy(rc.ray).applyMatrix4(_lnInv); const o = _lnRay.origin, d = _lnRay.direction, ix = 1 / d.x, iy = 1 / d.y, iz = 1 / d.z, b = B.box, dr = g.drawRange, s0 = dr.start, c0 = dr.count, g0 = this.geometry; // (ray() keeps the direction a unit long, so its reach is measured in the mesh's own scale)
     const far = rc.far / Math.max(1e-6, this.matrixWorld.getMaxScaleOnAxis()) * 1.0001 + 1e-4; let run = -1; this.geometry = g;
@@ -114,22 +114,25 @@ function leanSteps(geos, sizes, keep = 0.72) {
     geos.forEach((g, i) => { const q = new THREE.BufferGeometry(); for (const nm in at2) q.setAttribute(nm, at2[nm]); q.setIndex(index); if (geos.length > 1) q.setDrawRange(rng2[i][0], rng2[i][1]); if (!g.boundingSphere) g.computeBoundingSphere(); q.boundingSphere = g.boundingSphere; q.boundingBox = g.boundingBox; out[i].push({ c, geo: q }); }); }
   return out;
 }
-function leanSet(mesh, steps, ball, near = 0) { if (!steps.length) return; mesh.userData.lean = { full: mesh.geometry, steps, ball, near, k: -1 }; LEAN.lods.push(mesh); }
+function leanSet(mesh, steps, ball, s = 1, near = 0) { if (!steps.length) return; mesh.lod = { full: mesh.geometry, steps, ball, s, near, k: -1 }; LEAN.lods.push(mesh); } // (s: the thing's size in the world: the steps are in its own measure)
 // a thing that changes its shape for another (a townsman seen close to, and back): with the plainer ones that go with that one, if it has any
 const LEAN_OF = new Map();
-function leanShape(m, g) { if (!m) return; const L = m.userData.lean, E = LEAN_OF.get(g) || []; m.geometry = g; if (L) { L.full = g; L.steps = E; L.k = -1; } else if (E.length) leanSet(m, E, null, 2.2); }
-const leanFull = m => m.userData.lean ? m.userData.lean.full : m.geometry;
+function leanShape(m, g) { if (!m) return; const L = m.lod, E = LEAN_OF.get(g) || []; m.geometry = g; if (L) { L.full = g; L.steps = E; L.k = -1; } else if (E.length) leanSet(m, E, null, m.matrixWorld.getMaxScaleOnAxis() || 1, 2.2); }
+const leanFull = m => m.lod ? m.lod.full : m.geometry;
 // each frame: how fine each has to be from here, by the size of a dot on the screen at that distance (with a little slack, so none flickers between two)
 function leanPick(cam) {
-  const h = R.dpr && R.h ? R.dpr * R.h : 1000, px = 2 * Math.tan(cam.fov * Math.PI / 360) / h, cp = cam.position; LEAN.px = px;
-  for (const m of LEAN.lods) { if (!m.visible) continue; const L = m.userData.lean, S = L.ball; let d; if (S) d = hyp3(S.center.x - cp.x, S.center.y - cp.y, S.center.z - cp.z) - S.radius; else { const e = m.matrixWorld.elements; d = hyp3(e[12] - cp.x, e[13] - cp.y, e[14] - cp.z) - L.near; } d = Math.max(0, d) * px; let k = -1; for (let i = 0; i < L.steps.length; i++) if (L.steps[i].c < d * (i <= L.k ? 1.25 : 1.05)) k = i; else break; if (k !== L.k) { L.k = k; m.geometry = k < 0 ? L.full : L.steps[k].geo; } }
+  const h = R.dpr && R.h ? R.dpr * R.h : 1000, px = 2 * Math.tan(cam.fov * Math.PI / 360) / h, cp = cam.position, X = cp.x, Y = cp.y, Z = cp.z, k0 = px * LEAN.q; LEAN.px = px;
+  for (const m of LEAN.lods) { if (!m.visible) continue; const L = m.lod, S = L.ball; let d; if (S) d = hyp3(S.center.x - X, S.center.y - Y, S.center.z - Z) - S.radius; else { const e = m.matrixWorld.elements, c = L.mid; if (c) d = hyp3(e[0] * c.x + e[4] * c.y + e[8] * c.z + e[12] - X, e[1] * c.x + e[5] * c.y + e[9] * c.z + e[13] - Y, e[2] * c.x + e[6] * c.y + e[10] * c.z + e[14] - Z) - L.near; else d = hyp3(e[12] - X, e[13] - Y, e[14] - Z) - L.near; }
+    d = Math.max(0.2, d) * k0 / L.s; let k = -1; const N = L.steps; for (let i = 0; i < N.length; i++) if (N[i].c < d * (i <= L.k ? 1.12 : 0.94)) k = i; else break; if (k !== L.k) { L.k = k; m.geometry = k < 0 ? L.full : N[k].geo; } }
+  // and what's smaller than a dot from here (the eyes and teeth of a man across the street, a nail) isn't drawn at all
+  const k1 = px * 0.95; for (const t of LEAN.tiny) { const o = t.o, c = t.c, e = o.matrixWorld.elements, d = hyp3(e[0] * c.x + e[4] * c.y + e[8] * c.z + e[12] - X, e[1] * c.x + e[5] * c.y + e[9] * c.z + e[13] - Y, e[2] * c.x + e[6] * c.y + e[10] * c.z + e[14] - Z) * k1, off = t.r < d * (t.off ? 1.06 : 1); if (off !== t.off) { t.off = off; o.layers.mask = off ? 0 : t.mask; } }
 }
 // the shape a shadow's drawn with: no finer than the shadow map can show (c: how coarse, in metres; -1: back to the shape in view)
-function leanSwap(c) { for (const m of LEAN.lods) { if (!m.castShadow) continue; const L = m.userData.lean; m.geometry = c >= 0 ? leanCaster(L, c) : L.k < 0 ? L.full : L.steps[L.k].geo; } }
+function leanSwap(c) { for (const m of LEAN.lods) { if (!m.castShadow) continue; const L = m.lod; m.geometry = c >= 0 ? leanCaster(L, c) : L.k < 0 ? L.full : L.steps[L.k].geo; } }
 // the plain depth shader is one material for all, and three looks its program up again each time it goes from a plain shape to a skinned or an
 // instanced one and back: one each, and it needn't
 for (const K of [THREE.SkinnedMesh, THREE.InstancedMesh]) K.prototype.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
-function leanCaster(L, c) { let g = L.full; for (const s of L.steps) if (s.c <= c) g = s.geo; else break; return g; }
+function leanCaster(L, c) { let g = L.full; c /= L.s; for (const s of L.steps) if (s.c <= c) g = s.geo; else break; return g; }
 
 // ---- shadows that keep ----
 // The near map is drawn in two parts: what stands still goes into a copy of its own, drawn again only when the sun or the view has moved on
@@ -158,12 +161,23 @@ function leanPlace(o, force) {
   if (!o.visible) return; const C = o.children; for (let i = 0, n = C.length; i < n; i++) leanPlace(C[i], force);
 }
 
+// ---- the people, the horses and what they carry ----
+// They move, so how fine they're drawn goes by where each is now. What's tiny on them is listed too, to be left out when it can't be seen
+const LEAN_STEPS = [0.00028, 0.0006, 0.0012, 0.0025, 0.005, 0.01, 0.02, 0.045];
+async function leanMovers(root, slice = 6) {
+  const L = []; root.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.lod || (o.layers.mask & 16)) return; const g = o.geometry; if (!g.attributes.position || o.userData.fluid || g.attributes.position.usage !== THREE.StaticDrawUsage) return;
+    if (!o.isSkinnedMesh) { if (!g.boundingSphere) g.computeBoundingSphere(); const r = g.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis(); if (r > 0 && r < 0.2 && !o.tiny) { o.tiny = true; LEAN.tiny.push({ o, r, c: g.boundingSphere.center, off: false, mask: o.layers.mask }); } }
+    if (o.userData.brkMesh || !leanPlain(o.material) || !g.attributes.normal || g.morphAttributes.position || g.groups.length || g.drawRange.count !== Infinity || (g.index ? g.index.count : g.attributes.position.count) < 1500) return; L.push(o); });
+  let n = 0; for (const o of L) { const g = o.geometry, k = o.matrixWorld.getMaxScaleOnAxis() || 1; let S = LEAN_OF.get(g); if (!S) { if (!g.index) leanWeld(g); LEAN_OF.set(g, S = g.index ? leanSteps([g], LEAN_STEPS.map(c => c / k))[0] : []); if (++n % slice === 0) await leanWait(); }
+    if (!g.boundingSphere) g.computeBoundingSphere(); leanSet(o, S, null, k, o.isSkinnedMesh ? 2.2 : g.boundingSphere.radius * k); if (o.lod && !o.isSkinnedMesh) o.lod.mid = g.boundingSphere.center; }
+}
+
 // ---- at the end of the loading: all of the above, over the town ----
 const leanWait = () => new Promise(r => setTimeout(r, 0));
 async function leanTown(moves) {
   const scene = R.scene, still = o => (o.layers.mask & 16) && !o.userData.dyn && !moves.has(o), tris = o => { const g = o.geometry, n = (g.index ? g.index.count : g.attributes.position.count) / 3; return o.isInstancedMesh ? n * o.count : n; };
   // the copies of one shape: rocks, cacti, brush, stones
-  const steps = new Map(), fieldSteps = g => { if (steps.has(g)) return steps.get(g); let s = []; if (!g.index && !g.morphAttributes.position && !Object.values(g.attributes).some(a => a.isInstancedBufferAttribute)) leanWeld(g); if (g.index && g.index.count > 900) s = leanSteps([g], [0.01, 0.025, 0.06, 0.15])[0]; steps.set(g, s); return s; };
+  const steps = new Map(), fieldSteps = g => { if (steps.has(g)) return steps.get(g); let s = []; if (!g.index && !g.morphAttributes.position && !Object.values(g.attributes).some(a => a.isInstancedBufferAttribute)) leanWeld(g); if (g.index && g.index.count > 300) s = leanSteps([g], [0.01, 0.025, 0.06, 0.15, 0.3])[0]; steps.set(g, s); return s; };
   const fieldSet = (q, S) => { if (!S.length) return; let big = 0; for (let i = 0; i < q.count; i++) { q.getMatrixAt(i, _lnM); big = Math.max(big, _lnM.getMaxScaleOnAxis()); } leanSet(q, S.map(s => ({ c: s.c * big, geo: s.geo })), q.cullBall); };
   for (const im of [...scene.children]) { if (!im.isInstancedMesh || !still(im) || im.userData.s0 !== undefined || !im.count) continue; const T = tris(im), plant = im.material.alphaTest > 0 || im.material.transparent, one = T / im.count, S = plant ? [] : fieldSteps(im.geometry);
     const parts = T > 6000 ? leanField(im, 34, Math.max(3, Math.ceil(2500 / one))) : [leanBall(im)], f = PLANTS.fields.indexOf(im); if (f >= 0 && parts[0] !== im) PLANTS.fields.splice(f, 1, ...parts); LEAN.fields.push(...parts);
@@ -175,11 +189,8 @@ async function leanTown(moves) {
   for (const m of [...scene.children]) { if (!m.isMesh || m.isInstancedMesh || m.isSkinnedMesh || !still(m) || !leanPlain(m.material) || m.userData.brkMesh || m.material.side === THREE.BackSide || m.children.length || m.geometry.groups.length || m.geometry.userData.blocks) continue; const T = tris(m); if (T < 1500 || (!m.castShadow && !(m.geometry.attributes.position.count > 100000))) continue;
     m.updateMatrixWorld(true); m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox, span = Math.max(b.max.x - b.min.x, b.max.z - b.min.z), far = span > 600, parts = leanCells(m, far ? 420 : 24, far ? 4000 : 1800); LEAN.cells.push(...parts);
     const st = leanSteps(parts.map(q => q.geometry), far ? [0.5, 1.2] : [0.008, 0.02, 0.05, 0.12]); parts.forEach((q, i) => leanSet(q, st[i], new THREE.Sphere().copy(q.geometry.boundingSphere).applyMatrix4(q.matrixWorld))); await leanWait(); }
-  // the people, the horses and what they carry: they move, so by where each is now
-  { const by = new Map(), L = []; scene.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.userData.lean || o.userData.brkMesh || (o.layers.mask & 16) || !leanPlain(o.material) || o.material.alphaTest > 0) return; const g = o.geometry; if (!g.attributes.position || !g.attributes.normal || g.morphAttributes.position || g.groups.length || g.drawRange.count !== Infinity || (g.index ? g.index.count : g.attributes.position.count) < 3000 || g.attributes.position.usage !== THREE.StaticDrawUsage || o.userData.fluid) return; L.push(o); });
-    if (HORSE.geo) for (const o of L) for (const k of ["body", "kit"]) if (HORSE.geo[k] && o.geometry === HORSE.geo[k][1]) o.geometry = HORSE.geo[k][0];
-    for (const o of L) { const g = o.geometry, k = o.matrixWorld.getMaxScaleOnAxis() || 1; let e = by.get(g); if (!e) { if (!g.index) leanWeld(g); by.set(g, e = { k, s: g.index ? leanSteps([g], [0.0004, 0.0012, 0.004, 0.009, 0.02, 0.045].map(c => c / k))[0] : [] }); if (by.size % 6 === 0) await leanWait(); }
-      if (!g.boundingSphere) g.computeBoundingSphere(); const m = o.isSkinnedMesh ? 2.2 : (g.boundingSphere.radius + g.boundingSphere.center.length()) * k; const S = e.s.map(s => ({ c: s.c * k, geo: s.geo })); LEAN_OF.set(g, S); leanSet(o, S, null, m); } }
+  scene.updateMatrixWorld(true); if (HORSE.geo) scene.traverse(o => { if (o.isMesh) for (const k of ["body", "kit"]) if (HORSE.geo[k] && o.geometry === HORSE.geo[k][1]) o.geometry = HORSE.geo[k][0]; }); // (a horse far off was a plainer one already: the steps do that now)
+  await leanMovers(scene);
   await leanWait();
   // rays into everything else that's big enough to be worth it
   scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh && !o.userData.dyn) leanBlocks(o); });
